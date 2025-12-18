@@ -1,0 +1,13 @@
+name = "snowtrails-upload"
+main = "src/index.js"
+compatibility_date = "2025-01-15"
+
+# R2 bucket binding
+[[r2_buckets]]
+binding = "SNOWTRAILS_BUCKET"
+bucket_name = "snowtrails"
+
+# Environment variables
+# Add secrets via: wrangler secret put API_KEY
+[vars]
+ALLOWED_ORIGINS = "*"

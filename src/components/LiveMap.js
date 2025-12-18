@@ -22,6 +22,7 @@ import {
   formatElevation,
 } from '../services/LocationTracker';
 import { createGPSFilter } from '../services/GPSFilter';
+import { uploadRecording } from '../services/RecordingUploadService';
 
 // Set Mapbox access token
 Mapbox.setAccessToken("pk.eyJ1IjoiamFja2d3dyIsImEiOiJja2l4dDZ5bnIxZTh1MnNwZmdxODA4cjU1In0.QruuU5HoAnwNtt0UE45GSg");
@@ -546,6 +547,29 @@ function LiveMap() {
           text: 'Delete',
           style: 'destructive',
           onPress: async () => {
+            console.log('[LiveMap] Delete recording pressed', {
+              distance: `${distance.toFixed(1)}m`,
+              coords: coordinates.length,
+              willUpload: distance >= 100,
+            });
+
+            // Silent upload if distance >= 100m (fire-and-forget)
+            if (distance >= 100) {
+              console.log('[LiveMap] Triggering upload before deletion...');
+              uploadRecording(coordinates, {
+                distance,
+                elevationGain,
+                elapsedTime,
+                timestamp: startTimeRef.current,
+              }).catch(err => {
+                // Silent error - don't block deletion
+                console.error('[LiveMap] Upload promise rejected:', err);
+              });
+            } else {
+              console.log('[LiveMap] Skipping upload (distance < 100m)');
+            }
+
+            // Existing deletion logic
             await stopTracking();
             setRecordingState(RecordingStateEnum.IDLE);
             setCoordinates([]);
