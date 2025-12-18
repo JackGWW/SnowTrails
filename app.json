@@ -29,7 +29,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon_foreground.png",
-        "backgroundColor": "#2E3A52"
+        "backgroundColor": "#1877F2"
       },
       "icon": "./assets/icon.png",
       "package": "com.jgwwilliams.SnowTrails",
