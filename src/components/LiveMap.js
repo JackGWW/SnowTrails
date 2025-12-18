@@ -22,6 +22,7 @@ import {
   formatElevation,
 } from '../services/LocationTracker';
 import { createGPSFilter } from '../services/GPSFilter';
+import { uploadRecording } from '../services/RecordingUploadService';
 
 // Set Mapbox access token
 Mapbox.setAccessToken("pk.eyJ1IjoiamFja2d3dyIsImEiOiJja2l4dDZ5bnIxZTh1MnNwZmdxODA4cjU1In0.QruuU5HoAnwNtt0UE45GSg");
@@ -546,6 +547,20 @@ function LiveMap() {
           text: 'Delete',
           style: 'destructive',
           onPress: async () => {
+            // Silent upload if distance >= 100m (fire-and-forget)
+            if (distance >= 100) {
+              uploadRecording(coordinates, {
+                distance,
+                elevationGain,
+                elapsedTime,
+                timestamp: startTimeRef.current,
+              }).catch(err => {
+                // Silent error - don't block deletion
+                console.error('Upload failed:', err);
+              });
+            }
+
+            // Existing deletion logic
             await stopTracking();
             setRecordingState(RecordingStateEnum.IDLE);
             setCoordinates([]);
