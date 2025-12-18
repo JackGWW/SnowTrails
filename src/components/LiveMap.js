@@ -101,6 +101,7 @@ function LiveMap() {
   const [selectedRecording, setSelectedRecording] = useState(null);
   const [saveModalSeed, setSaveModalSeed] = useState(null);
   const [isSavingRecording, setIsSavingRecording] = useState(false);
+  const [statsBarHeight, setStatsBarHeight] = useState(0);
 
   // Animation for stats panel
   const statsAnimation = useRef(new Animated.Value(0)).current;
@@ -722,8 +723,8 @@ function LiveMap() {
     ? generateRecordingName(saveModalSeed)
     : '';
 
-  // Stats panel animation - panel height is ~80px
-  const statsHeight = 45 + insets.bottom;
+  // Stats panel animation - use measured height to avoid platform drift.
+  const statsHeight = statsBarHeight || (80 + insets.bottom);
   const statsTranslateY = statsAnimation.interpolate({
     inputRange: [0, 1],
     outputRange: [statsHeight, 0],
@@ -963,10 +964,16 @@ function LiveMap() {
         style={[
           styles.statsBar,
           {
-            paddingBottom: -20 + insets.bottom,
+            paddingBottom: Math.max(12, insets.bottom),
             transform: [{ translateY: statsTranslateY }],
           }
         ]}
+        onLayout={(event) => {
+          const { height } = event.nativeEvent.layout;
+          if (height !== statsBarHeight) {
+            setStatsBarHeight(height);
+          }
+        }}
       >
         <View style={styles.statItem}>
           <Text style={styles.statValue}>{formatDistance(distance)}</Text>
@@ -1158,7 +1165,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-around",
     alignItems: "center",
-    paddingVertical: 10,
+    paddingTop: 10,
     paddingHorizontal: 16,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
