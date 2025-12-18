@@ -727,7 +727,7 @@ function LiveMap() {
   const statsHeight = statsBarHeight || (60 + insets.bottom);
   const statsPaddingBottom =
     Platform.OS === 'ios'
-      ? Math.max(0, insets.bottom - 47)
+      ? Math.max(0, insets.bottom - 20)
       : Math.max(0, insets.bottom - 12);
   const statsTranslateY = statsAnimation.interpolate({
     inputRange: [0, 1],
