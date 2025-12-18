@@ -7,6 +7,7 @@ import * as Location from 'expo-location';
 import { Image } from 'expo-image';
 import Toast from 'react-native-toast-message';
 import { Ionicons } from '@expo/vector-icons';
+import * as Crypto from 'expo-crypto';
 
 // Polyline components for all trails
 import AllTrails from "./trails/AllTrails";
@@ -23,6 +24,15 @@ import {
 } from '../services/LocationTracker';
 import { createGPSFilter } from '../services/GPSFilter';
 import { uploadRecording } from '../services/RecordingUploadService';
+import {
+  saveRecording,
+  getAllRecordings,
+  deleteRecording,
+} from '../services/RecordingStorageService';
+import { generateRecordingName } from '../utils/recordingNameGenerator';
+import SaveRecordingModal from './recordings/SaveRecordingModal';
+import RecordingHistoryScreen from './recordings/RecordingHistoryScreen';
+import RecordingDetailModal from './recordings/RecordingDetailModal';
 
 // Set Mapbox access token
 Mapbox.setAccessToken("pk.eyJ1IjoiamFja2d3dyIsImEiOiJja2l4dDZ5bnIxZTh1MnNwZmdxODA4cjU1In0.QruuU5HoAnwNtt0UE45GSg");
@@ -85,6 +95,12 @@ function LiveMap() {
   const [distance, setDistance] = useState(0);
   const [elevationGain, setElevationGain] = useState(0);
   const [elapsedTime, setElapsedTime] = useState(0);
+  const [showSaveModal, setShowSaveModal] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [savedRecordings, setSavedRecordings] = useState([]);
+  const [selectedRecording, setSelectedRecording] = useState(null);
+  const [saveModalSeed, setSaveModalSeed] = useState(null);
+  const [isSavingRecording, setIsSavingRecording] = useState(false);
 
   // Animation for stats panel
   const statsAnimation = useRef(new Animated.Value(0)).current;
@@ -199,6 +215,7 @@ function LiveMap() {
       }
     };
   }, []);
+
 
 
   const enableLocationPermissions = async () => {
@@ -537,6 +554,111 @@ function LiveMap() {
     setRecordingState(RecordingStateEnum.RECORDING);
   };
 
+  const resetRecordingSession = async () => {
+    await stopTracking();
+    setRecordingState(RecordingStateEnum.IDLE);
+    setCoordinates([]);
+    setCurrentRoutePosition(null);
+    setDistance(0);
+    setElevationGain(0);
+    setElapsedTime(0);
+    startTimeRef.current = null;
+    pausedTimeRef.current = 0;
+    gpsFilterRef.current = createGPSFilter();
+  };
+
+  const loadRecordingsFromStorage = async () => {
+    const result = await getAllRecordings();
+    if (result.success) {
+      setSavedRecordings(result.data);
+    }
+  };
+
+  useEffect(() => {
+    loadRecordingsFromStorage();
+  }, []);
+
+  const handleOpenSaveModal = () => {
+    setSaveModalSeed(Date.now());
+    setShowSaveModal(true);
+  };
+
+  const handleCloseSaveModal = () => {
+    setShowSaveModal(false);
+    setSaveModalSeed(null);
+  };
+
+  const handleSaveRecording = async (name) => {
+    if (isSavingRecording) return;
+    setIsSavingRecording(true);
+
+    const timestamp = saveModalSeed || Date.now();
+    const trimmedName = name.trim() || generateRecordingName(timestamp);
+    const recording = {
+      id: Crypto.randomUUID(),
+      name: trimmedName,
+      date: timestamp,
+      coordinates,
+      stats: {
+        distance,
+        elevationGain,
+        elapsedTime,
+      },
+    };
+
+    const result = await saveRecording(recording);
+    if (!result.success) {
+      Toast.show({
+        type: 'error',
+        text1: 'Failed to save recording',
+        position: 'bottom',
+      });
+      setIsSavingRecording(false);
+      return;
+    }
+
+    if (distance >= 100) {
+      uploadRecording(coordinates, {
+        distance,
+        elevationGain,
+        elapsedTime,
+        timestamp,
+      }).catch((error) => {
+        console.error('[LiveMap] Upload promise rejected:', error);
+      });
+    }
+
+    await resetRecordingSession();
+    await loadRecordingsFromStorage();
+
+    handleCloseSaveModal();
+    setIsSavingRecording(false);
+  };
+
+  const handleDeleteSavedRecording = async (recordingId) => {
+    setSavedRecordings((prev) => prev.filter((item) => item.id !== recordingId));
+    const result = await deleteRecording(recordingId);
+
+    if (!result.success) {
+      Toast.show({
+        type: 'error',
+        text1: 'Failed to delete recording',
+        position: 'bottom',
+      });
+      loadRecordingsFromStorage();
+    }
+  };
+
+  const handleCloseHistory = () => {
+    setShowHistory(false);
+    setSelectedRecording(null);
+  };
+
+  const handleSelectRecording = (recording) => {
+    setSelectedRecording(recording);
+    setShowHistory(false);
+  };
+
   const handleDeleteRecording = () => {
     Alert.alert(
       'Delete Recording',
@@ -570,16 +692,7 @@ function LiveMap() {
             }
 
             // Existing deletion logic
-            await stopTracking();
-            setRecordingState(RecordingStateEnum.IDLE);
-            setCoordinates([]);
-            setCurrentRoutePosition(null);
-            setDistance(0);
-            setElevationGain(0);
-            setElapsedTime(0);
-            startTimeRef.current = null;
-            pausedTimeRef.current = 0;
-            gpsFilterRef.current = createGPSFilter();
+            await resetRecordingSession();
           },
         },
       ]
@@ -605,7 +718,9 @@ function LiveMap() {
   const hasRoute = displayCoordinates.length > 1;
   const markerImages = getMarkerImages();
   const longitudeDeltaStr = longitudeDelta.toFixed(5);
-  const isRecordingActive = recordingState !== RecordingStateEnum.IDLE;
+  const defaultRecordingName = saveModalSeed
+    ? generateRecordingName(saveModalSeed)
+    : '';
 
   // Stats panel animation - panel height is ~80px
   const statsHeight = 45 + insets.bottom;
@@ -732,6 +847,15 @@ function LiveMap() {
 
       {/* Right side buttons */}
       <Animated.View style={[styles.rightButtonsContainer, { bottom: 24, transform: [{ translateY: buttonsTranslateY }] }]}>
+        {/* History button */}
+        <TouchableHighlight
+          style={styles.mapButton}
+          activeOpacity={0.7}
+          underlayColor="#F0F0F0"
+          onPress={() => setShowHistory(true)}
+        >
+          <Ionicons name="analytics-outline" size={24} color="#2E3A52" />
+        </TouchableHighlight>
         {/* 3D toggle button */}
         <TouchableHighlight
           style={styles.mapButton}
@@ -800,9 +924,39 @@ function LiveMap() {
             >
               <Ionicons name="play" size={28} color="#FFFFFF" />
             </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.saveButton}
+              onPress={handleOpenSaveModal}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="save-outline" size={20} color="#007AFF" />
+            </TouchableOpacity>
           </View>
         )}
       </Animated.View>
+
+      <SaveRecordingModal
+        visible={showSaveModal}
+        defaultName={defaultRecordingName}
+        stats={{ distance, elevationGain, elapsedTime }}
+        onSave={handleSaveRecording}
+        onCancel={handleCloseSaveModal}
+        isSaving={isSavingRecording}
+      />
+
+      <RecordingHistoryScreen
+        visible={showHistory}
+        recordings={savedRecordings}
+        onClose={handleCloseHistory}
+        onSelect={handleSelectRecording}
+        onDelete={handleDeleteSavedRecording}
+      />
+
+      <RecordingDetailModal
+        visible={!!selectedRecording}
+        recording={selectedRecording}
+        onClose={() => setSelectedRecording(null)}
+      />
 
       {/* Stats panel - slides up when recording */}
       <Animated.View
@@ -949,11 +1103,10 @@ const styles = StyleSheet.create({
   pausedControlsContainer: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    justifyContent: "space-between",
+    width: 200,
   },
   deleteButton: {
-    position: "absolute",
-    right: 72,
     height: 40,
     width: 40,
     borderRadius: 20,
@@ -962,6 +1115,21 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderWidth: 1.5,
     borderColor: "#FF3B30",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  saveButton: {
+    height: 40,
+    width: 40,
+    borderRadius: 20,
+    backgroundColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1.5,
+    borderColor: "#007AFF",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,

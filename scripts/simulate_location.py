@@ -120,11 +120,10 @@ def calculate_distance_meters(lat1: float, lon1: float, lat2: float, lon2: float
 
 
 def get_speed_for_pace(pace: str, speed_multiplier: float = 1.0) -> float:
-    """Get speed in m/s for a given pace, capped at running speed."""
+    """Get speed in m/s for a given pace."""
     base_speed = SPEEDS.get(pace, SPEEDS['normal_hike'])
     speed = base_speed * speed_multiplier
-    # Cap at running speed (12 km/h = 3.3 m/s)
-    return min(speed, SPEEDS['run'])
+    return speed
 
 
 def load_trail_data(trail_name: str) -> list:
@@ -525,7 +524,7 @@ def main():
         '-s', '--speed',
         type=float,
         default=1.0,
-        help='Speed multiplier, capped at running pace (default: 1.0)'
+        help='Speed multiplier (default: 1.0)'
     )
     parser.add_argument(
         '-p', '--pace',
@@ -571,8 +570,6 @@ def main():
     print(f"Pace: {args.pace} ({SPEEDS[args.pace]:.2f} m/s)")
     print(f"Speed multiplier: {args.speed}x")
     print(f"Effective speed: {effective_speed:.2f} m/s ({effective_speed * 3.6:.1f} km/h)")
-    if effective_speed >= SPEEDS['run']:
-        print("  (capped at max running speed)")
     print("\nPress Ctrl+C to stop early\n")
 
     try:
