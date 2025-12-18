@@ -51,6 +51,7 @@ export function generateGPX(coordinates, metadata) {
   let gpx = '<?xml version="1.0" encoding="UTF-8"?>\n';
   gpx += '<gpx version="1.1" creator="SnowTrails" ';
   gpx += 'xmlns="http://www.topografix.com/GPX/1/1" ';
+  gpx += 'xmlns:st="http://snowtrails.app/gpx/extensions/v1" ';
   gpx += 'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" ';
   gpx += 'xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">\n';
 
@@ -60,11 +61,11 @@ export function generateGPX(coordinates, metadata) {
   gpx += `    <desc>${escapeXml(description)}</desc>\n`;
   gpx += `    <time>${formatTimestamp(timestamp)}</time>\n`;
   gpx += '    <extensions>\n';
-  gpx += `      <distance>${distance}</distance>\n`;
-  gpx += `      <elevationGain>${elevationGain}</elevationGain>\n`;
-  gpx += `      <duration>${elapsedTime}</duration>\n`;
-  gpx += `      <device>${escapeXml(platform)} ${escapeXml(osVersion)}</device>\n`;
-  gpx += `      <app>SnowTrails ${escapeXml(appVersion)}</app>\n`;
+  gpx += `      <st:distance>${distance}</st:distance>\n`;
+  gpx += `      <st:elevationGain>${elevationGain}</st:elevationGain>\n`;
+  gpx += `      <st:duration>${elapsedTime}</st:duration>\n`;
+  gpx += `      <st:device>${escapeXml(platform)} ${escapeXml(osVersion)}</st:device>\n`;
+  gpx += `      <st:app>SnowTrails ${escapeXml(appVersion)}</st:app>\n`;
   gpx += '    </extensions>\n';
   gpx += '  </metadata>\n';
 
@@ -91,13 +92,15 @@ export function generateGPX(coordinates, metadata) {
     // Extensions for additional data
     gpx += '        <extensions>\n';
     if (coord.accuracy != null) {
-      gpx += `          <accuracy>${coord.accuracy.toFixed(1)}</accuracy>\n`;
+      gpx += `          <st:accuracy>${coord.accuracy.toFixed(1)}</st:accuracy>\n`;
     }
     if (coord.speed != null) {
-      gpx += `          <speed>${coord.speed.toFixed(2)}</speed>\n`;
+      // Speed cannot be negative - use 0.0 if speed is negative (unavailable)
+      const speed = coord.speed < 0 ? 0.0 : coord.speed;
+      gpx += `          <st:speed>${speed.toFixed(2)}</st:speed>\n`;
     }
     if (coord.heading != null) {
-      gpx += `          <heading>${coord.heading.toFixed(1)}</heading>\n`;
+      gpx += `          <st:heading>${coord.heading.toFixed(1)}</st:heading>\n`;
     }
     gpx += '        </extensions>\n';
 
