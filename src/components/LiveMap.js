@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { StyleSheet, View, TouchableHighlight, TouchableOpacity, Text, Animated, Alert, Linking } from "react-native";
+import { StyleSheet, View, TouchableHighlight, TouchableOpacity, Text, Animated, Alert, Linking, Platform } from "react-native";
 import Mapbox from "@rnmapbox/maps";
 import Spinner from "react-native-loading-spinner-overlay";
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -724,7 +724,11 @@ function LiveMap() {
     : '';
 
   // Stats panel animation - use measured height to avoid platform drift.
-  const statsHeight = statsBarHeight || (80 + insets.bottom);
+  const statsHeight = statsBarHeight || (60 + insets.bottom);
+  const statsPaddingBottom =
+    Platform.OS === 'ios'
+      ? Math.max(0, insets.bottom - 47)
+      : Math.max(0, insets.bottom - 12);
   const statsTranslateY = statsAnimation.interpolate({
     inputRange: [0, 1],
     outputRange: [statsHeight, 0],
@@ -964,7 +968,7 @@ function LiveMap() {
         style={[
           styles.statsBar,
           {
-            paddingBottom: Math.max(12, insets.bottom),
+            paddingBottom: statsPaddingBottom,
             transform: [{ translateY: statsTranslateY }],
           }
         ]}
