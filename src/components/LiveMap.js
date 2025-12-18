@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { StyleSheet, View, TouchableHighlight, TouchableOpacity, Text, Animated, Alert, Linking } from "react-native";
+import { StyleSheet, View, TouchableHighlight, TouchableOpacity, Text, Animated, Alert, Linking, Platform } from "react-native";
 import Mapbox from "@rnmapbox/maps";
 import Spinner from "react-native-loading-spinner-overlay";
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -101,6 +101,7 @@ function LiveMap() {
   const [selectedRecording, setSelectedRecording] = useState(null);
   const [saveModalSeed, setSaveModalSeed] = useState(null);
   const [isSavingRecording, setIsSavingRecording] = useState(false);
+  const [statsBarHeight, setStatsBarHeight] = useState(0);
 
   // Animation for stats panel
   const statsAnimation = useRef(new Animated.Value(0)).current;
@@ -722,8 +723,12 @@ function LiveMap() {
     ? generateRecordingName(saveModalSeed)
     : '';
 
-  // Stats panel animation - panel height is ~80px
-  const statsHeight = 45 + insets.bottom;
+  // Stats panel animation - use measured height to avoid platform drift.
+  const statsHeight = statsBarHeight || (60 + insets.bottom);
+  const statsPaddingBottom =
+    Platform.OS === 'ios'
+      ? Math.max(0, insets.bottom - 20)
+      : Math.max(0, insets.bottom - 12);
   const statsTranslateY = statsAnimation.interpolate({
     inputRange: [0, 1],
     outputRange: [statsHeight, 0],
@@ -963,10 +968,16 @@ function LiveMap() {
         style={[
           styles.statsBar,
           {
-            paddingBottom: -20 + insets.bottom,
+            paddingBottom: statsPaddingBottom,
             transform: [{ translateY: statsTranslateY }],
           }
         ]}
+        onLayout={(event) => {
+          const { height } = event.nativeEvent.layout;
+          if (height !== statsBarHeight) {
+            setStatsBarHeight(height);
+          }
+        }}
       >
         <View style={styles.statItem}>
           <Text style={styles.statValue}>{formatDistance(distance)}</Text>
@@ -1158,7 +1169,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-around",
     alignItems: "center",
-    paddingVertical: 10,
+    paddingTop: 10,
     paddingHorizontal: 16,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
