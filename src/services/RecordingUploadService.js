@@ -44,7 +44,12 @@ async function uploadToR2(gpxContent, filename, metadata) {
   try {
     // Base64 encode GPX content for safe JSON transport
     const base64Content = Buffer.from(gpxContent, 'utf-8').toString('base64');
+    console.log('[RecordingUpload] Base64 encoded', {
+      originalSize: `${(gpxContent.length / 1024).toFixed(1)}KB`,
+      encodedSize: `${(base64Content.length / 1024).toFixed(1)}KB`,
+    });
 
+    console.log('[RecordingUpload] Sending POST to:', UPLOAD_CONFIG.ENDPOINT);
     const response = await fetch(UPLOAD_CONFIG.ENDPOINT, {
       method: 'POST',
       headers: {
@@ -65,12 +70,14 @@ async function uploadToR2(gpxContent, filename, metadata) {
 
     clearTimeout(timeoutId);
 
+    console.log('[RecordingUpload] Response status:', response.status);
+
     if (!response.ok) {
       const errorText = await response.text();
       throw new Error(`Upload failed: ${response.status} ${errorText}`);
     }
 
-    console.log(`Recording uploaded successfully: ${filename}`);
+    console.log(`[RecordingUpload] ✅ Recording uploaded successfully: ${filename}`);
 
     // Log success to analytics
     Sentry.addBreadcrumb({
@@ -94,7 +101,8 @@ async function uploadToR2(gpxContent, filename, metadata) {
       },
     });
 
-    console.error('Recording upload failed:', error);
+    console.error('[RecordingUpload] ❌ Recording upload failed:', error.message);
+    console.error('[RecordingUpload] Error details:', error);
   }
 }
 
@@ -107,31 +115,45 @@ async function uploadToR2(gpxContent, filename, metadata) {
  * @returns {Promise} Promise that resolves immediately (do not await)
  */
 export function uploadRecording(coordinates, metadata) {
+  console.log('[RecordingUpload] Upload triggered', {
+    distance: `${metadata.distance.toFixed(1)}m`,
+    coords: coordinates?.length || 0,
+    elevation: `${metadata.elevationGain.toFixed(1)}m`,
+    duration: `${metadata.elapsedTime}s`,
+  });
+
   // Validate distance threshold
   if (metadata.distance < UPLOAD_CONFIG.MIN_DISTANCE_METERS) {
     console.log(
-      `Skipping upload: distance ${metadata.distance}m < ${UPLOAD_CONFIG.MIN_DISTANCE_METERS}m`
+      `[RecordingUpload] ❌ Skipping upload: distance ${metadata.distance.toFixed(1)}m < ${UPLOAD_CONFIG.MIN_DISTANCE_METERS}m`
     );
     return Promise.resolve();
   }
 
   // Validate coordinates
   if (!coordinates || coordinates.length < 2) {
-    console.log('Skipping upload: insufficient coordinates');
+    console.log('[RecordingUpload] ❌ Skipping upload: insufficient coordinates');
     return Promise.resolve();
   }
 
   // Validate configuration
   if (!UPLOAD_CONFIG.ENDPOINT || !UPLOAD_CONFIG.API_KEY) {
-    console.log('Skipping upload: missing configuration (ENDPOINT or API_KEY)');
+    console.log('[RecordingUpload] ❌ Skipping upload: missing configuration');
+    console.log('  ENDPOINT:', UPLOAD_CONFIG.ENDPOINT ? 'configured' : 'MISSING');
+    console.log('  API_KEY:', UPLOAD_CONFIG.API_KEY ? 'configured' : 'MISSING');
     return Promise.resolve();
   }
 
   // Generate GPX content
   const gpxContent = generateGPX(coordinates, metadata);
+  console.log('[RecordingUpload] Generated GPX', {
+    size: `${(gpxContent.length / 1024).toFixed(1)}KB`,
+    points: coordinates.length,
+  });
 
   // Generate unique filename
   const filename = generateFilename(metadata.timestamp);
+  console.log('[RecordingUpload] Filename:', filename);
 
   // Fire-and-forget upload
   // Note: Caller should NOT await this promise

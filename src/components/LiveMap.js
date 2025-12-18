@@ -547,8 +547,15 @@ function LiveMap() {
           text: 'Delete',
           style: 'destructive',
           onPress: async () => {
+            console.log('[LiveMap] Delete recording pressed', {
+              distance: `${distance.toFixed(1)}m`,
+              coords: coordinates.length,
+              willUpload: distance >= 100,
+            });
+
             // Silent upload if distance >= 100m (fire-and-forget)
             if (distance >= 100) {
+              console.log('[LiveMap] Triggering upload before deletion...');
               uploadRecording(coordinates, {
                 distance,
                 elevationGain,
@@ -556,8 +563,10 @@ function LiveMap() {
                 timestamp: startTimeRef.current,
               }).catch(err => {
                 // Silent error - don't block deletion
-                console.error('Upload failed:', err);
+                console.error('[LiveMap] Upload promise rejected:', err);
               });
+            } else {
+              console.log('[LiveMap] Skipping upload (distance < 100m)');
             }
 
             // Existing deletion logic
