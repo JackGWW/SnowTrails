@@ -42,9 +42,11 @@ Cloudflare Worker that accepts GPX trail recordings from the SnowTrails mobile a
 5. **Update App Configuration**
    After deployment, update the `.env` file in the main app:
    ```
-   CLOUDFLARE_UPLOAD_ENDPOINT=https://snowtrails-upload.YOUR_SUBDOMAIN.workers.dev/upload
-   CLOUDFLARE_UPLOAD_API_KEY=<your-generated-api-key>
+   EXPO_PUBLIC_CLOUDFLARE_UPLOAD_ENDPOINT=https://snowtrails-upload.YOUR_SUBDOMAIN.workers.dev/upload
+   EXPO_PUBLIC_CLOUDFLARE_UPLOAD_API_KEY=<your-generated-api-key>
    ```
+
+   **Note**: The `EXPO_PUBLIC_` prefix is required for Expo to bundle these variables into the app at build time.
 
 ## Testing
 

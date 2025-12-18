@@ -2,12 +2,13 @@ import * as Crypto from 'expo-crypto';
 import * as Sentry from '@sentry/react-native';
 import * as Application from 'expo-application';
 import * as Device from 'expo-device';
+import { Buffer } from 'buffer';
 import { generateGPX } from '../utils/gpxConverter';
 
 // Upload configuration
 const UPLOAD_CONFIG = {
-  ENDPOINT: process.env.CLOUDFLARE_UPLOAD_ENDPOINT || '',
-  API_KEY: process.env.CLOUDFLARE_UPLOAD_API_KEY || '',
+  ENDPOINT: process.env.EXPO_PUBLIC_CLOUDFLARE_UPLOAD_ENDPOINT || '',
+  API_KEY: process.env.EXPO_PUBLIC_CLOUDFLARE_UPLOAD_API_KEY || '',
   MIN_DISTANCE_METERS: 100,
   TIMEOUT_MS: 30000,
 };
@@ -42,7 +43,7 @@ async function uploadToR2(gpxContent, filename, metadata) {
 
   try {
     // Base64 encode GPX content for safe JSON transport
-    const base64Content = btoa(unescape(encodeURIComponent(gpxContent)));
+    const base64Content = Buffer.from(gpxContent, 'utf-8').toString('base64');
 
     const response = await fetch(UPLOAD_CONFIG.ENDPOINT, {
       method: 'POST',
