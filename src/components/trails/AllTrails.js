@@ -69,71 +69,71 @@ import YellowTrail from "./YellowTrail"
 const ShowTrail = (props) => {
   return (
     <>
-      <AcrossCraigleith zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <AlpineExpress zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <Backbowl zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <Backstairs zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <BlueBird zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <BlueTrail zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <BruceTrail zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <BruceTrailConnection zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <BruceTrailLoop zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <Connector zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <CrossCountryLoop zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <CrossCountrySkiTrail zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <Crossover zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <DeerRun zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <DownwardDog zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <EnchantedForest zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <FarmRoad zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <FeelingLazy zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <ForestGump zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <ForestLane zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <GreenTrail zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <GreenYellowConnector zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <LightBlueTrail zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <LinkShortcut zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <LoreeForest zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <LoreeLookoutLoop zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <LostLoop zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <LoversLoop zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <NorthsideTrail zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <OrangeTrail zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <OverTheHill zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <PinkTrail zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <PurpleTrail zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <R2R zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <RedTrail zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <RidgeRun zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <RiverRoute zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <RobinsRun zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <Shortcut zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <SkiAcross zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <SouthAscent zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <StusLine zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <SweetSteeps zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <TheEastRut zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <TheGlades zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <TheLink zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <TheSpur zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <TheSwitchback zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <TheWestRut zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <ToBench zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <ToBruceTrail zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <ToCraigleithNorthLodge zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <ToCrossover zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <ToEastRut zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <ToGreenTrail zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <ToLookoutBench zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <ToRedTrail zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <ToRiver zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <ToSouth zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <ToSteeps zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <ToSweetSteeps zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <ToTrailhead zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <TopTraverse zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <Woodpecker zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
-      <YellowTrail zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
+      <AcrossCraigleith />
+      <AlpineExpress />
+      <Backbowl />
+      <Backstairs />
+      <BlueBird />
+      <BlueTrail />
+      <BruceTrail />
+      <BruceTrailConnection />
+      <BruceTrailLoop />
+      <Connector />
+      <CrossCountryLoop />
+      <CrossCountrySkiTrail />
+      <Crossover />
+      <DeerRun />
+      <DownwardDog />
+      <EnchantedForest />
+      <FarmRoad />
+      <FeelingLazy />
+      <ForestGump />
+      <ForestLane />
+      <GreenTrail />
+      <GreenYellowConnector />
+      <LightBlueTrail />
+      <LinkShortcut />
+      <LoreeForest />
+      <LoreeLookoutLoop />
+      <LostLoop />
+      <LoversLoop />
+      <NorthsideTrail />
+      <OrangeTrail />
+      <OverTheHill />
+      <PinkTrail />
+      <PurpleTrail />
+      <R2R />
+      <RedTrail />
+      <RidgeRun />
+      <RiverRoute />
+      <RobinsRun />
+      <Shortcut />
+      <SkiAcross />
+      <SouthAscent />
+      <StusLine />
+      <SweetSteeps />
+      <TheEastRut />
+      <TheGlades />
+      <TheLink />
+      <TheSpur />
+      <TheSwitchback />
+      <TheWestRut />
+      <ToBench />
+      <ToBruceTrail />
+      <ToCraigleithNorthLodge />
+      <ToCrossover />
+      <ToEastRut />
+      <ToGreenTrail />
+      <ToLookoutBench />
+      <ToRedTrail />
+      <ToRiver />
+      <ToSouth />
+      <ToSteeps />
+      <ToSweetSteeps />
+      <ToTrailhead />
+      <TopTraverse />
+      <Woodpecker />
+      <YellowTrail />
     </>
   )
 }

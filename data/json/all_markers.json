@@ -1,0 +1,1125 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.34792141057551,
+          44.51894162222743
+        ]
+      },
+      "properties": {
+        "id": "834808",
+        "trailName": "Alpine Express",
+        "trailDescription": "893m  -  147m\\u2191 1m\\u2193",
+        "iconType": "Diamond"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.35061250440776,
+          44.51680038124323
+        ]
+      },
+      "properties": {
+        "id": "164535",
+        "trailName": "Alpine Express",
+        "trailDescription": "893m  -  147m\\u2191 1m\\u2193",
+        "iconType": "Square"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.36739433184266,
+          44.525374146178365
+        ]
+      },
+      "properties": {
+        "id": "664296",
+        "trailName": "Backbowl",
+        "trailDescription": "584m  -  45m\\u2191 20m\\u2193",
+        "iconType": "Circle"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.3465835750103,
+          44.51643291860819
+        ]
+      },
+      "properties": {
+        "id": "640211",
+        "trailName": "Backstairs",
+        "trailDescription": "950m  -  158m\\u2191 0m\\u2193",
+        "iconType": "Diamond"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.34594789147377,
+          44.513524901121855
+        ]
+      },
+      "properties": {
+        "id": "351915",
+        "trailName": "Backstairs",
+        "trailDescription": "950m  -  158m\\u2191 0m\\u2193",
+        "iconType": "Square"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.34474617801607,
+          44.5178415812552
+        ]
+      },
+      "properties": {
+        "id": "676087",
+        "trailName": "Backstairs",
+        "trailDescription": "950m  -  158m\\u2191 0m\\u2193",
+        "iconType": "Square"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.36271957680583,
+          44.52601636759937
+        ]
+      },
+      "properties": {
+        "id": "920646",
+        "trailName": "Blue Bird",
+        "trailDescription": "591m  -  26m\\u2191 4m\\u2193",
+        "iconType": "Circle"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.39311160333455,
+          44.52741631306708
+        ]
+      },
+      "properties": {
+        "id": "026747",
+        "trailName": "Blue Trail",
+        "trailDescription": "2.5km  -  239m\\u2191 47m\\u2193",
+        "iconType": "Diamond"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.38515642285347,
+          44.53118355944753
+        ]
+      },
+      "properties": {
+        "id": "340594",
+        "trailName": "Blue Trail",
+        "trailDescription": "2.5km  -  239m\\u2191 47m\\u2193",
+        "iconType": "Circle"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.39206889458,
+          44.5294254552573
+        ]
+      },
+      "properties": {
+        "id": "932271",
+        "trailName": "Blue Trail",
+        "trailDescription": "2.5km  -  239m\\u2191 47m\\u2193",
+        "iconType": "Circle"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.38510722108185,
+          44.52388099394739
+        ]
+      },
+      "properties": {
+        "id": "134466",
+        "trailName": "Blue Trail",
+        "trailDescription": "2.5km  -  239m\\u2191 47m\\u2193",
+        "iconType": "Square"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.38915425539017,
+          44.52502839267254
+        ]
+      },
+      "properties": {
+        "id": "271763",
+        "trailName": "Blue Trail",
+        "trailDescription": "2.5km  -  239m\\u2191 47m\\u2193",
+        "iconType": "Square"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.36381995305419,
+          44.51797074638307
+        ]
+      },
+      "properties": {
+        "id": "667112",
+        "trailName": "Bruce Trail",
+        "trailDescription": "",
+        "iconType": "Circle"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.35317770205438,
+          44.512506583705544
+        ]
+      },
+      "properties": {
+        "id": "834884",
+        "trailName": "Bruce Trail",
+        "trailDescription": "",
+        "iconType": "Circle"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.37698993459344,
+          44.522331012412906
+        ]
+      },
+      "properties": {
+        "id": "218053",
+        "trailName": "Bruce Trail",
+        "trailDescription": "",
+        "iconType": "Circle"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.36766196601093,
+          44.51732969842851
+        ]
+      },
+      "properties": {
+        "id": "758242",
+        "trailName": "Bruce Trail",
+        "trailDescription": "",
+        "iconType": "Circle"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.36579062230885,
+          44.51310262084007
+        ]
+      },
+      "properties": {
+        "id": "146878",
+        "trailName": "Bruce Trail",
+        "trailDescription": "",
+        "iconType": "Diamond"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.36267129704356,
+          44.51309658586979
+        ]
+      },
+      "properties": {
+        "id": "117377",
+        "trailName": "Bruce Trail",
+        "trailDescription": "",
+        "iconType": "Diamond"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.36508939228952,
+          44.51537939719856
+        ]
+      },
+      "properties": {
+        "id": "509096",
+        "trailName": "Bruce Trail",
+        "trailDescription": "",
+        "iconType": "Diamond"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.36667801439762,
+          44.52007527463138
+        ]
+      },
+      "properties": {
+        "id": "976624",
+        "trailName": "Bruce Trail",
+        "trailDescription": "",
+        "iconType": "Circle"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.37579266354442,
+          44.5241323672235
+        ]
+      },
+      "properties": {
+        "id": "320915",
+        "trailName": "Bruce Trail",
+        "trailDescription": "",
+        "iconType": "Circle"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.37597899325192,
+          44.518202506005764
+        ]
+      },
+      "properties": {
+        "id": "246156",
+        "trailName": "Bruce Trail",
+        "trailDescription": "",
+        "iconType": "Circle"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.36701857112348,
+          44.52190512791276
+        ]
+      },
+      "properties": {
+        "id": "321072",
+        "trailName": "Connector",
+        "trailDescription": "241m  -  45m\\u2191 0m\\u2193",
+        "iconType": "Square"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.36524596624076,
+          44.52254072763026
+        ]
+      },
+      "properties": {
+        "id": "610506",
+        "trailName": "Crossover",
+        "trailDescription": "1.11km  -  80m\\u2191 31m\\u2193",
+        "iconType": "Square"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.36655555479228,
+          44.52450175769627
+        ]
+      },
+      "properties": {
+        "id": "096014",
+        "trailName": "Crossover",
+        "trailDescription": "1.11km  -  80m\\u2191 31m\\u2193",
+        "iconType": "Square"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.36384174600244,
+          44.514505080878735
+        ]
+      },
+      "properties": {
+        "id": "651237",
+        "trailName": "Deer Run",
+        "trailDescription": "422m  -  14m\\u2191 1m\\u2193",
+        "iconType": "Circle"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.36226284690201,
+          44.51655210927129
+        ]
+      },
+      "properties": {
+        "id": "630725",
+        "trailName": "Downward Dog",
+        "trailDescription": "400m  -  69m\\u2191 3m\\u2193",
+        "iconType": "Diamond"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.35742313601077,
+          44.51386227272451
+        ]
+      },
+      "properties": {
+        "id": "328626",
+        "trailName": "Enchanted Forest",
+        "trailDescription": "707m  -  22m\\u2191 24m\\u2193",
+        "iconType": "Circle"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.35213071852922,
+          44.51194843277335
+        ]
+      },
+      "properties": {
+        "id": "575587",
+        "trailName": "Farm Road",
+        "trailDescription": "719m  -  10m\\u2191 5m\\u2193",
+        "iconType": "Circle"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.35922013223171,
+          44.523445973172784
+        ]
+      },
+      "properties": {
+        "id": "905893",
+        "trailName": "Feeling Lazy",
+        "trailDescription": "170m  -  29m\\u2191 2m\\u2193",
+        "iconType": "Diamond"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.35327459685504,
+          44.51378314755857
+        ]
+      },
+      "properties": {
+        "id": "296474",
+        "trailName": "Forest Gump",
+        "trailDescription": "324m  -  5m\\u2191 8m\\u2193",
+        "iconType": "Circle"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.35527175292373,
+          44.51316950842738
+        ]
+      },
+      "properties": {
+        "id": "496346",
+        "trailName": "Forest Lane",
+        "trailDescription": "338m  -  3m\\u2191 8m\\u2193",
+        "iconType": "Circle"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.38758231326938,
+          44.52890686690807
+        ]
+      },
+      "properties": {
+        "id": "463613",
+        "trailName": "Green Trail",
+        "trailDescription": "1.29km  -  168m\\u2191 11m\\u2193",
+        "iconType": "Diamond"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.38238016888499,
+          44.525645384564996
+        ]
+      },
+      "properties": {
+        "id": "478432",
+        "trailName": "Green Trail",
+        "trailDescription": "1.29km  -  168m\\u2191 11m\\u2193",
+        "iconType": "Square"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.38185227662325,
+          44.52794009819627
+        ]
+      },
+      "properties": {
+        "id": "842698",
+        "trailName": "Light Blue Trail",
+        "trailDescription": "525m  -  25m\\u2191 31m\\u2193",
+        "iconType": "Square"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.36285025067627,
+          44.524339735507965
+        ]
+      },
+      "properties": {
+        "id": "516831",
+        "trailName": "Lost Loop",
+        "trailDescription": "1.49km  -  68m\\u2191 24m\\u2193",
+        "iconType": "Circle"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.36906501278281,
+          44.52674156986177
+        ]
+      },
+      "properties": {
+        "id": "292104",
+        "trailName": "Lost Loop",
+        "trailDescription": "1.49km  -  68m\\u2191 24m\\u2193",
+        "iconType": "Circle"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.34795200452209,
+          44.51765147969127
+        ]
+      },
+      "properties": {
+        "id": "483082",
+        "trailName": "Lover's Loop",
+        "trailDescription": "818m  -  146m\\u2191 3m\\u2193",
+        "iconType": "Diamond"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.34932781010866,
+          44.51585146598518
+        ]
+      },
+      "properties": {
+        "id": "412348",
+        "trailName": "Lover's Loop",
+        "trailDescription": "818m  -  146m\\u2191 3m\\u2193",
+        "iconType": "Square"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.35000414587557,
+          44.523475812748075
+        ]
+      },
+      "properties": {
+        "id": "331275",
+        "trailName": "Northside Trail",
+        "trailDescription": "1.27km  -  169m\\u2191 20m\\u2193",
+        "iconType": "Square"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.3563383501023,
+          44.52389775775373
+        ]
+      },
+      "properties": {
+        "id": "348576",
+        "trailName": "Northside Trail",
+        "trailDescription": "1.27km  -  169m\\u2191 20m\\u2193",
+        "iconType": "Circle"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.38052584044635,
+          44.52782048843801
+        ]
+      },
+      "properties": {
+        "id": "200834",
+        "trailName": "Orange Trail",
+        "trailDescription": "1.09km  -  190m\\u2191 6m\\u2193",
+        "iconType": "Diamond"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.38064042106271,
+          44.53202359378338
+        ]
+      },
+      "properties": {
+        "id": "727933",
+        "trailName": "Orange Trail",
+        "trailDescription": "1.09km  -  190m\\u2191 6m\\u2193",
+        "iconType": "Diamond"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.35730939358473,
+          44.521359633654356
+        ]
+      },
+      "properties": {
+        "id": "993037",
+        "trailName": "Over The Hill",
+        "trailDescription": "443m  -  85m\\u2191 7m\\u2193",
+        "iconType": "Diamond"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.38175747729838,
+          44.5299572031945
+        ]
+      },
+      "properties": {
+        "id": "410388",
+        "trailName": "Pink Trail",
+        "trailDescription": "429m  -  111m\\u2191 1m\\u2193",
+        "iconType": "Diamond"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.38657036609948,
+          44.525083964690566
+        ]
+      },
+      "properties": {
+        "id": "140891",
+        "trailName": "Purple Trail",
+        "trailDescription": "419m  -  10m\\u2191 21m\\u2193",
+        "iconType": "Square"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.36112525500357,
+          44.519146559759974
+        ]
+      },
+      "properties": {
+        "id": "952436",
+        "trailName": "R2R",
+        "trailDescription": "618m  -  114m\\u2191 0m\\u2193",
+        "iconType": "Diamond"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.38758407346904,
+          44.52644736506045
+        ]
+      },
+      "properties": {
+        "id": "408594",
+        "trailName": "Red Trail",
+        "trailDescription": "1.39km  -  148m\\u2191 17m\\u2193",
+        "iconType": "Square"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.39135039784014,
+          44.52871609479189
+        ]
+      },
+      "properties": {
+        "id": "304825",
+        "trailName": "Red Trail",
+        "trailDescription": "1.39km  -  148m\\u2191 17m\\u2193",
+        "iconType": "Square"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.35803811624646,
+          44.52047006227076
+        ]
+      },
+      "properties": {
+        "id": "539757",
+        "trailName": "Ridge Run",
+        "trailDescription": "894m  -  138m\\u2191 1m\\u2193",
+        "iconType": "Diamond"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.3588873706758,
+          44.51853836886585
+        ]
+      },
+      "properties": {
+        "id": "809955",
+        "trailName": "River Route",
+        "trailDescription": "1.11km  -  102m\\u2191 6m\\u2193",
+        "iconType": "Circle"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.36024440079927,
+          44.51615002937615
+        ]
+      },
+      "properties": {
+        "id": "423125",
+        "trailName": "River Route",
+        "trailDescription": "1.11km  -  102m\\u2191 6m\\u2193",
+        "iconType": "Square"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.35941417329013,
+          44.515025932341814
+        ]
+      },
+      "properties": {
+        "id": "094832",
+        "trailName": "Robin's Run",
+        "trailDescription": "299m  -  0m\\u2191 57m\\u2193",
+        "iconType": "Diamond"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.35474914126098,
+          44.522471660748124
+        ]
+      },
+      "properties": {
+        "id": "051286",
+        "trailName": "Shortcut",
+        "trailDescription": "244m  -  42m\\u2191 4m\\u2193",
+        "iconType": "Diamond"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.33153696916997,
+          44.50960133224726
+        ]
+      },
+      "properties": {
+        "id": "692272",
+        "trailName": "South Ascent",
+        "trailDescription": "1.33km  -  212m\\u2191 5m\\u2193",
+        "iconType": "Diamond"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.33438748680055,
+          44.50843364931643
+        ]
+      },
+      "properties": {
+        "id": "748412",
+        "trailName": "South Ascent",
+        "trailDescription": "1.33km  -  212m\\u2191 5m\\u2193",
+        "iconType": "Diamond"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.3292023576796,
+          44.51220550574362
+        ]
+      },
+      "properties": {
+        "id": "193598",
+        "trailName": "South Ascent",
+        "trailDescription": "1.33km  -  212m\\u2191 5m\\u2193",
+        "iconType": "Square"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.35891637206078,
+          44.52706309966743
+        ]
+      },
+      "properties": {
+        "id": "393346",
+        "trailName": "Sweet Steeps",
+        "trailDescription": "1.02km  -  164m\\u2191 18m\\u2193",
+        "iconType": "Diamond"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.36455605179071,
+          44.527416145429015
+        ]
+      },
+      "properties": {
+        "id": "063617",
+        "trailName": "The Glades",
+        "trailDescription": "568m  -  39m\\u2191 1m\\u2193",
+        "iconType": "Circle"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.34718765877187,
+          44.51870550401509
+        ]
+      },
+      "properties": {
+        "id": "756784",
+        "trailName": "The Switchback",
+        "trailDescription": "988m  -  157m\\u2191 10m\\u2193",
+        "iconType": "Square"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.3507035318762,
+          44.5159228798002
+        ]
+      },
+      "properties": {
+        "id": "076006",
+        "trailName": "The Switchback",
+        "trailDescription": "988m  -  157m\\u2191 10m\\u2193",
+        "iconType": "Circle"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.3573933802545,
+          44.52884467318654
+        ]
+      },
+      "properties": {
+        "id": "706797",
+        "trailName": "To Sweet Steeps",
+        "trailDescription": "224m  -  34m\\u2191 1m\\u2193",
+        "iconType": "Circle"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.34231634810567,
+          44.509754721075296
+        ]
+      },
+      "properties": {
+        "id": "703037",
+        "trailName": "Top Traverse",
+        "trailDescription": "1.82km  -  41m\\u2191 40m\\u2193",
+        "iconType": "Circle"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.33747387118638,
+          44.50807213783264
+        ]
+      },
+      "properties": {
+        "id": "353734",
+        "trailName": "Top Traverse",
+        "trailDescription": "1.82km  -  41m\\u2191 40m\\u2193",
+        "iconType": "Circle"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.34623807296157,
+          44.511623214930296
+        ]
+      },
+      "properties": {
+        "id": "803127",
+        "trailName": "Top Traverse",
+        "trailDescription": "1.82km  -  41m\\u2191 40m\\u2193",
+        "iconType": "Circle"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.35055374726653,
+          44.51373335905373
+        ]
+      },
+      "properties": {
+        "id": "882128",
+        "trailName": "Top Traverse",
+        "trailDescription": "1.82km  -  41m\\u2191 40m\\u2193",
+        "iconType": "Circle"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.36865320988,
+          44.5235022995621
+        ]
+      },
+      "properties": {
+        "id": "103179",
+        "trailName": "Woodpecker",
+        "trailDescription": "274m  -  28m\\u2191 1m\\u2193",
+        "iconType": "Circle"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.38418881595135,
+          44.527279268950224
+        ]
+      },
+      "properties": {
+        "id": "700112",
+        "trailName": "Yellow Trail",
+        "trailDescription": "1.32km  -  223m\\u2191 32m\\u2193",
+        "iconType": "Square"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.38255736231804,
+          44.53043036162853
+        ]
+      },
+      "properties": {
+        "id": "068951",
+        "trailName": "Yellow Trail",
+        "trailDescription": "1.32km  -  223m\\u2191 32m\\u2193",
+        "iconType": "Diamond"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80.38363678380847,
+          44.524569399654865
+        ]
+      },
+      "properties": {
+        "id": "153605",
+        "trailName": "Yellow Trail",
+        "trailDescription": "1.32km  -  223m\\u2191 32m\\u2193",
+        "iconType": "Square"
+      }
+    }
+  ]
+}

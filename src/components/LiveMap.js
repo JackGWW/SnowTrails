@@ -8,7 +8,7 @@ import Toast from 'react-native-toast-message';
 
 // Trail components
 import AllTrails from "./trails/AllTrails";
-import CustomMarker from "./markers/CustomMarker";
+import AllTrailMarkers from "./markers/AllTrailMarkers";
 
 // Map UI components
 import {
@@ -35,20 +35,12 @@ import { saveRecording, getAllRecordings, deleteRecording } from '../services/Re
 
 // Utils
 import { MAP_CONFIG } from '../utils/mapConfig';
-import { getMarkerSizeForZoom } from '../utils/markerUtils';
 import { generateRecordingName } from '../utils/recordingNameGenerator';
 import { RecordingState, HistoryViewMode, LocationMode } from '../utils/constants';
 import { getBoundsFromCoordinates, getCoordinateKey } from '../utils/formatters';
 
 // Set Mapbox access token
 Mapbox.setAccessToken("pk.eyJ1IjoiamFja2d3dyIsImEiOiJja2l4dDZ5bnIxZTh1MnNwZmdxODA4cjU1In0.QruuU5HoAnwNtt0UE45GSg");
-
-// Trail marker icons
-const circleIcon = require("../../assets/trailMarkers/circle.svg");
-const squareIcon = require("../../assets/trailMarkers/square.svg");
-const diamondIcon = require("../../assets/trailMarkers/diamond.svg");
-const benchIcon = require("../../assets/trailMarkers/bench.png");
-const invisibleIcon = require("../../assets/trailMarkers/invisible.png");
 
 const MAP_BOUNDS = MAP_CONFIG.bounds;
 
@@ -57,18 +49,11 @@ function LiveMap() {
 
   // Map state
   const [spinner, setSpinner] = useState(true);
-  const [zoomLevel, setZoomLevel] = useState(15);
   const [currentLatitude, setCurrentLatitude] = useState(44.519);
   const [currentLongitude, setCurrentLongitude] = useState(-80.352);
   const [is3DMode, setIs3DMode] = useState(false);
   const [isUserInBounds, setIsUserInBounds] = useState(false);
   const [boundsOverrideEnabled, setBoundsOverrideEnabled] = useState(false);
-
-  // Hidden marker state
-  const [hiddenMarkerLatitude, setHiddenMarkerLatitude] = useState(44.518);
-  const [hiddenMarkerLongitude, setHiddenMarkerLongitude] = useState(-80.353);
-  const [hiddenMarkerName, setHiddenMarkerName] = useState("");
-  const [hiddenMarkerDescription, setHiddenMarkerDescription] = useState("");
 
   // Modal state
   const [showSaveModal, setShowSaveModal] = useState(false);
@@ -82,8 +67,7 @@ function LiveMap() {
 
   // Refs
   const cameraRef = useRef(null);
-  const hiddenMarkerRef = useRef(null);
-  const markerIconCache = useRef(new Map());
+  const trailMarkersRef = useRef(null);
   const legendTapCountRef = useRef(0);
   const legendTapTimeoutRef = useRef(null);
   const savedCameraStateRef = useRef(null);
@@ -192,16 +176,6 @@ function LiveMap() {
     }
   };
 
-  const updateZoomLevel = async () => {
-    if (!cameraRef.current) return;
-    try {
-      const zoom = await cameraRef.current.getZoom();
-      if (zoom) setZoomLevel(zoom);
-    } catch (error) {
-      console.warn('Could not get camera zoom:', error);
-    }
-  };
-
   const updateCurrentLocation = (location) => {
     if (location?.coords) {
       const lat = location.coords.latitude;
@@ -218,46 +192,15 @@ function LiveMap() {
     }
   };
 
-  const updateHiddenMarker = (coordinateKey) => {
+  const showTrailCallout = (coordinateKey) => {
     const coordinateInfo = coordinateMapping[coordinateKey];
     const trailInfo = trailMapping[coordinateInfo.trail];
 
-    setHiddenMarkerLatitude(coordinateInfo.lat);
-    setHiddenMarkerLongitude(coordinateInfo.lon);
-    setHiddenMarkerName(trailInfo.name);
-    setHiddenMarkerDescription(trailInfo.description || null);
-
-    setTimeout(() => {
-      hiddenMarkerRef.current?.displayTrailName(false);
-    }, 10);
-  };
-
-  const createIconDescriptor = (source, size) => {
-    const roundedSize = Math.max(1, Math.round(size));
-    return Object.freeze({
-      source,
-      width: roundedSize,
-      height: roundedSize,
-    });
-  };
-
-  const getMarkerImages = () => {
-    const size = getMarkerSizeForZoom(zoomLevel);
-
-    if (markerIconCache.current.has(size)) {
-      return markerIconCache.current.get(size);
-    }
-
-    const icons = {
-      "Circle": createIconDescriptor(circleIcon, size),
-      "Square": createIconDescriptor(squareIcon, size),
-      "Diamond": createIconDescriptor(diamondIcon, size),
-      "Bench": createIconDescriptor(benchIcon, size * 1.2),
-      "Invisible": createIconDescriptor(invisibleIcon, 1),
-    };
-
-    markerIconCache.current.set(size, icons);
-    return icons;
+    trailMarkersRef.current?.showCallout(
+      trailInfo.name,
+      trailInfo.description || null,
+      [coordinateInfo.lon, coordinateInfo.lat]
+    );
   };
 
   // Location mode cycling
@@ -287,9 +230,6 @@ function LiveMap() {
   const onCameraChanged = (state) => {
     if (!locationModeHook.isOff && state.gestures?.isGestureActive) {
       locationModeHook.disable();
-    }
-    if (state.properties?.zoom) {
-      setZoomLevel(state.properties.zoom);
     }
   };
 
@@ -340,12 +280,12 @@ function LiveMap() {
     for (const [latDec, lonDec] of precisions) {
       const key = getCoordinateKey(coordinate, latDec, lonDec);
       if (key in coordinateMapping) {
-        updateHiddenMarker(key);
+        showTrailCallout(key);
         return;
       }
     }
 
-    hiddenMarkerRef.current?.hideCallout();
+    trailMarkersRef.current?.hideCallout();
   };
 
   // Recording handlers
@@ -536,8 +476,6 @@ function LiveMap() {
   }, [overlay.overlayRecording, fitCameraToRecording]);
 
   // Computed values
-  const markerImages = getMarkerImages();
-  const zoomLevelStr = zoomLevel.toFixed(2);
   const defaultRecordingName = saveModalSeed ? generateRecordingName(saveModalSeed) : '';
 
   // Animation interpolations
@@ -566,7 +504,6 @@ function LiveMap() {
         styleURL={MAP_CONFIG.styleURL}
         onDidFinishLoadingMap={mapSetup}
         onPress={onMapPress}
-        onMapIdle={updateZoomLevel}
         onCameraChanged={onCameraChanged}
         compassEnabled={false}
         scaleBarEnabled={false}
@@ -607,27 +544,8 @@ function LiveMap() {
           onUpdate={updateCurrentLocation}
         />
 
-        <AllTrails zoomLevel={zoomLevelStr} markerImages={markerImages} />
-
-        <CustomMarker
-          zoomLevel={zoomLevelStr}
-          location={{ latitude: 44.512641029432416, longitude: -80.363259455189109 }}
-          trailName={"The Bench"}
-          trailDescription={"Lookout point"}
-          icon={markerImages["Bench"]}
-          id={"6"}
-        />
-        <CustomMarker
-          zoomLevel={"0"}
-          location={{ latitude: hiddenMarkerLatitude, longitude: hiddenMarkerLongitude }}
-          trailName={hiddenMarkerName}
-          trailDescription={hiddenMarkerDescription}
-          icon={markerImages["Invisible"]}
-          id={"12"}
-          ref={hiddenMarkerRef}
-          key={hiddenMarkerLatitude}
-          tappable={false}
-        />
+        <AllTrails />
+        <AllTrailMarkers ref={trailMarkersRef} />
 
         {/* Route layers */}
         <OverlayRouteLayer coordinates={overlay.overlayRecording?.coordinates} />

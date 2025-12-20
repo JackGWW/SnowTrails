@@ -1,20 +1,9 @@
 import React from "react";
 import Mapbox from "@rnmapbox/maps";
-import CustomMarker from "../markers/CustomMarker"
 import trail from "../../../data/json/FarmRoad.json"
 
 const ShowTrail = (props) => {
   return (
-    <>
-      <CustomMarker
-        zoomLevel={props.zoomLevel}
-        location={{latitude: 44.51194843277335, longitude: -80.35213071852922}}
-        trailName={"Farm Road"}
-        trailDescription={"719m  -  10m\u2191 5m\u2193"}
-        icon={props.markerImages["Circle"]}
-        id={"575587"}
-      />
-
       <Mapbox.ShapeSource
         id="FarmRoad-source"
         shape={{
@@ -36,7 +25,7 @@ const ShowTrail = (props) => {
           }}
         />
       </Mapbox.ShapeSource>
-    </>
+
   );
 };
 
