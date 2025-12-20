@@ -23,7 +23,7 @@ function RecordingHistoryScreen({
 }) {
   const insets = useSafeAreaInsets();
 
-  const handleDelete = (recording) => {
+  const handleDelete = (recording, animateDelete) => {
     Alert.alert(
       'Delete Recording',
       'Delete this recording? This cannot be undone.',
@@ -32,7 +32,10 @@ function RecordingHistoryScreen({
         {
           text: 'Delete',
           style: 'destructive',
-          onPress: () => onDelete(recording.id),
+          onPress: () => {
+            // Trigger slide-off animation, then delete after animation completes
+            animateDelete(() => onDelete(recording.id));
+          },
         },
       ]
     );
