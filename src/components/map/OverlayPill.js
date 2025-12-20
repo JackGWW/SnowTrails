@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Animated } from 'react-native';
+import { View, Text, Pressable, StyleSheet, Animated } from 'react-native';
 import PropTypes from 'prop-types';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -27,23 +27,34 @@ function OverlayPill({ recording, animation, onPress, onClear, topOffset }) {
         },
       ]}
     >
-      <TouchableOpacity
+      <Pressable
         onPress={onPress}
-        style={styles.content}
-        activeOpacity={0.7}
+        style={({ pressed }) => [
+          styles.content,
+          pressed && styles.contentPressed,
+        ]}
       >
-        <View style={styles.dot} />
-        <Text style={styles.text} numberOfLines={1}>
-          {recording.name}
-        </Text>
-      </TouchableOpacity>
-      <TouchableOpacity
+        {({ pressed }) => (
+          <>
+            <View style={[styles.dot, pressed && styles.dotPressed]} />
+            <Text style={[styles.text, pressed && styles.textPressed]} numberOfLines={1}>
+              {recording.name}
+            </Text>
+          </>
+        )}
+      </Pressable>
+      <Pressable
         onPress={onClear}
-        style={styles.closeButton}
+        style={({ pressed }) => [
+          styles.closeButton,
+          pressed && styles.closeButtonPressed,
+        ]}
         hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
       >
-        <Ionicons name="close" size={16} color="#8E8E93" />
-      </TouchableOpacity>
+        {({ pressed }) => (
+          <Ionicons name="close" size={16} color={pressed ? '#4A90D9' : '#8E8E93'} />
+        )}
+      </Pressable>
     </Animated.View>
   );
 }
@@ -69,6 +80,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
+  contentPressed: {
+    opacity: 0.7,
+    transform: [{ scale: 0.97 }],
+  },
   dot: {
     width: 8,
     height: 8,
@@ -76,14 +91,25 @@ const styles = StyleSheet.create({
     backgroundColor: '#4A90D9',
     marginRight: 8,
   },
+  dotPressed: {
+    backgroundColor: '#3A7BC8',
+  },
   text: {
     fontSize: 14,
     fontWeight: '600',
     color: '#2E3A52',
     marginRight: 6,
   },
+  textPressed: {
+    color: '#4A90D9',
+  },
   closeButton: {
     padding: 4,
+    borderRadius: 10,
+  },
+  closeButtonPressed: {
+    backgroundColor: 'rgba(74, 144, 217, 0.1)',
+    transform: [{ scale: 0.9 }],
   },
 });
 

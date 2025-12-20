@@ -20,6 +20,7 @@ import {
   OverlayRouteLayer,
   CurrentRouteLayer,
   HistoryDetailRouteLayer,
+  toastConfig,
 } from './map';
 
 // Recording components
@@ -635,7 +636,7 @@ function LiveMap() {
         onAddAsOverlay={handleAddAsOverlay}
       />
 
-      <Toast />
+      <Toast config={toastConfig} bottomOffset={22} />
     </View>
   );
 }

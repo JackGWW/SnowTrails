@@ -8,4 +8,5 @@ export {
   CurrentRouteLayer,
   HistoryDetailRouteLayer,
 } from './RecordedRouteLayers';
+export { toastConfig } from './ToastConfig';
 
