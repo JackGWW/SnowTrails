@@ -32,7 +32,6 @@ import {
 import { generateRecordingName } from '../utils/recordingNameGenerator';
 import SaveRecordingModal from './recordings/SaveRecordingModal';
 import RecordingHistoryScreen from './recordings/RecordingHistoryScreen';
-import RecordingDetailModal from './recordings/RecordingDetailModal';
 
 // Set Mapbox access token
 Mapbox.setAccessToken("pk.eyJ1IjoiamFja2d3dyIsImEiOiJja2l4dDZ5bnIxZTh1MnNwZmdxODA4cjU1In0.QruuU5HoAnwNtt0UE45GSg");
@@ -98,13 +97,14 @@ function LiveMap() {
   const [showSaveModal, setShowSaveModal] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [savedRecordings, setSavedRecordings] = useState([]);
-  const [selectedRecording, setSelectedRecording] = useState(null);
   const [saveModalSeed, setSaveModalSeed] = useState(null);
   const [isSavingRecording, setIsSavingRecording] = useState(false);
   const [statsBarHeight, setStatsBarHeight] = useState(0);
+  const [overlayRecording, setOverlayRecording] = useState(null);
 
   // Animation for stats panel
   const statsAnimation = useRef(new Animated.Value(0)).current;
+  const overlayPillAnimation = useRef(new Animated.Value(0)).current;
 
   // Refs
   const cameraRef = useRef(null);
@@ -145,6 +145,16 @@ function LiveMap() {
       friction: 12,
     }).start();
   }, [recordingState, statsAnimation]);
+
+  // Animate overlay pill when overlay changes
+  useEffect(() => {
+    Animated.spring(overlayPillAnimation, {
+      toValue: overlayRecording ? 1 : 0,
+      useNativeDriver: true,
+      tension: 100,
+      friction: 12,
+    }).start();
+  }, [overlayRecording, overlayPillAnimation]);
 
   // Update timer every second while recording
   useEffect(() => {
@@ -650,12 +660,15 @@ function LiveMap() {
 
   const handleCloseHistory = () => {
     setShowHistory(false);
-    setSelectedRecording(null);
   };
 
-  const handleSelectRecording = (recording) => {
-    setSelectedRecording(recording);
+  const handleShowOnMap = (recording) => {
+    setOverlayRecording(recording);
     setShowHistory(false);
+  };
+
+  const handleClearOverlay = () => {
+    setOverlayRecording(null);
   };
 
   const handleDeleteRecording = () => {
@@ -715,6 +728,15 @@ function LiveMap() {
   };
 
   const hasRoute = displayCoordinates.length > 1;
+
+  // Overlay route GeoJSON
+  const overlayRouteGeoJSON = overlayRecording?.coordinates?.length > 1 ? {
+    type: 'Feature',
+    geometry: {
+      type: 'LineString',
+      coordinates: overlayRecording.coordinates.map((coord) => [coord.longitude, coord.latitude]),
+    },
+  } : null;
   const markerImages = getMarkerImages();
   const longitudeDeltaStr = longitudeDelta.toFixed(5);
   const defaultRecordingName = saveModalSeed
@@ -819,7 +841,23 @@ function LiveMap() {
           tappable={false}
         />
 
-        {/* Recorded route line */}
+        {/* Overlay route line (past recording) - rendered first so it appears under current route */}
+        {overlayRouteGeoJSON && (
+          <Mapbox.ShapeSource id="overlay-route-source" shape={overlayRouteGeoJSON}>
+            <Mapbox.LineLayer
+              id="overlay-route-line"
+              style={{
+                lineColor: '#4A90D9',
+                lineWidth: 3,
+                lineOpacity: 0.85,
+                lineCap: 'round',
+                lineJoin: 'round',
+              }}
+            />
+          </Mapbox.ShapeSource>
+        )}
+
+        {/* Recorded route line (current recording) */}
         {hasRoute && (
           <Mapbox.ShapeSource id="recorded-route-source" shape={routeGeoJSON}>
             <Mapbox.LineLayer
@@ -847,6 +885,37 @@ function LiveMap() {
           contentFit="contain"
         />
       </TouchableOpacity>
+
+      {/* Overlay indicator pill */}
+      {overlayRecording && (
+        <Animated.View
+          style={[
+            styles.overlayPill,
+            { top: 12 + insets.top },
+            {
+              opacity: overlayPillAnimation,
+              transform: [{
+                translateY: overlayPillAnimation.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [-20, 0],
+                }),
+              }],
+            },
+          ]}
+        >
+          <View style={styles.overlayPillDot} />
+          <Text style={styles.overlayPillText} numberOfLines={1}>
+            {overlayRecording.name}
+          </Text>
+          <TouchableOpacity
+            onPress={handleClearOverlay}
+            style={styles.overlayPillClose}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <Ionicons name="close" size={16} color="#8E8E93" />
+          </TouchableOpacity>
+        </Animated.View>
+      )}
 
       {/* Right side buttons */}
       <Animated.View style={[styles.rightButtonsContainer, { bottom: 24, transform: [{ translateY: buttonsTranslateY }] }]}>
@@ -951,14 +1020,8 @@ function LiveMap() {
         visible={showHistory}
         recordings={savedRecordings}
         onClose={handleCloseHistory}
-        onSelect={handleSelectRecording}
         onDelete={handleDeleteSavedRecording}
-      />
-
-      <RecordingDetailModal
-        visible={!!selectedRecording}
-        recording={selectedRecording}
-        onClose={() => setSelectedRecording(null)}
+        onShowOnMap={handleShowOnMap}
       />
 
       {/* Stats panel - slides up when recording */}
@@ -1168,6 +1231,40 @@ const styles = StyleSheet.create({
     width: 1,
     height: 36,
     backgroundColor: "#E5E5EA",
+  },
+  overlayPill: {
+    position: "absolute",
+    left: 110,
+    right: 72,
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#FFFFFF",
+    paddingVertical: 8,
+    paddingLeft: 12,
+    paddingRight: 8,
+    borderRadius: 20,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  overlayPillDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: "#4A90D9",
+    marginRight: 8,
+  },
+  overlayPillText: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#2E3A52",
+  },
+  overlayPillClose: {
+    padding: 4,
+    marginLeft: 4,
   },
 });
 
