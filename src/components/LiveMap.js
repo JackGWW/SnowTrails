@@ -504,7 +504,10 @@ function LiveMap() {
   const handleSelectHistoryRecording = useCallback((rec) => {
     historySheet.selectRecording(rec);
     locationModeHook.disable();
-    fitCameraToRecording(rec);
+    // Allow the location mode to disable before fitting the camera
+    setTimeout(() => {
+      fitCameraToRecording(rec);
+    }, 50);
   }, [historySheet, locationModeHook, fitCameraToRecording]);
 
   const handleBackToHistoryList = useCallback(() => {
