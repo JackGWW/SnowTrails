@@ -654,6 +654,7 @@ function LiveMap() {
     await loadRecordingsFromStorage();
 
     handleCloseSaveModal();
+    setHistoryViewMode(HistoryViewMode.LIST);
     setIsSavingRecording(false);
   };
 
