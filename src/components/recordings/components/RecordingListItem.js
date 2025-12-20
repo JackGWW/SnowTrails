@@ -1,5 +1,5 @@
-import React, { useMemo, useRef } from 'react';
-import { StyleSheet, View, Text, TouchableOpacity } from 'react-native';
+import React, { useMemo, useRef, useState } from 'react';
+import { StyleSheet, View, Text, Pressable } from 'react-native';
 import PropTypes from 'prop-types';
 import { Swipeable } from 'react-native-gesture-handler';
 import { Ionicons } from '@expo/vector-icons';
@@ -34,6 +34,7 @@ const formatRecordingDate = (timestamp) => {
 
 function RecordingListItem({ recording, onPress, onDelete }) {
   const swipeableRef = useRef(null);
+  const [isPressed, setIsPressed] = useState(false);
   const stats = recording.stats || {};
 
   const formattedDate = useMemo(
@@ -47,67 +48,100 @@ function RecordingListItem({ recording, onPress, onDelete }) {
   };
 
   const renderRightActions = () => (
-    <TouchableOpacity style={styles.deleteAction} onPress={handleDelete}>
-      <Ionicons name="trash-outline" size={22} color="#FFFFFF" />
-    </TouchableOpacity>
+    <View style={styles.deleteActionWrapper}>
+      <Pressable
+        style={styles.deleteAction}
+        onPress={handleDelete}
+        android_ripple={{ color: '#CC2F26' }}
+      >
+        {({ pressed }) => (
+          <View style={[styles.deleteActionContent, pressed && styles.deleteActionPressed]}>
+            <Ionicons name="trash-outline" size={22} color="#FFFFFF" />
+          </View>
+        )}
+      </Pressable>
+    </View>
   );
 
   return (
-    <View style={styles.shadowContainer}>
-      <Swipeable
-        ref={swipeableRef}
-        renderRightActions={renderRightActions}
-        overshootRight={false}
-      >
-        <TouchableOpacity
-          style={styles.container}
-          onPress={onPress}
-          activeOpacity={0.7}
-        >
-          <View style={styles.textContainer}>
-            <Text style={styles.title} numberOfLines={1}>
-              {recording.name}
-            </Text>
-            <Text style={styles.subtitle}>{formattedDate}</Text>
-            <View style={styles.statsRow}>
-              <Text style={styles.statText}>
-                {formatDistance(stats.distance || 0)} km
+    <Swipeable
+      ref={swipeableRef}
+      renderRightActions={renderRightActions}
+      overshootRight={false}
+    >
+      {/* Padding wrapper gives shadow room to render within Swipeable's clipped area */}
+      <View style={styles.shadowPadding}>
+        <View style={styles.card}>
+          <Pressable
+            onPress={onPress}
+            onPressIn={() => setIsPressed(true)}
+            onPressOut={() => setIsPressed(false)}
+            android_ripple={{
+              color: '#E5E5EA',
+              borderless: false,
+            }}
+            style={({ pressed }) => [
+              styles.cardContent,
+              (pressed || isPressed) && styles.cardContentPressed,
+            ]}
+          >
+            <View style={styles.textContainer}>
+              <Text style={styles.title} numberOfLines={1}>
+                {recording.name}
               </Text>
-              <Text style={styles.statDivider}>•</Text>
-              <Text style={styles.statText}>
-                {formatTime(stats.elapsedTime || 0)}
-              </Text>
-              <Text style={styles.statDivider}>•</Text>
-              <Text style={styles.statText}>
-                {formatElevation(stats.elevationGain || 0)} m
-              </Text>
+              <Text style={styles.subtitle}>{formattedDate}</Text>
+              <View style={styles.statsRow}>
+                <Text style={styles.statText}>
+                  {formatDistance(stats.distance || 0)} km
+                </Text>
+                <Text style={styles.statDivider}>•</Text>
+                <Text style={styles.statText}>
+                  {formatTime(stats.elapsedTime || 0)}
+                </Text>
+                <Text style={styles.statDivider}>•</Text>
+                <Text style={styles.statText}>
+                  {formatElevation(stats.elevationGain || 0)} m
+                </Text>
+              </View>
             </View>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color="#C7C7CC" />
-        </TouchableOpacity>
-      </Swipeable>
-    </View>
+            <Ionicons name="chevron-forward" size={18} color="#C7C7CC" />
+          </Pressable>
+        </View>
+      </View>
+    </Swipeable>
   );
 }
 
+const SHADOW_SPACE = 8; // Space for shadow to render without clipping
+
 const styles = StyleSheet.create({
-  shadowContainer: {
+  shadowPadding: {
+    // Padding gives shadow room to render within Swipeable's clipped area
+    paddingHorizontal: SHADOW_SPACE,
+    paddingVertical: SHADOW_SPACE,
+  },
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    // Shadow styles
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
     elevation: 3,
-    borderRadius: 16,
-    backgroundColor: 'transparent',
   },
-  container: {
-    backgroundColor: '#FFFFFF',
+  cardContent: {
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderRadius: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    overflow: 'hidden', // For Android ripple clipping
+  },
+  cardContentPressed: {
+    backgroundColor: '#F1F2F6',
+    transform: [{ scale: 0.98 }],
   },
   textContainer: {
     flex: 1,
@@ -139,13 +173,26 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#C7C7CC',
   },
+  deleteActionWrapper: {
+    // Matches the vertical padding of shadowPadding so delete button aligns with card
+    paddingVertical: SHADOW_SPACE,
+    paddingLeft: 4,
+    paddingRight: SHADOW_SPACE,
+  },
   deleteAction: {
-    width: 72,
-    marginLeft: 12,
+    width: 68,
+    flex: 1,
     backgroundColor: '#FF3B30',
     borderRadius: 16,
+    overflow: 'hidden',
+  },
+  deleteActionContent: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  deleteActionPressed: {
+    backgroundColor: 'rgba(0, 0, 0, 0.1)',
   },
 });
 

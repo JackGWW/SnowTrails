@@ -5,7 +5,7 @@ import {
   Text,
   StyleSheet,
   FlatList,
-  TouchableOpacity,
+  Pressable,
   Alert,
 } from 'react-native';
 import PropTypes from 'prop-types';
@@ -47,9 +47,16 @@ function RecordingHistoryScreen({
       <GestureHandlerRootView style={styles.container}>
         <View style={[styles.header, { paddingTop: insets.top + 12 }]}
         >
-          <TouchableOpacity onPress={onClose} style={styles.iconButton}>
+          <Pressable
+            onPress={onClose}
+            style={({ pressed }) => [
+              styles.iconButton,
+              pressed && styles.iconButtonPressed,
+            ]}
+            android_ripple={{ color: '#E5E5EA', borderless: true }}
+          >
             <Ionicons name="close" size={24} color="#2E3A52" />
-          </TouchableOpacity>
+          </Pressable>
           <Text style={styles.title}>Recording History</Text>
           <View style={styles.headerSpacer} />
         </View>
@@ -105,6 +112,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#F1F2F6',
+    overflow: 'hidden',
+  },
+  iconButtonPressed: {
+    backgroundColor: '#E5E5EA',
+    transform: [{ scale: 0.95 }],
   },
   headerSpacer: {
     width: 36,
@@ -117,9 +129,9 @@ const styles = StyleSheet.create({
     color: '#2E3A52',
   },
   listContent: {
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    gap: 12,
+    // Reduced horizontal padding since RecordingListItem has internal shadow padding
+    paddingHorizontal: 8,
+    paddingTop: 4,
   },
   emptyList: {
     flexGrow: 1,
