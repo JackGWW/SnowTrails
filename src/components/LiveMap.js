@@ -382,6 +382,7 @@ function LiveMap() {
 
     handleCloseSaveModal();
     setIsSavingRecording(false);
+    historySheet.open();
   };
 
   const handleDeleteRecording = () => {
