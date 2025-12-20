@@ -8,6 +8,7 @@ from generate_coordinate_mapping import generate_coordinate_mapping
 from code_templates import *
 
 # Script reads a GPX file with all the trail and marker data. From this data it generates all the required code for React-native-maps
+# Also generates all_markers.json for SymbolLayer-based marker rendering
 # 1. Load GPX file
 # 2. Parse data
 # 3. Delete existing files
@@ -113,42 +114,62 @@ def generate_trail_description(trail_name, distance, elv_gain, elv_descent):
         if trail_name in trail_description_blacklist:
             return ""
 
-        print(trail_name)
         trail_description = "{distance}  -  {elv_gain}\\u2191 {elv_descent}\\u2193".format(distance=distance, elv_gain=elv_gain, elv_descent=elv_descent)
 
-        return 'trailDescription={"' + trail_description +'"}'
+        return trail_description
+
+
+def generate_all_markers_geojson(trail_data, distance_cache, trail_description_blacklist):
+    """Generate GeoJSON FeatureCollection with all trail markers for SymbolLayer rendering."""
+    features = []
+    
+    for filename, data in trail_data.items():
+        trail_name = data["name"]
+        
+        # Get description
+        if trail_name not in trail_description_blacklist and trail_name in distance_cache:
+            distance = distance_cache.get(trail_name, {}).get("distance", "")
+            elv_gain = distance_cache.get(trail_name, {}).get("elv_gain", "")
+            elv_descent = distance_cache.get(trail_name, {}).get("elv_descent", "")
+            description = generate_trail_description(trail_name, distance, elv_gain, elv_descent)
+        else:
+            description = ""
+        
+        for marker in data["markers"]:
+            feature = {
+                "type": "Feature",
+                "geometry": {
+                    "type": "Point",
+                    "coordinates": [marker["longitude"], marker["latitude"]]
+                },
+                "properties": {
+                    "id": str(marker["latitude"] + marker["longitude"]).split('.')[1][-6:],
+                    "trailName": trail_name,
+                    "trailDescription": description,
+                    "iconType": marker["symbol"]
+                }
+            }
+            features.append(feature)
+    
+    return {
+        "type": "FeatureCollection",
+        "features": features
+    }
+
+
+def write_all_markers_json(geojson):
+    """Write the all_markers.json file."""
+    out_path = os.path.join(json_output_dir, "all_markers.json")
+    with open(out_path, "w") as outfile:
+        json.dump(geojson, outfile, indent=2)
+        print(f"Wrote all markers GeoJSON to {out_path}")
 
 
 def generate_markers(data):
-    trail_name = data["name"]
-    print("Generating markers for " + trail_name)
-
-    # Get distance data
-    if trail_name not in trail_description_blacklist:
-        if trail_name not in distance_cache:
-            update_distance_cache(trail_name)
-
-        distance = distance_cache.get(trail_name).get("distance")
-        elv_gain = distance_cache.get(trail_name).get("elv_gain")
-        elv_descent = distance_cache.get(trail_name).get("elv_descent")
-    else:
-        distance = ""
-        elv_gain = ""
-        elv_descent = ""
-
-    description = generate_trail_description(trail_name, distance, elv_gain, elv_descent)
-
-    markers_code = []
-    for _, marker in enumerate(data["markers"]):
-        markers_code.append(marker_template.substitute(
-                latitude=marker["latitude"],
-                longitude=marker["longitude"],
-                name=data["name"],
-                trailDescription=description,
-                shape=marker["symbol"],
-                id=str(marker["latitude"] + marker["longitude"]).split('.')[1][-6:]))
-      
-    return ''.join(markers_code)
+    """Generate markers for a trail - now deprecated as markers come from SymbolLayer."""
+    # Markers are now rendered via SymbolLayer from all_markers.json
+    # This function is kept for backwards compatibility but returns empty string
+    return ''
 
 
 def generate_trail(data):
@@ -169,17 +190,11 @@ def generate_trail(data):
     
 
 def create_trail_code(data, filename):
-    if data["markers"]:
-        return trail_and_marker_template.substitute(
-            markers=generate_markers(data),
-            trail=generate_trail(data),
-            filename=filename
-        )
-    else:
-        return trail_template.substitute(
-            trail=generate_trail(data),
-            filename=filename
-        )
+    # All trails now use the simple trail template (markers are rendered via SymbolLayer)
+    return trail_template.substitute(
+        trail=generate_trail(data),
+        filename=filename
+    )
 
 
 def write_code_to_file(code, filename):
@@ -195,7 +210,7 @@ print("Loading GPX file with UTF-8 BOM handling")
 gpx = gpxpy.parse(gpx_file)
 
 # Load distance cache
-use_cache = False
+use_cache = True
 if use_cache:
     try:
         distance_cache = json.load(open(distance_cache_file_path, 'r'))
@@ -274,6 +289,12 @@ code = all_trails_template.substitute(
     components=''.join(all_components)
 )
 write_code_to_file(code, "AllTrails")
+
+# Generate all_markers.json for SymbolLayer rendering
+print("\n### GENERATING ALL MARKERS GEOJSON ###")
+all_markers_geojson = generate_all_markers_geojson(trail_data, distance_cache, trail_description_blacklist)
+write_all_markers_json(all_markers_geojson)
+print(f"Total markers: {len(all_markers_geojson['features'])}")
 
 # Generate coordinate mapping
 generate_coordinate_mapping(distance_cache, trail_description_blacklist)

@@ -1,20 +1,9 @@
 import React from "react";
 import Mapbox from "@rnmapbox/maps";
-import CustomMarker from "../markers/CustomMarker"
 import trail from "../../../data/json/FeelingLazy.json"
 
 const ShowTrail = (props) => {
   return (
-    <>
-      <CustomMarker
-        longitudeDelta={props.longitudeDelta}
-        location={{latitude: 44.523445973172784, longitude: -80.35922013223171}}
-        trailName={"Feeling Lazy"}
-        trailDescription={"170m  -  29m\u2191 2m\u2193"}
-        icon={props.markerImages["Diamond"]}
-        id={"905893"}
-      />
-
       <Mapbox.ShapeSource
         id="FeelingLazy-source"
         shape={{
@@ -36,7 +25,7 @@ const ShowTrail = (props) => {
           }}
         />
       </Mapbox.ShapeSource>
-    </>
+
   );
 };
 
