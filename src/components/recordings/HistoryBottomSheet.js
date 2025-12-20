@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import RecordingListItem from './components/RecordingListItem';
 import RecordingStats from './components/RecordingStats';
+import { HistoryViewMode } from '../../utils/constants';
 
 // Enable LayoutAnimation on Android
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -90,7 +91,7 @@ function HistoryBottomSheet({
     // Trigger layout animation for height changes
     LayoutAnimation.configureNext(layoutAnimationConfig);
 
-    if (viewMode === 'hidden') {
+    if (viewMode === HistoryViewMode.HIDDEN) {
       // Slide down off screen
       Animated.spring(translateY, {
         toValue: LIST_HEIGHT,
@@ -98,7 +99,7 @@ function HistoryBottomSheet({
         tension: 65,
         friction: 11,
       }).start();
-    } else if (viewMode === 'list') {
+    } else if (viewMode === HistoryViewMode.LIST) {
       // Slide up to visible position with list height
       Animated.spring(translateY, {
         toValue: 0,
@@ -106,7 +107,7 @@ function HistoryBottomSheet({
         tension: 65,
         friction: 11,
       }).start();
-    } else if (viewMode === 'detail') {
+    } else if (viewMode === HistoryViewMode.DETAIL) {
       // Stay visible, height will animate via LayoutAnimation
       Animated.spring(translateY, {
         toValue: 0,
@@ -134,7 +135,7 @@ function HistoryBottomSheet({
     );
   }, [onDelete]);
 
-  const isVisible = viewMode !== 'hidden';
+  const isVisible = viewMode !== HistoryViewMode.HIDDEN;
 
   return (
     <GestureHandlerRootView
@@ -145,13 +146,13 @@ function HistoryBottomSheet({
         style={[
           styles.sheet,
           {
-            height: viewMode === 'detail' ? DETAIL_HEIGHT : LIST_HEIGHT,
+            height: viewMode === HistoryViewMode.DETAIL ? DETAIL_HEIGHT : LIST_HEIGHT,
             transform: [{ translateY }],
           },
         ]}
       >
         {/* List content */}
-        {viewMode === 'list' && (
+        {viewMode === HistoryViewMode.LIST && (
           <View style={styles.contentContainer}>
             <View style={styles.header}>
               <Pressable
@@ -198,7 +199,7 @@ function HistoryBottomSheet({
         )}
 
         {/* Detail content */}
-        {viewMode === 'detail' && selectedRecording && (
+        {viewMode === HistoryViewMode.DETAIL && selectedRecording && (
           <View
             style={styles.detailContainer}
             onLayout={(event) => {
@@ -355,7 +356,11 @@ const styles = StyleSheet.create({
 });
 
 HistoryBottomSheet.propTypes = {
-  viewMode: PropTypes.oneOf(['hidden', 'list', 'detail']).isRequired,
+  viewMode: PropTypes.oneOf([
+    HistoryViewMode.HIDDEN,
+    HistoryViewMode.LIST,
+    HistoryViewMode.DETAIL,
+  ]).isRequired,
   recordings: PropTypes.arrayOf(
     PropTypes.shape({
       id: PropTypes.string.isRequired,
