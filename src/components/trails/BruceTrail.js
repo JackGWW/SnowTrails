@@ -7,7 +7,7 @@ const ShowTrail = (props) => {
   return (
     <>
       <CustomMarker
-        longitudeDelta={props.longitudeDelta}
+        zoomLevel={props.zoomLevel}
         location={{latitude: 44.51797074638307, longitude: -80.36381995305419}}
         trailName={"Bruce Trail"}
         
@@ -15,7 +15,7 @@ const ShowTrail = (props) => {
         id={"667112"}
       />
       <CustomMarker
-        longitudeDelta={props.longitudeDelta}
+        zoomLevel={props.zoomLevel}
         location={{latitude: 44.512506583705544, longitude: -80.35317770205438}}
         trailName={"Bruce Trail"}
         
@@ -23,7 +23,7 @@ const ShowTrail = (props) => {
         id={"834884"}
       />
       <CustomMarker
-        longitudeDelta={props.longitudeDelta}
+        zoomLevel={props.zoomLevel}
         location={{latitude: 44.522331012412906, longitude: -80.37698993459344}}
         trailName={"Bruce Trail"}
         
@@ -31,7 +31,7 @@ const ShowTrail = (props) => {
         id={"218053"}
       />
       <CustomMarker
-        longitudeDelta={props.longitudeDelta}
+        zoomLevel={props.zoomLevel}
         location={{latitude: 44.51732969842851, longitude: -80.36766196601093}}
         trailName={"Bruce Trail"}
         
@@ -39,7 +39,7 @@ const ShowTrail = (props) => {
         id={"758242"}
       />
       <CustomMarker
-        longitudeDelta={props.longitudeDelta}
+        zoomLevel={props.zoomLevel}
         location={{latitude: 44.51310262084007, longitude: -80.36579062230885}}
         trailName={"Bruce Trail"}
         
@@ -47,7 +47,7 @@ const ShowTrail = (props) => {
         id={"146878"}
       />
       <CustomMarker
-        longitudeDelta={props.longitudeDelta}
+        zoomLevel={props.zoomLevel}
         location={{latitude: 44.51309658586979, longitude: -80.36267129704356}}
         trailName={"Bruce Trail"}
         
@@ -55,7 +55,7 @@ const ShowTrail = (props) => {
         id={"117377"}
       />
       <CustomMarker
-        longitudeDelta={props.longitudeDelta}
+        zoomLevel={props.zoomLevel}
         location={{latitude: 44.51537939719856, longitude: -80.36508939228952}}
         trailName={"Bruce Trail"}
         
@@ -63,7 +63,7 @@ const ShowTrail = (props) => {
         id={"509096"}
       />
       <CustomMarker
-        longitudeDelta={props.longitudeDelta}
+        zoomLevel={props.zoomLevel}
         location={{latitude: 44.52007527463138, longitude: -80.36667801439762}}
         trailName={"Bruce Trail"}
         
@@ -71,7 +71,7 @@ const ShowTrail = (props) => {
         id={"976624"}
       />
       <CustomMarker
-        longitudeDelta={props.longitudeDelta}
+        zoomLevel={props.zoomLevel}
         location={{latitude: 44.5241323672235, longitude: -80.37579266354442}}
         trailName={"Bruce Trail"}
         
@@ -79,7 +79,7 @@ const ShowTrail = (props) => {
         id={"320915"}
       />
       <CustomMarker
-        longitudeDelta={props.longitudeDelta}
+        zoomLevel={props.zoomLevel}
         location={{latitude: 44.518202506005764, longitude: -80.37597899325192}}
         trailName={"Bruce Trail"}
         

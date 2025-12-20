@@ -30,7 +30,7 @@ export default class CustomMarker extends React.Component {
     }
 
     render() {
-        let markerKey = this.props.id + this.props.longitudeDelta;
+        let markerKey = this.props.id + this.props.zoomLevel;
         const iconDescriptor = this.props.icon;
         const { location, trailName, trailDescription } = this.props;
 

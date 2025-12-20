@@ -20,6 +20,8 @@ import RecordingListItem from './components/RecordingListItem';
 import RecordingStats from './components/RecordingStats';
 import AllTrails from '../trails/AllTrails';
 import CustomMarker from '../markers/CustomMarker';
+import { MAP_CONFIG } from '../../utils/mapConfig';
+import { getMarkerSizeForZoom } from '../../utils/markerUtils';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -28,18 +30,6 @@ const squareIcon = require('../../../assets/trailMarkers/square.svg');
 const diamondIcon = require('../../../assets/trailMarkers/diamond.svg');
 const benchIcon = require('../../../assets/trailMarkers/bench.png');
 const invisibleIcon = require('../../../assets/trailMarkers/invisible.png');
-
-const MAP_CONFIG = {
-  styleURL:
-    'https://api.mapbox.com/styles/v1/jackgww/ckixum56n651w19npcrja4rnq?access_token=pk.eyJ1IjoiamFja2d3dyIsImEiOiJja2l4dDZ5bnIxZTh1MnNwZmdxODA4cjU1In0.QruuU5HoAnwNtt0UE45GSg',
-  bounds: {
-    northEast: { latitude: 44.539, longitude: -80.328 },
-    southWest: { latitude: 44.507, longitude: -80.398 },
-  },
-  minZoom: 14,
-  maxZoom: 18,
-  defaultZoom: 15,
-};
 
 const getBoundsFromCoordinates = (coordinates) => {
   if (!coordinates || coordinates.length === 0) {
@@ -85,7 +75,7 @@ function RecordingHistoryScreen({
   const insets = useSafeAreaInsets();
   const [selectedRecording, setSelectedRecording] = useState(null);
   const [mapReady, setMapReady] = useState(false);
-  const [longitudeDelta, setLongitudeDelta] = useState(0.011);
+  const [zoomLevel, setZoomLevel] = useState(15);
   
   const cameraRef = useRef(null);
   const markerIconCache = useRef(new Map());
@@ -170,24 +160,6 @@ function RecordingHistoryScreen({
   }, [selectedRecording, onShowOnMap]);
 
   // Map helper functions
-  const getMarkerSize = (delta) => {
-    switch (true) {
-      case (delta < 0.0025): return 35;
-      case (delta < 0.003): return 32;
-      case (delta < 0.0035): return 29;
-      case (delta < 0.0042): return 26;
-      case (delta < 0.005): return 23;
-      case (delta < 0.0065): return 20;
-      case (delta < 0.008): return 18;
-      case (delta < 0.01): return 16;
-      case (delta < 0.0119): return 14;
-      case (delta < 0.0187): return 11;
-      case (delta < 0.02): return 10;
-      case (delta < 0.025): return 9;
-      default: return 8;
-    }
-  };
-
   const createIconDescriptor = (source, size) => {
     const roundedSize = Math.max(1, Math.round(size));
     return Object.freeze({
@@ -198,7 +170,7 @@ function RecordingHistoryScreen({
   };
 
   const getMarkerImages = useCallback(() => {
-    const size = getMarkerSize(longitudeDelta);
+    const size = getMarkerSizeForZoom(zoomLevel);
 
     if (markerIconCache.current.has(size)) {
       return markerIconCache.current.get(size);
@@ -214,18 +186,24 @@ function RecordingHistoryScreen({
 
     markerIconCache.current.set(size, icons);
     return icons;
-  }, [longitudeDelta]);
+  }, [zoomLevel]);
 
-  const updateRegion = useCallback(async () => {
+  const updateZoomLevel = useCallback(async () => {
     if (!cameraRef.current) return;
 
     try {
-      const cameraZoom = await cameraRef.current.getZoom();
-      const zoom = cameraZoom || MAP_CONFIG.defaultZoom;
-      const delta = 360 / Math.pow(2, zoom);
-      setLongitudeDelta(delta);
+      const zoom = await cameraRef.current.getZoom();
+      if (zoom) {
+        setZoomLevel(zoom);
+      }
     } catch (error) {
       console.warn('Could not get camera zoom:', error);
+    }
+  }, []);
+
+  const onCameraChanged = useCallback((state) => {
+    if (state.properties?.zoom) {
+      setZoomLevel(state.properties.zoom);
     }
   }, []);
 
@@ -248,7 +226,7 @@ function RecordingHistoryScreen({
   }, [selectedRecording]);
 
   const markerImages = getMarkerImages();
-  const longitudeDeltaStr = longitudeDelta.toFixed(5);
+  const zoomLevelStr = zoomLevel.toFixed(2);
   const boundsConfig = [
     [MAP_CONFIG.bounds.southWest.longitude, MAP_CONFIG.bounds.southWest.latitude],
     [MAP_CONFIG.bounds.northEast.longitude, MAP_CONFIG.bounds.northEast.latitude],
@@ -283,9 +261,10 @@ function RecordingHistoryScreen({
             scaleBarEnabled={false}
             onDidFinishLoadingMap={() => {
               setMapReady(true);
-              updateRegion();
+              updateZoomLevel();
             }}
-            onMapIdle={updateRegion}
+            onMapIdle={updateZoomLevel}
+            onCameraChanged={onCameraChanged}
           >
             <Mapbox.RasterDemSource
               id="mapbox-dem"
@@ -316,10 +295,10 @@ function RecordingHistoryScreen({
 
             <Mapbox.UserLocation visible={false} />
 
-            <AllTrails longitudeDelta={longitudeDeltaStr} markerImages={markerImages} />
+            <AllTrails zoomLevel={zoomLevelStr} markerImages={markerImages} />
 
             <CustomMarker
-              longitudeDelta={longitudeDeltaStr}
+              zoomLevel={zoomLevelStr}
               location={{ latitude: 44.512641029432416, longitude: -80.363259455189109 }}
               trailName="The Bench"
               trailDescription="Lookout point"
@@ -441,7 +420,7 @@ function RecordingHistoryScreen({
             activeOpacity={0.8}
           >
             <Ionicons name="map-outline" size={18} color="#4A90D9" />
-            <Text style={styles.showOnMapPillText}>Show on Map</Text>
+            <Text style={styles.showOnMapPillText}>Overlay on Map</Text>
           </TouchableOpacity>
         </Animated.View>
 

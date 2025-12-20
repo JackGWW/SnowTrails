@@ -1,7 +1,7 @@
 from string import Template
 
 marker_template = Template("""      <CustomMarker
-        longitudeDelta={props.longitudeDelta}
+        zoomLevel={props.zoomLevel}
         location={{latitude: ${latitude}, longitude: ${longitude}}}
         trailName={"${name}"}
         ${trailDescription}
@@ -80,5 +80,5 @@ export default ShowTrail;
 all_trails_import_template = Template("""import ${filename} from "./${filename}"
 """)
 
-all_trails_component_template = Template("""      <${filename} longitudeDelta={props.longitudeDelta} markerImages={props.markerImages}/>
+all_trails_component_template = Template("""      <${filename} zoomLevel={props.zoomLevel} markerImages={props.markerImages}/>
 """)

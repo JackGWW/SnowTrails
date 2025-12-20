@@ -30,6 +30,8 @@ import {
   deleteRecording,
 } from '../services/RecordingStorageService';
 import { generateRecordingName } from '../utils/recordingNameGenerator';
+import { MAP_CONFIG } from '../utils/mapConfig';
+import { getMarkerSizeForZoom } from '../utils/markerUtils';
 import SaveRecordingModal from './recordings/SaveRecordingModal';
 import RecordingHistoryScreen from './recordings/RecordingHistoryScreen';
 
@@ -49,10 +51,7 @@ const RecordingStateEnum = {
   PAUSED: 'paused',
 };
 
-const MAP_BOUNDS = {
-  northEast: { latitude: 44.539, longitude: -80.328 },
-  southWest: { latitude: 44.507, longitude: -80.398 }
-};
+const MAP_BOUNDS = MAP_CONFIG.bounds;
 
 // Format time with smart hours display
 function formatTime(seconds) {
@@ -71,7 +70,7 @@ function LiveMap() {
 
   // Map state
   const [spinner, setSpinner] = useState(true);
-  const [longitudeDelta, setLongitudeDelta] = useState(0.011);
+  const [zoomLevel, setZoomLevel] = useState(15);
   const [currentLatitude, setCurrentLatitude] = useState(44.519);
   const [currentLongitude, setCurrentLongitude] = useState(-80.352);
   const [is3DMode, setIs3DMode] = useState(false);
@@ -278,14 +277,14 @@ function LiveMap() {
     }
   };
 
-  const updateRegion = async () => {
+  const updateZoomLevel = async () => {
     if (!cameraRef.current) return;
 
     try {
-      const cameraState = await cameraRef.current.getZoom();
-      const zoom = cameraState || 15;
-      const delta = 360 / Math.pow(2, zoom);
-      setLongitudeDelta(delta);
+      const zoom = await cameraRef.current.getZoom();
+      if (zoom) {
+        setZoomLevel(zoom);
+      }
     } catch (error) {
       console.warn('Could not get camera zoom:', error);
     }
@@ -331,24 +330,6 @@ function LiveMap() {
     }, 10);
   };
 
-  const getMarkerSize = (delta) => {
-    switch (true) {
-      case (delta < 0.0025): return 35;
-      case (delta < 0.003): return 32;
-      case (delta < 0.0035): return 29;
-      case (delta < 0.0042): return 26;
-      case (delta < 0.005): return 23;
-      case (delta < 0.0065): return 20;
-      case (delta < 0.008): return 18;
-      case (delta < 0.01): return 16;
-      case (delta < 0.0119): return 14;
-      case (delta < 0.0187): return 11;
-      case (delta < 0.02): return 10;
-      case (delta < 0.025): return 9;
-      default: return 8;
-    }
-  };
-
   const createIconDescriptor = (source, size) => {
     const roundedSize = Math.max(1, Math.round(size));
     return Object.freeze({
@@ -359,7 +340,7 @@ function LiveMap() {
   };
 
   const getMarkerImages = () => {
-    const size = getMarkerSize(longitudeDelta);
+    const size = getMarkerSizeForZoom(zoomLevel);
 
     if (markerIconCache.current.has(size)) {
       return markerIconCache.current.get(size);
@@ -415,6 +396,10 @@ function LiveMap() {
   const onCameraChanged = (state) => {
     if (locationMode !== 'off' && state.gestures && state.gestures.isGestureActive) {
       setLocationMode('off');
+    }
+    // Update zoom level in real-time during camera changes
+    if (state.properties?.zoom) {
+      setZoomLevel(state.properties.zoom);
     }
   };
 
@@ -738,7 +723,7 @@ function LiveMap() {
     },
   } : null;
   const markerImages = getMarkerImages();
-  const longitudeDeltaStr = longitudeDelta.toFixed(5);
+  const zoomLevelStr = zoomLevel.toFixed(2);
   const defaultRecordingName = saveModalSeed
     ? generateRecordingName(saveModalSeed)
     : '';
@@ -772,10 +757,10 @@ function LiveMap() {
 
       <Mapbox.MapView
         style={styles.mapStyle}
-        styleURL="https://api.mapbox.com/styles/v1/jackgww/ckixum56n651w19npcrja4rnq?access_token=pk.eyJ1IjoiamFja2d3dyIsImEiOiJja2l4dDZ5bnIxZTh1MnNwZmdxODA4cjU1In0.QruuU5HoAnwNtt0UE45GSg"
+        styleURL={MAP_CONFIG.styleURL}
         onDidFinishLoadingMap={mapSetup}
         onPress={onMapPress}
-        onMapIdle={updateRegion}
+        onMapIdle={updateZoomLevel}
         onCameraChanged={onCameraChanged}
         compassEnabled={false}
         scaleBarEnabled={false}
@@ -796,11 +781,11 @@ function LiveMap() {
 
         <Mapbox.Camera
           ref={cameraRef}
-          minZoomLevel={14}
-          maxZoomLevel={18}
+          minZoomLevel={MAP_CONFIG.minZoom}
+          maxZoomLevel={MAP_CONFIG.maxZoom}
           maxBounds={[
-            [-80.398, 44.507], // Southwest
-            [-80.328, 44.539]  // Northeast
+            [MAP_CONFIG.bounds.southWest.longitude, MAP_CONFIG.bounds.southWest.latitude],
+            [MAP_CONFIG.bounds.northEast.longitude, MAP_CONFIG.bounds.northEast.latitude]
           ]}
           followUserLocation={locationMode !== 'off'}
           followUserMode={locationMode === 'compass' ? "compass" : "normal"}
@@ -819,10 +804,10 @@ function LiveMap() {
           onUpdate={(location) => updateCurrentLocation(location)}
         />
 
-        <AllTrails longitudeDelta={longitudeDeltaStr} markerImages={markerImages} />
+        <AllTrails zoomLevel={zoomLevelStr} markerImages={markerImages} />
 
         <CustomMarker
-          longitudeDelta={longitudeDeltaStr}
+          zoomLevel={zoomLevelStr}
           location={{ latitude: 44.512641029432416, longitude: -80.363259455189109 }}
           trailName={"The Bench"}
           trailDescription={"Lookout point"}
@@ -830,7 +815,7 @@ function LiveMap() {
           id={"6"}
         />
         <CustomMarker
-          longitudeDelta={"0"}
+          zoomLevel={"0"}
           location={{ latitude: hiddenMarkerLatitude, longitude: hiddenMarkerLongitude }}
           trailName={hiddenMarkerName}
           trailDescription={hiddenMarkerDescription}
@@ -1234,15 +1219,13 @@ const styles = StyleSheet.create({
   },
   overlayPill: {
     position: "absolute",
-    left: 110,
-    right: 72,
+    alignSelf: "center",
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: "#FFFFFF",
-    paddingVertical: 8,
-    paddingLeft: 12,
-    paddingRight: 8,
-    borderRadius: 20,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 16,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
@@ -1257,14 +1240,13 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   overlayPillText: {
-    flex: 1,
     fontSize: 14,
     fontWeight: "600",
     color: "#2E3A52",
+    marginRight: 6,
   },
   overlayPillClose: {
-    padding: 4,
-    marginLeft: 4,
+    padding: 2,
   },
 });
 

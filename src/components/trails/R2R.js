@@ -7,7 +7,7 @@ const ShowTrail = (props) => {
   return (
     <>
       <CustomMarker
-        longitudeDelta={props.longitudeDelta}
+        zoomLevel={props.zoomLevel}
         location={{latitude: 44.519146559759974, longitude: -80.36112525500357}}
         trailName={"R2R"}
         trailDescription={"618m  -  114m\u2191 0m\u2193"}
