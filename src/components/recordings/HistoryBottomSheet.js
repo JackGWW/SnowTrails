@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useCallback } from 'react';
+import React, { useEffect, useRef, useCallback, useState } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,9 @@ import {
   Dimensions,
   Pressable,
   Alert,
+  LayoutAnimation,
+  Platform,
+  UIManager,
 } from 'react-native';
 import PropTypes from 'prop-types';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,7 +20,35 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import RecordingListItem from './components/RecordingListItem';
 import RecordingStats from './components/RecordingStats';
 
+// Enable LayoutAnimation on Android
+if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
+
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
+
+// Height constants based on component measurements
+// Header: paddingTop (8) + iconButton height (36) + paddingBottom (8) = 52
+// Stats (compact): paddingVertical (12*2) + statDivider height (36) + margin = ~60
+// Sheet padding: paddingTop (8)
+const DETAIL_HEADER_HEIGHT = 52; // 8 + 36 + 8
+const DETAIL_STATS_HEIGHT = 60; // Approximate height of compact stats
+const SHEET_PADDING_TOP = 8;
+// Adjustment for extra spacing in layout measurements
+const DETAIL_HEIGHT_ADJUSTMENT = 30;
+
+// LayoutAnimation config for smooth height transitions
+const layoutAnimationConfig = {
+  duration: 300,
+  create: {
+    type: LayoutAnimation.Types.easeInEaseOut,
+    property: LayoutAnimation.Properties.opacity,
+  },
+  update: {
+    type: LayoutAnimation.Types.spring,
+    springDamping: 0.7,
+  },
+};
 
 const formatRecordingDate = (timestamp) => {
   if (!timestamp) return '';
@@ -41,19 +72,24 @@ function HistoryBottomSheet({
   onAddAsOverlay,
 }) {
   const insets = useSafeAreaInsets();
+  const [detailContentHeight, setDetailContentHeight] = useState(
+    DETAIL_HEADER_HEIGHT + DETAIL_STATS_HEIGHT
+  );
 
-  // Sheet heights
+  // Sheet heights - calculated dynamically based on content
   const LIST_HEIGHT = SCREEN_HEIGHT * 0.5;
-  const DETAIL_HEIGHT = 100 + insets.bottom;
+  // Detail height = sheet padding + content height + safe area bottom
+  // Subtract adjustment to account for extra spacing in layout measurements
+  const DETAIL_HEIGHT = SHEET_PADDING_TOP + detailContentHeight + insets.bottom - DETAIL_HEIGHT_ADJUSTMENT;
 
   // Start hidden (translated down off screen)
   const translateY = useRef(new Animated.Value(LIST_HEIGHT)).current;
 
-  // Get current height based on view mode (not animated - just switches)
-  const currentHeight = viewMode === 'detail' ? DETAIL_HEIGHT : LIST_HEIGHT;
-
-  // Animate sheet position when viewMode changes
+  // Animate sheet position and trigger layout animation for height changes
   useEffect(() => {
+    // Trigger layout animation for height changes
+    LayoutAnimation.configureNext(layoutAnimationConfig);
+
     if (viewMode === 'hidden') {
       // Slide down off screen
       Animated.spring(translateY, {
@@ -63,7 +99,7 @@ function HistoryBottomSheet({
         friction: 11,
       }).start();
     } else if (viewMode === 'list') {
-      // Slide up to visible position
+      // Slide up to visible position with list height
       Animated.spring(translateY, {
         toValue: 0,
         useNativeDriver: true,
@@ -71,7 +107,7 @@ function HistoryBottomSheet({
         friction: 11,
       }).start();
     } else if (viewMode === 'detail') {
-      // Stay visible, height changes via style (not animated)
+      // Stay visible, height will animate via LayoutAnimation
       Animated.spring(translateY, {
         toValue: 0,
         useNativeDriver: true,
@@ -79,7 +115,7 @@ function HistoryBottomSheet({
         friction: 11,
       }).start();
     }
-  }, [viewMode, translateY, LIST_HEIGHT]);
+  }, [viewMode, translateY, LIST_HEIGHT, DETAIL_HEIGHT]);
 
   const handleDelete = useCallback((recording, animateDelete) => {
     Alert.alert(
@@ -109,7 +145,7 @@ function HistoryBottomSheet({
         style={[
           styles.sheet,
           {
-            height: currentHeight,
+            height: viewMode === 'detail' ? DETAIL_HEIGHT : LIST_HEIGHT,
             transform: [{ translateY }],
           },
         ]}
@@ -163,7 +199,15 @@ function HistoryBottomSheet({
 
         {/* Detail content */}
         {viewMode === 'detail' && selectedRecording && (
-          <View style={styles.detailContainer}>
+          <View
+            style={styles.detailContainer}
+            onLayout={(event) => {
+              const { height } = event.nativeEvent.layout;
+              if (height > 0 && Math.abs(height - detailContentHeight) > 1) {
+                setDetailContentHeight(height);
+              }
+            }}
+          >
             <View style={styles.detailHeader}>
               <TouchableOpacity onPress={onBackToList} style={styles.iconButton}>
                 <Ionicons name="chevron-back" size={24} color="#2E3A52" />
@@ -276,7 +320,7 @@ const styles = StyleSheet.create({
   },
   // Detail styles
   detailContainer: {
-    flex: 1,
+    // Remove flex: 1 to let content determine height naturally
   },
   detailHeader: {
     flexDirection: 'row',
