@@ -1,7 +1,7 @@
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 
-const LOCATION_TASK_NAME = 'snowtrails-background-location';
+const LOCATION_TASK_NAME = 'snowtrails-location-tracking';
 const REQUESTED_DISTANCE_INTERVAL_METERS = 2; // Request granular updates for tight turns
 const REQUESTED_TIME_INTERVAL_MS = 2500;
 const MIN_GAIN_THRESHOLD_METERS = 0.3;
@@ -130,11 +130,11 @@ function notifyListeners(location) {
   locationListeners.forEach((callback) => callback(location));
 }
 
-// Define the background task (guarded to prevent crashes during Fast Refresh)
+// Define the location tracking task (guarded to prevent crashes during Fast Refresh)
 if (!TaskManager.isTaskDefined(LOCATION_TASK_NAME)) {
   TaskManager.defineTask(LOCATION_TASK_NAME, ({ data, error }) => {
     if (error) {
-      console.error('Background location error:', error);
+      console.error('Location tracking error:', error);
       return;
     }
     if (data) {
@@ -149,29 +149,24 @@ if (!TaskManager.isTaskDefined(LOCATION_TASK_NAME)) {
   });
 }
 
-// Request background location permissions
-export async function requestBackgroundPermissions() {
-  const { status: foregroundStatus } =
-    await Location.requestForegroundPermissionsAsync();
-  if (foregroundStatus !== 'granted') {
+// Request foreground location permissions (While Using)
+// This is sufficient for recording during active sessions
+export async function requestForegroundPermissions() {
+  const { status } = await Location.requestForegroundPermissionsAsync();
+  if (status !== 'granted') {
     return { granted: false, reason: 'foreground' };
   }
-
-  const { status: backgroundStatus } =
-    await Location.requestBackgroundPermissionsAsync();
-  if (backgroundStatus !== 'granted') {
-    return { granted: false, reason: 'background' };
-  }
-
   return { granted: true };
 }
 
-// Check if background location task is running
+// Check if location tracking is active
 export async function isTrackingActive() {
   return await Location.hasStartedLocationUpdatesAsync(LOCATION_TASK_NAME);
 }
 
-// Start background location tracking
+// Start location tracking with foreground permissions
+// Works with "While Using" permissions - continues when app goes to background during active session
+// Uses foreground service on Android (shows notification) and background modes on iOS
 export async function startTracking() {
   const isStarted = await isTrackingActive();
   if (isStarted) {
@@ -183,10 +178,9 @@ export async function startTracking() {
       accuracy: Location.Accuracy.Highest,
       timeInterval: REQUESTED_TIME_INTERVAL_MS,
       distanceInterval: REQUESTED_DISTANCE_INTERVAL_METERS,
-      showsBackgroundLocationIndicator: true, // iOS blue bar
       foregroundService: {
-        notificationTitle: 'SnowTrails Recording',
-        notificationBody: 'Recording your snowshoe route',
+        notificationTitle: 'Recording Snowshoe Route',
+        notificationBody: 'SnowTrails is recording your route',
         notificationColor: '#2E3A52',
       },
       pausesUpdatesAutomatically: false,
@@ -199,7 +193,7 @@ export async function startTracking() {
   }
 }
 
-// Stop background location tracking
+// Stop location tracking
 export async function stopTracking() {
   const isStarted = await isTrackingActive();
   if (!isStarted) {

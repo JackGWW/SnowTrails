@@ -13,7 +13,7 @@ import * as Crypto from 'expo-crypto';
 import AllTrails from "./trails/AllTrails";
 import CustomMarker from "./markers/CustomMarker";
 import {
-  requestBackgroundPermissions,
+  requestForegroundPermissions,
   startTracking,
   stopTracking,
   subscribeToLocationUpdates,
@@ -496,13 +496,11 @@ function LiveMap() {
       return;
     }
 
-    const permResult = await requestBackgroundPermissions();
+    const permResult = await requestForegroundPermissions();
     if (!permResult.granted) {
       Alert.alert(
         'Location Permission Required',
-        permResult.reason === 'background'
-          ? 'Background location access is required to record your route while the app is in the background. Please enable it in Settings.'
-          : 'Location access is required to record your route.',
+        'Location access is required to record your snowshoe route.',
         [
           { text: 'Cancel', style: 'cancel' },
           {
