@@ -137,11 +137,14 @@ function HistoryBottomSheet({
 
   const isVisible = viewMode !== HistoryViewMode.HIDDEN;
 
+  // Don't render the gesture handler root view when hidden
+  // On Android, pointerEvents="none" doesn't reliably prevent touch interception
+  if (!isVisible) {
+    return null;
+  }
+
   return (
-    <GestureHandlerRootView
-      style={styles.gestureRoot}
-      pointerEvents={isVisible ? 'auto' : 'none'}
-    >
+    <GestureHandlerRootView style={styles.gestureRoot}>
       <Animated.View
         style={[
           styles.sheet,
