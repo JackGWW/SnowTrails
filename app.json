@@ -8,7 +8,7 @@
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#2E3A52"
+      "backgroundColor": "#1877F2"
     },
     "updates": {
       "fallbackToCacheTimeout": 0

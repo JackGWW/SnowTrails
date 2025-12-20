@@ -115,10 +115,10 @@ const styles = StyleSheet.create({
   sheet: {
     width: '100%',
     maxHeight: '80%',
-    backgroundColor: '#F7F7F7',
+    backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    paddingTop: 8,
+    paddingTop: 12,
   },
   header: {
     flexDirection: 'row',

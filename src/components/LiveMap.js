@@ -726,7 +726,7 @@ function LiveMap() {
   const statsPaddingBottom =
     Platform.OS === 'ios'
       ? Math.max(0, insets.bottom - 20)
-      : Math.max(0, insets.bottom - 12);
+      : Math.min(10, insets.bottom - 5);
   const statsTranslateY = statsAnimation.interpolate({
     inputRange: [0, 1],
     outputRange: [statsHeight, 0],
@@ -1027,11 +1027,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "#FFFFFF",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    elevation: 4,
   },
   mapButtonActive: {
     backgroundColor: "#2E3A52",
@@ -1059,6 +1054,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     alignSelf: "center",
     alignItems: "center",
+    overflow: "visible",
   },
   recordButton: {
     height: 44,
@@ -1068,11 +1064,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 4,
   },
   recordButtonOuter: {
     height: 25,
@@ -1103,11 +1094,6 @@ const styles = StyleSheet.create({
     backgroundColor: "#FF9500",
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 4,
   },
   pausedControlsContainer: {
     flexDirection: "row",
@@ -1124,11 +1110,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderWidth: 1.5,
     borderColor: "#FF3B30",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
   },
   saveButton: {
     height: 40,
@@ -1139,11 +1120,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderWidth: 1.5,
     borderColor: "#007AFF",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
   },
   resumeButton: {
     height: 56,
@@ -1152,11 +1128,6 @@ const styles = StyleSheet.create({
     backgroundColor: "#34C759",
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 4,
   },
   statsBar: {
     position: "absolute",
