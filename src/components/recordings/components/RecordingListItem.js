@@ -141,7 +141,6 @@ const styles = StyleSheet.create({
   },
   cardContentPressed: {
     backgroundColor: '#F1F2F6',
-    transform: [{ scale: 0.98 }],
   },
   textContainer: {
     flex: 1,
