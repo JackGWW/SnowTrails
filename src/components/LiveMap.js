@@ -33,7 +33,7 @@ import { generateRecordingName } from '../utils/recordingNameGenerator';
 import { MAP_CONFIG } from '../utils/mapConfig';
 import { getMarkerSizeForZoom } from '../utils/markerUtils';
 import SaveRecordingModal from './recordings/SaveRecordingModal';
-import RecordingHistoryScreen from './recordings/RecordingHistoryScreen';
+import HistoryBottomSheet from './recordings/HistoryBottomSheet';
 
 // Set Mapbox access token
 Mapbox.setAccessToken("pk.eyJ1IjoiamFja2d3dyIsImEiOiJja2l4dDZ5bnIxZTh1MnNwZmdxODA4cjU1In0.QruuU5HoAnwNtt0UE45GSg");
@@ -51,6 +51,13 @@ const RecordingStateEnum = {
   PAUSED: 'paused',
 };
 
+// History view states
+const HistoryViewMode = {
+  HIDDEN: 'hidden',   // Sheet not visible
+  LIST: 'list',       // Sheet showing recording list
+  DETAIL: 'detail',   // Viewing single recording on map
+};
+
 const MAP_BOUNDS = MAP_CONFIG.bounds;
 
 // Format time with smart hours display
@@ -63,6 +70,25 @@ function formatTime(seconds) {
     return `${hrs}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   }
   return `${mins}:${secs.toString().padStart(2, '0')}`;
+}
+
+// Calculate bounds from coordinates for camera fitting
+function getBoundsFromCoordinates(coordinates) {
+  if (!coordinates || coordinates.length === 0) return null;
+
+  let minLat = coordinates[0].latitude;
+  let maxLat = coordinates[0].latitude;
+  let minLon = coordinates[0].longitude;
+  let maxLon = coordinates[0].longitude;
+
+  coordinates.forEach((coord) => {
+    minLat = Math.min(minLat, coord.latitude);
+    maxLat = Math.max(maxLat, coord.latitude);
+    minLon = Math.min(minLon, coord.longitude);
+    maxLon = Math.max(maxLon, coord.longitude);
+  });
+
+  return { northEast: [maxLon, maxLat], southWest: [minLon, minLat] };
 }
 
 function LiveMap() {
@@ -94,7 +120,8 @@ function LiveMap() {
   const [elevationGain, setElevationGain] = useState(0);
   const [elapsedTime, setElapsedTime] = useState(0);
   const [showSaveModal, setShowSaveModal] = useState(false);
-  const [showHistory, setShowHistory] = useState(false);
+  const [historyViewMode, setHistoryViewMode] = useState(HistoryViewMode.HIDDEN);
+  const [selectedHistoryRecording, setSelectedHistoryRecording] = useState(null);
   const [savedRecordings, setSavedRecordings] = useState([]);
   const [saveModalSeed, setSaveModalSeed] = useState(null);
   const [isSavingRecording, setIsSavingRecording] = useState(false);
@@ -116,6 +143,7 @@ function LiveMap() {
   const gpsFilterRef = useRef(createGPSFilter());
   const legendTapCountRef = useRef(0);
   const legendTapTimeoutRef = useRef(null);
+  const savedCameraStateRef = useRef(null); // Saves camera state when viewing history
 
   // Static data
   const coordinateMapping = useRef(require('../../data/coordinate_mapping.json')).current;
@@ -643,14 +671,68 @@ function LiveMap() {
     }
   };
 
-  const handleCloseHistory = () => {
-    setShowHistory(false);
-  };
+  // Helper to fit camera to recording bounds
+  const fitCameraToRecording = useCallback((recording) => {
+    if (recording?.coordinates?.length > 0 && cameraRef.current) {
+      const bounds = getBoundsFromCoordinates(recording.coordinates);
+      if (bounds) {
+        cameraRef.current.fitBounds(bounds.northEast, bounds.southWest, 80, 500);
+      }
+    }
+  }, []);
 
-  const handleShowOnMap = (recording) => {
+  // History sheet handlers
+  const handleOpenHistory = useCallback(() => {
+    // Save current camera state and location mode
+    savedCameraStateRef.current = {
+      locationMode,
+    };
+    setHistoryViewMode(HistoryViewMode.LIST);
+  }, [locationMode]);
+
+  const handleSelectHistoryRecording = useCallback((recording) => {
+    setSelectedHistoryRecording(recording);
+    setHistoryViewMode(HistoryViewMode.DETAIL);
+
+    // Disable location tracking when viewing a recording
+    setLocationMode('off');
+
+    // Fit camera to recording bounds
+    fitCameraToRecording(recording);
+  }, [fitCameraToRecording]);
+
+  const handleBackToHistoryList = useCallback(() => {
+    setHistoryViewMode(HistoryViewMode.LIST);
+    setSelectedHistoryRecording(null);
+  }, []);
+
+  const handleCloseHistory = useCallback(() => {
+    setHistoryViewMode(HistoryViewMode.HIDDEN);
+    setSelectedHistoryRecording(null);
+
+    // Restore previous location mode
+    if (savedCameraStateRef.current) {
+      setLocationMode(savedCameraStateRef.current.locationMode);
+      savedCameraStateRef.current = null;
+    }
+  }, []);
+
+  const handleAddAsOverlay = useCallback((recording) => {
     setOverlayRecording(recording);
-    setShowHistory(false);
-  };
+    setHistoryViewMode(HistoryViewMode.HIDDEN);
+    setSelectedHistoryRecording(null);
+
+    // Restore previous location mode
+    if (savedCameraStateRef.current) {
+      setLocationMode(savedCameraStateRef.current.locationMode);
+      savedCameraStateRef.current = null;
+    }
+  }, []);
+
+  const handleOverlayPillPress = useCallback(() => {
+    // Navigate to show the overlay recording
+    fitCameraToRecording(overlayRecording);
+  }, [overlayRecording, fitCameraToRecording]);
 
   const handleClearOverlay = () => {
     setOverlayRecording(null);
@@ -714,12 +796,21 @@ function LiveMap() {
 
   const hasRoute = displayCoordinates.length > 1;
 
-  // Overlay route GeoJSON
+  // Overlay route GeoJSON (dashed blue line)
   const overlayRouteGeoJSON = overlayRecording?.coordinates?.length > 1 ? {
     type: 'Feature',
     geometry: {
       type: 'LineString',
       coordinates: overlayRecording.coordinates.map((coord) => [coord.longitude, coord.latitude]),
+    },
+  } : null;
+
+  // Selected history recording GeoJSON (for DETAIL view)
+  const selectedHistoryGeoJSON = selectedHistoryRecording?.coordinates?.length > 1 ? {
+    type: 'Feature',
+    geometry: {
+      type: 'LineString',
+      coordinates: selectedHistoryRecording.coordinates.map((coord) => [coord.longitude, coord.latitude]),
     },
   } : null;
   const markerImages = getMarkerImages();
@@ -826,7 +917,7 @@ function LiveMap() {
           tappable={false}
         />
 
-        {/* Overlay route line (past recording) - rendered first so it appears under current route */}
+        {/* Overlay route line (past recording) - dashed blue line */}
         {overlayRouteGeoJSON && (
           <Mapbox.ShapeSource id="overlay-route-source" shape={overlayRouteGeoJSON}>
             <Mapbox.LineLayer
@@ -837,13 +928,29 @@ function LiveMap() {
                 lineOpacity: 0.85,
                 lineCap: 'round',
                 lineJoin: 'round',
+                lineDasharray: [6, 4],
               }}
             />
           </Mapbox.ShapeSource>
         )}
 
-        {/* Recorded route line (current recording) */}
-        {hasRoute && (
+        {/* Selected history recording route - shown in DETAIL mode */}
+        {historyViewMode === HistoryViewMode.DETAIL && selectedHistoryGeoJSON && (
+          <Mapbox.ShapeSource id="history-detail-source" shape={selectedHistoryGeoJSON}>
+            <Mapbox.LineLayer
+              id="history-detail-line"
+              style={{
+                lineColor: '#FF6B35',
+                lineWidth: 4,
+                lineCap: 'round',
+                lineJoin: 'round',
+              }}
+            />
+          </Mapbox.ShapeSource>
+        )}
+
+        {/* Recorded route line (current recording) - hide when viewing history detail */}
+        {hasRoute && historyViewMode !== HistoryViewMode.DETAIL && (
           <Mapbox.ShapeSource id="recorded-route-source" shape={routeGeoJSON}>
             <Mapbox.LineLayer
               id="recorded-route-line"
@@ -888,10 +995,16 @@ function LiveMap() {
             },
           ]}
         >
-          <View style={styles.overlayPillDot} />
-          <Text style={styles.overlayPillText} numberOfLines={1}>
-            {overlayRecording.name}
-          </Text>
+          <TouchableOpacity
+            onPress={handleOverlayPillPress}
+            style={styles.overlayPillContent}
+            activeOpacity={0.7}
+          >
+            <View style={styles.overlayPillDot} />
+            <Text style={styles.overlayPillText} numberOfLines={1}>
+              {overlayRecording.name}
+            </Text>
+          </TouchableOpacity>
           <TouchableOpacity
             onPress={handleClearOverlay}
             style={styles.overlayPillClose}
@@ -909,7 +1022,7 @@ function LiveMap() {
           style={styles.mapButton}
           activeOpacity={0.7}
           underlayColor="#F0F0F0"
-          onPress={() => setShowHistory(true)}
+          onPress={handleOpenHistory}
         >
           <Ionicons name="analytics-outline" size={24} color="#2E3A52" />
         </TouchableHighlight>
@@ -942,55 +1055,57 @@ function LiveMap() {
         </TouchableHighlight>
       </Animated.View>
 
-      {/* Recording controls - centered at bottom */}
-      <Animated.View style={[styles.recordingControlsContainer, { bottom: 24, transform: [{ translateY: buttonsTranslateY }] }]}>
-        {recordingState === RecordingStateEnum.IDLE && (
-          <TouchableOpacity
-            style={styles.recordButton}
-            onPress={handleStartRecording}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="radio-button-on" size={20} color="#FF3B30" />
-            <Text style={styles.recordButtonText}>Record</Text>
-          </TouchableOpacity>
-        )}
+      {/* Recording controls - centered at bottom, hidden when viewing history */}
+      {historyViewMode === HistoryViewMode.HIDDEN && (
+        <Animated.View style={[styles.recordingControlsContainer, { bottom: 24, transform: [{ translateY: buttonsTranslateY }] }]}>
+          {recordingState === RecordingStateEnum.IDLE && (
+            <TouchableOpacity
+              style={styles.recordButton}
+              onPress={handleStartRecording}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="radio-button-on" size={20} color="#FF3B30" />
+              <Text style={styles.recordButtonText}>Record</Text>
+            </TouchableOpacity>
+          )}
 
-        {recordingState === RecordingStateEnum.RECORDING && (
-          <TouchableOpacity
-            style={styles.pauseButton}
-            onPress={handlePauseRecording}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="pause" size={28} color="#FFFFFF" />
-          </TouchableOpacity>
-        )}
+          {recordingState === RecordingStateEnum.RECORDING && (
+            <TouchableOpacity
+              style={styles.pauseButton}
+              onPress={handlePauseRecording}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="pause" size={28} color="#FFFFFF" />
+            </TouchableOpacity>
+          )}
 
-        {recordingState === RecordingStateEnum.PAUSED && (
-          <View style={styles.pausedControlsContainer}>
-            <TouchableOpacity
-              style={styles.deleteButton}
-              onPress={handleDeleteRecording}
-              activeOpacity={0.8}
-            >
-              <Ionicons name="trash-outline" size={20} color="#FF3B30" />
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.resumeButton}
-              onPress={handleResumeRecording}
-              activeOpacity={0.8}
-            >
-              <Ionicons name="play" size={28} color="#FFFFFF" />
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.saveButton}
-              onPress={handleOpenSaveModal}
-              activeOpacity={0.8}
-            >
-              <Ionicons name="save-outline" size={20} color="#007AFF" />
-            </TouchableOpacity>
-          </View>
-        )}
-      </Animated.View>
+          {recordingState === RecordingStateEnum.PAUSED && (
+            <View style={styles.pausedControlsContainer}>
+              <TouchableOpacity
+                style={styles.deleteButton}
+                onPress={handleDeleteRecording}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="trash-outline" size={20} color="#FF3B30" />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.resumeButton}
+                onPress={handleResumeRecording}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="play" size={28} color="#FFFFFF" />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.saveButton}
+                onPress={handleOpenSaveModal}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="save-outline" size={20} color="#007AFF" />
+              </TouchableOpacity>
+            </View>
+          )}
+        </Animated.View>
+      )}
 
       <SaveRecordingModal
         visible={showSaveModal}
@@ -1001,45 +1116,51 @@ function LiveMap() {
         isSaving={isSavingRecording}
       />
 
-      <RecordingHistoryScreen
-        visible={showHistory}
-        recordings={savedRecordings}
-        onClose={handleCloseHistory}
-        onDelete={handleDeleteSavedRecording}
-        onShowOnMap={handleShowOnMap}
-      />
+      {/* Stats panel - slides up when recording, hidden when history is open */}
+      {historyViewMode === HistoryViewMode.HIDDEN && (
+        <Animated.View
+          style={[
+            styles.statsBar,
+            {
+              paddingBottom: statsPaddingBottom,
+              transform: [{ translateY: statsTranslateY }],
+            }
+          ]}
+          onLayout={(event) => {
+            const { height } = event.nativeEvent.layout;
+            if (height !== statsBarHeight) {
+              setStatsBarHeight(height);
+            }
+          }}
+        >
+          <View style={styles.statItem}>
+            <Text style={styles.statValue}>{formatDistance(distance)}</Text>
+            <Text style={styles.statLabel}>km</Text>
+          </View>
+          <View style={styles.statDivider} />
+          <View style={styles.statItem}>
+            <Text style={styles.statValue}>{formatTime(elapsedTime)}</Text>
+            <Text style={styles.statLabel}>time</Text>
+          </View>
+          <View style={styles.statDivider} />
+          <View style={styles.statItem}>
+            <Text style={styles.statValue}>{formatElevation(elevationGain)}</Text>
+            <Text style={styles.statLabel}>m<Ionicons name="arrow-up" size={12} color="#8E8E93" /></Text>
+          </View>
+        </Animated.View>
+      )}
 
-      {/* Stats panel - slides up when recording */}
-      <Animated.View
-        style={[
-          styles.statsBar,
-          {
-            paddingBottom: statsPaddingBottom,
-            transform: [{ translateY: statsTranslateY }],
-          }
-        ]}
-        onLayout={(event) => {
-          const { height } = event.nativeEvent.layout;
-          if (height !== statsBarHeight) {
-            setStatsBarHeight(height);
-          }
-        }}
-      >
-        <View style={styles.statItem}>
-          <Text style={styles.statValue}>{formatDistance(distance)}</Text>
-          <Text style={styles.statLabel}>km</Text>
-        </View>
-        <View style={styles.statDivider} />
-        <View style={styles.statItem}>
-          <Text style={styles.statValue}>{formatTime(elapsedTime)}</Text>
-          <Text style={styles.statLabel}>time</Text>
-        </View>
-        <View style={styles.statDivider} />
-        <View style={styles.statItem}>
-          <Text style={styles.statValue}>{formatElevation(elevationGain)}</Text>
-          <Text style={styles.statLabel}>m<Ionicons name="arrow-up" size={12} color="#8E8E93" /></Text>
-        </View>
-      </Animated.View>
+      {/* History bottom sheet - rendered last to appear on top */}
+      <HistoryBottomSheet
+        viewMode={historyViewMode}
+        recordings={savedRecordings}
+        selectedRecording={selectedHistoryRecording}
+        onClose={handleCloseHistory}
+        onSelectRecording={handleSelectHistoryRecording}
+        onBackToList={handleBackToHistoryList}
+        onDelete={handleDeleteSavedRecording}
+        onAddAsOverlay={handleAddAsOverlay}
+      />
       <Toast />
     </View>
   );
@@ -1224,13 +1345,18 @@ const styles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: "#FFFFFF",
     paddingVertical: 6,
-    paddingHorizontal: 10,
+    paddingLeft: 10,
+    paddingRight: 6,
     borderRadius: 16,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 3,
+  },
+  overlayPillContent: {
+    flexDirection: "row",
+    alignItems: "center",
   },
   overlayPillDot: {
     width: 8,
@@ -1246,7 +1372,7 @@ const styles = StyleSheet.create({
     marginRight: 6,
   },
   overlayPillClose: {
-    padding: 2,
+    padding: 4,
   },
 });
 
