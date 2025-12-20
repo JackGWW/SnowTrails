@@ -104,17 +104,19 @@ const AllTrailMarkers = forwardRef((props, ref) => {
           id="all-trail-markers-layer"
           style={{
             iconImage: ['get', 'iconType'],
+            // Scale factor for 400x400 PNG icons to achieve ~5-35px display sizes
+            // zoom 12: 5px / 400 = 0.0125, zoom 18: 35px / 400 = 0.0875
             iconSize: [
               'interpolate',
               ['linear'],
               ['zoom'],
-              12, 0.15,
-              13, 0.22,
-              14, 0.32,
-              15, 0.45,
-              16, 0.6,
-              17, 0.8,
-              18, 1.0,
+              12, 0.015,
+              13, 0.022,
+              14, 0.035,
+              15, 0.045,
+              16, 0.058,
+              17, 0.072,
+              18, 0.088,
             ],
             iconAllowOverlap: true,
             iconIgnorePlacement: true,
