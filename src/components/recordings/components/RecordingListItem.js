@@ -53,42 +53,53 @@ function RecordingListItem({ recording, onPress, onDelete }) {
   );
 
   return (
-    <Swipeable
-      ref={swipeableRef}
-      renderRightActions={renderRightActions}
-      overshootRight={false}
-    >
-      <TouchableOpacity
-        style={styles.container}
-        onPress={onPress}
-        activeOpacity={0.7}
+    <View style={styles.shadowContainer}>
+      <Swipeable
+        ref={swipeableRef}
+        renderRightActions={renderRightActions}
+        overshootRight={false}
       >
-        <View style={styles.textContainer}>
-          <Text style={styles.title} numberOfLines={1}>
-            {recording.name}
-          </Text>
-          <Text style={styles.subtitle}>{formattedDate}</Text>
-          <View style={styles.statsRow}>
-            <Text style={styles.statText}>
-              {formatDistance(stats.distance || 0)} km
+        <TouchableOpacity
+          style={styles.container}
+          onPress={onPress}
+          activeOpacity={0.7}
+        >
+          <View style={styles.textContainer}>
+            <Text style={styles.title} numberOfLines={1}>
+              {recording.name}
             </Text>
-            <Text style={styles.statDivider}>•</Text>
-            <Text style={styles.statText}>
-              {formatTime(stats.elapsedTime || 0)}
-            </Text>
-            <Text style={styles.statDivider}>•</Text>
-            <Text style={styles.statText}>
-              {formatElevation(stats.elevationGain || 0)} m
-            </Text>
+            <Text style={styles.subtitle}>{formattedDate}</Text>
+            <View style={styles.statsRow}>
+              <Text style={styles.statText}>
+                {formatDistance(stats.distance || 0)} km
+              </Text>
+              <Text style={styles.statDivider}>•</Text>
+              <Text style={styles.statText}>
+                {formatTime(stats.elapsedTime || 0)}
+              </Text>
+              <Text style={styles.statDivider}>•</Text>
+              <Text style={styles.statText}>
+                {formatElevation(stats.elevationGain || 0)} m
+              </Text>
+            </View>
           </View>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color="#C7C7CC" />
-      </TouchableOpacity>
-    </Swipeable>
+          <Ionicons name="chevron-forward" size={18} color="#C7C7CC" />
+        </TouchableOpacity>
+      </Swipeable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  shadowContainer: {
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    elevation: 3,
+    borderRadius: 16,
+    backgroundColor: 'transparent',
+  },
   container: {
     backgroundColor: '#FFFFFF',
     paddingHorizontal: 16,
@@ -97,11 +108,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    elevation: 3,
   },
   textContainer: {
     flex: 1,
