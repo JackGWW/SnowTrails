@@ -44,7 +44,7 @@ function HistoryBottomSheet({
 
   // Sheet heights
   const LIST_HEIGHT = SCREEN_HEIGHT * 0.5;
-  const DETAIL_HEIGHT = 150 + insets.bottom;
+  const DETAIL_HEIGHT = 100 + insets.bottom;
 
   // Start hidden (translated down off screen)
   const translateY = useRef(new Animated.Value(LIST_HEIGHT)).current;
@@ -114,11 +114,6 @@ function HistoryBottomSheet({
           },
         ]}
       >
-        {/* Handle indicator */}
-        <View style={styles.handleContainer}>
-          <View style={styles.handle} />
-        </View>
-
         {/* List content */}
         {viewMode === 'list' && (
           <View style={styles.contentContainer}>
@@ -168,7 +163,7 @@ function HistoryBottomSheet({
 
         {/* Detail content */}
         {viewMode === 'detail' && selectedRecording && (
-          <View style={[styles.detailContainer, { paddingBottom: insets.bottom }]}>
+          <View style={styles.detailContainer}>
             <View style={styles.detailHeader}>
               <TouchableOpacity onPress={onBackToList} style={styles.iconButton}>
                 <Ionicons name="chevron-back" size={24} color="#2E3A52" />
@@ -210,22 +205,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
+    paddingTop: 8,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.15,
     shadowRadius: 12,
     elevation: 10,
-  },
-  handleContainer: {
-    alignItems: 'center',
-    paddingTop: 8,
-    paddingBottom: 4,
-  },
-  handle: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#D1D1D6',
   },
   contentContainer: {
     flex: 1,

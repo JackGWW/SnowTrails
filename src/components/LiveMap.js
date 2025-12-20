@@ -697,8 +697,11 @@ function LiveMap() {
     // Disable location tracking when viewing a recording
     setLocationMode('off');
 
-    // Fit camera to recording bounds
-    fitCameraToRecording(recording);
+    // Delay camera fit to ensure locationMode update has been processed
+    // and Camera component re-rendered with followUserLocation={false}
+    setTimeout(() => {
+      fitCameraToRecording(recording);
+    }, 50);
   }, [fitCameraToRecording]);
 
   const handleBackToHistoryList = useCallback(() => {
@@ -1015,45 +1018,47 @@ function LiveMap() {
         </Animated.View>
       )}
 
-      {/* Right side buttons */}
-      <Animated.View style={[styles.rightButtonsContainer, { bottom: 24, transform: [{ translateY: buttonsTranslateY }] }]}>
-        {/* History button */}
-        <TouchableHighlight
-          style={styles.mapButton}
-          activeOpacity={0.7}
-          underlayColor="#F0F0F0"
-          onPress={handleOpenHistory}
-        >
-          <Ionicons name="analytics-outline" size={24} color="#2E3A52" />
-        </TouchableHighlight>
-        {/* 3D toggle button */}
-        <TouchableHighlight
-          style={styles.mapButton}
-          activeOpacity={0.7}
-          underlayColor="#F0F0F0"
-          onPress={toggle3DMode}
-        >
-          <View style={styles.terrainButton}>
-            <Text style={styles.terrainButtonText}>
-              {is3DMode ? '2D' : '3D'}
-            </Text>
-          </View>
-        </TouchableHighlight>
+      {/* Right side buttons - hide when history is open */}
+      {historyViewMode === HistoryViewMode.HIDDEN && (
+        <Animated.View style={[styles.rightButtonsContainer, { bottom: 24, transform: [{ translateY: buttonsTranslateY }] }]}>
+          {/* History button */}
+          <TouchableHighlight
+            style={styles.mapButton}
+            activeOpacity={0.7}
+            underlayColor="#F0F0F0"
+            onPress={handleOpenHistory}
+          >
+            <Ionicons name="analytics-outline" size={24} color="#2E3A52" />
+          </TouchableHighlight>
+          {/* 3D toggle button */}
+          <TouchableHighlight
+            style={styles.mapButton}
+            activeOpacity={0.7}
+            underlayColor="#F0F0F0"
+            onPress={toggle3DMode}
+          >
+            <View style={styles.terrainButton}>
+              <Text style={styles.terrainButtonText}>
+                {is3DMode ? '2D' : '3D'}
+              </Text>
+            </View>
+          </TouchableHighlight>
 
-        {/* Location button - cycles through: off -> follow -> compass */}
-        <TouchableHighlight
-          style={styles.mapButton}
-          activeOpacity={0.7}
-          underlayColor="#F0F0F0"
-          onPress={cycleLocationMode}
-        >
-          <Ionicons
-            name={locationMode === 'off' ? "navigate-outline" : locationMode === 'follow' ? "navigate" : "compass"}
-            size={24}
-            color={locationMode === 'off' ? "#2E3A52" : "#007AFF"}
-          />
-        </TouchableHighlight>
-      </Animated.View>
+          {/* Location button - cycles through: off -> follow -> compass */}
+          <TouchableHighlight
+            style={styles.mapButton}
+            activeOpacity={0.7}
+            underlayColor="#F0F0F0"
+            onPress={cycleLocationMode}
+          >
+            <Ionicons
+              name={locationMode === 'off' ? "navigate-outline" : locationMode === 'follow' ? "navigate" : "compass"}
+              size={24}
+              color={locationMode === 'off' ? "#2E3A52" : "#007AFF"}
+            />
+          </TouchableHighlight>
+        </Animated.View>
+      )}
 
       {/* Recording controls - centered at bottom, hidden when viewing history */}
       {historyViewMode === HistoryViewMode.HIDDEN && (
