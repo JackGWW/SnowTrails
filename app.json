@@ -20,8 +20,7 @@
       "supportsTablet": false,
       "bundleIdentifier": "com.jgwwilliams.snowtrails",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "This app uses your location to show your current position on the trail map",
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "This app uses your location to record your snowshoe route, even when the app is in the background",
+        "NSLocationWhenInUseUsageDescription": "This app uses your location to show your current position on the trail map.",
         "ITSAppUsesNonExemptEncryption": false,
         "UIBackgroundModes": ["location"]
       }
@@ -36,7 +35,6 @@
       "permissions": [
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION",
-        "ACCESS_BACKGROUND_LOCATION",
         "FOREGROUND_SERVICE",
         "FOREGROUND_SERVICE_LOCATION"
       ]
@@ -54,8 +52,6 @@
       [
         "expo-location",
         {
-          "isIosBackgroundLocationEnabled": true,
-          "isAndroidBackgroundLocationEnabled": true,
           "isAndroidForegroundServiceEnabled": true
         }
       ],
