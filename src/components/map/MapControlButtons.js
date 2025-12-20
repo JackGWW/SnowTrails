@@ -14,6 +14,7 @@ function MapControlButtons({
   onCycleLocation,
   onOpenHistory,
   translateY,
+  isViewingHistory,
 }) {
   const getLocationIcon = () => {
     switch (locationMode) {
@@ -27,6 +28,11 @@ function MapControlButtons({
   };
 
   const locationIconColor = locationMode === LocationMode.OFF ? '#2E3A52' : '#007AFF';
+
+  // Hide all buttons when viewing historical recordings
+  if (isViewingHistory) {
+    return null;
+  }
 
   return (
     <Animated.View style={[styles.container, { bottom: 24, transform: [{ translateY }] }]}>
@@ -102,6 +108,7 @@ MapControlButtons.propTypes = {
   onCycleLocation: PropTypes.func.isRequired,
   onOpenHistory: PropTypes.func.isRequired,
   translateY: PropTypes.object.isRequired,
+  isViewingHistory: PropTypes.bool,
 };
 
 export default MapControlButtons;

@@ -648,7 +648,7 @@ function LiveMap() {
         topOffset={12 + insets.top}
       />
 
-      {/* Map control buttons */}
+      {/* Map control buttons - hidden when viewing history */}
       <MapControlButtons
         is3DMode={is3DMode}
         locationMode={locationModeHook.locationMode}
@@ -656,6 +656,7 @@ function LiveMap() {
         onCycleLocation={cycleLocationMode}
         onOpenHistory={handleOpenHistory}
         translateY={buttonsTranslateY}
+        isViewingHistory={historySheet.isDetail}
       />
 
       {/* Recording controls - hidden when viewing history */}
