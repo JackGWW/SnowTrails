@@ -12,7 +12,7 @@ import {
 import PropTypes from 'prop-types';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { GestureHandlerRootView, Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -38,6 +38,10 @@ const TIMING_CONFIG = {
   duration: 300,
   easing: Easing.out(Easing.cubic),
 };
+
+// Gesture thresholds for dismissing the sheet
+const DISMISS_THRESHOLD = 80; // Distance in pixels to trigger dismiss
+const DISMISS_VELOCITY = 500; // Velocity threshold to trigger dismiss
 
 const formatRecordingDate = (timestamp) => {
   if (!timestamp) return '';
@@ -87,6 +91,9 @@ function HistoryBottomSheet({
   const contentProgress = useSharedValue(
     viewMode === HistoryViewMode.DETAIL ? 1 : 0
   );
+  
+  // Drag translation for swipe-to-dismiss gesture
+  const dragY = useSharedValue(0);
 
   // Callback to hide component after exit animation
   const onExitComplete = useCallback(() => {
@@ -105,6 +112,8 @@ function HistoryBottomSheet({
     } else {
       // Update displayMode immediately and animate in
       setDisplayMode(viewMode);
+      // Reset drag position when opening
+      dragY.value = 0;
       progress.value = withTiming(0, TIMING_CONFIG);
       
       // Animate height and content transition
@@ -124,6 +133,28 @@ function HistoryBottomSheet({
     }
   }, [detailContentHeight, viewMode, bottomPadding, sheetHeight]);
 
+  // Pan gesture for swipe-to-dismiss
+  const panGesture = Gesture.Pan()
+    .onUpdate((event) => {
+      // Only allow dragging down (positive translationY)
+      dragY.value = Math.max(0, event.translationY);
+    })
+    .onEnd((event) => {
+      const shouldDismiss = 
+        dragY.value > DISMISS_THRESHOLD || 
+        event.velocityY > DISMISS_VELOCITY;
+      
+      if (shouldDismiss) {
+        // Animate to dismissed position, then call onClose
+        dragY.value = withTiming(sheetHeight.value, { duration: 200 }, () => {
+          runOnJS(onClose)();
+        });
+      } else {
+        // Animate back to original position
+        dragY.value = withTiming(0, { duration: 200 });
+      }
+    });
+
   // Animated style for sheet position and height
   const animatedStyle = useAnimatedStyle(() => {
     const translateY = interpolate(
@@ -133,7 +164,7 @@ function HistoryBottomSheet({
     );
     return {
       height: sheetHeight.value,
-      transform: [{ translateY }],
+      transform: [{ translateY: translateY + dragY.value }],
     };
   });
   
@@ -217,19 +248,24 @@ function HistoryBottomSheet({
             ]}
             pointerEvents={displayMode === HistoryViewMode.LIST ? 'auto' : 'none'}
           >
-            <View style={styles.header}>
-              <Pressable
-                onPress={onClose}
-                style={({ pressed }) => [
-                  styles.iconButton,
-                  pressed && styles.iconButtonPressed,
-                ]}
-              >
-                <Ionicons name="close" size={24} color="#2E3A52" />
-              </Pressable>
-              <Text style={styles.title}>Recording History</Text>
-              <View style={styles.headerSpacer} />
-            </View>
+            <GestureDetector gesture={panGesture}>
+              <View style={styles.header}>
+                <View style={styles.dragHandle} />
+                <View style={styles.headerContent}>
+                  <Pressable
+                    onPress={onClose}
+                    style={({ pressed }) => [
+                      styles.iconButton,
+                      pressed && styles.iconButtonPressed,
+                    ]}
+                  >
+                    <Ionicons name="close" size={24} color="#2E3A52" />
+                  </Pressable>
+                  <Text style={styles.title}>Recording History</Text>
+                  <View style={styles.headerSpacer} />
+                </View>
+              </View>
+            </GestureDetector>
 
             <FlatList
               data={recordings}
@@ -341,13 +377,23 @@ const styles = StyleSheet.create({
     bottom: 0,
   },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 8,
     paddingBottom: 12,
     borderBottomWidth: 1,
     borderBottomColor: '#E5E5EA',
+  },
+  dragHandle: {
+    width: 36,
+    height: 5,
+    borderRadius: 2.5,
+    backgroundColor: '#C7C7CC',
+    alignSelf: 'center',
+    marginTop: 4,
+    marginBottom: 8,
+  },
+  headerContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
   },
   iconButton: {
     height: 36,
