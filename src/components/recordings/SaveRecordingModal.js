@@ -12,7 +12,7 @@ import {
 import PropTypes from 'prop-types';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import RecordingStats from './components/RecordingStats';
+import { StatsSummary } from '../map';
 
 function SaveRecordingModal({
   visible,
@@ -75,7 +75,14 @@ function SaveRecordingModal({
 
             <View style={styles.statsCard}>
               <Text style={styles.statsTitle}>Summary</Text>
-              <RecordingStats stats={stats} compact />
+              <View style={styles.statsContent}>
+                <StatsSummary
+                  distance={stats?.distance}
+                  elapsedTime={stats?.elapsedTime}
+                  elevationGain={stats?.elevationGain}
+                  compact
+                />
+              </View>
             </View>
           </View>
 
@@ -187,6 +194,10 @@ const styles = StyleSheet.create({
     color: '#2E3A52',
     paddingHorizontal: 16,
     marginBottom: 4,
+  },
+  statsContent: {
+    paddingVertical: 12,
+    paddingHorizontal: 12,
   },
   actions: {
     flexDirection: 'row',

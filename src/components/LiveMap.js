@@ -11,7 +11,7 @@ import AllTrailMarkers from "./markers/AllTrailMarkers";
 
 // Map UI components
 import {
-  StatsBar,
+  RecordingStatsBar,
   RecordingControls,
   MapControlButtons,
   OverlayPill,
@@ -585,7 +585,7 @@ function LiveMap() {
 
       {/* Stats panel - slides up when recording, hidden when history is open */}
       {historySheet.isHidden && (
-        <StatsBar
+        <RecordingStatsBar
           distance={recording.distance}
           elapsedTime={recording.elapsedTime}
           elevationGain={recording.elevationGain}

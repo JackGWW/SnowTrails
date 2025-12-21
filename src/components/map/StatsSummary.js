@@ -1,48 +1,30 @@
 import React from 'react';
-import { StyleSheet, View, Text, Platform } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
+import PropTypes from 'prop-types';
 import { Ionicons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-  formatDistance,
-  formatElevation,
-} from '../../../services/LocationTracker';
-import { formatTime } from '../../../utils/formatters';
+import { formatDistance, formatElevation } from '../../services/LocationTracker';
+import { formatTime } from '../../utils/formatters';
 
 /**
- * Reusable component for displaying recording statistics.
- * Matches the styling of StatsBar.js for consistency.
- * @param {Object} stats - Stats object with distance, elevationGain, and elapsedTime
- * @param {boolean} compact - If true, use compact styling for preview mode
+ * Pure presentational component displaying recording statistics.
+ * Shows distance, elapsed time, and elevation gain in a horizontal row.
+ * Used by RecordingStatsBar (live recording) and directly in modals/sheets.
  */
-function RecordingStats({ stats, compact = false }) {
-  const insets = useSafeAreaInsets();
-  const { distance = 0, elevationGain = 0, elapsedTime = 0 } = stats || {};
-
-  // Match StatsBar.js padding logic for iOS vs Android
-  const paddingBottom =
-    Platform.OS === 'ios'
-      ? Math.max(0, insets.bottom - 20)
-      : Math.min(25, insets.bottom + 20); //24 vs 15
-
-  const containerStyle = compact ? styles.compactContainer : styles.container;
+function StatsSummary({ distance, elapsedTime, elevationGain, compact }) {
   const valueStyle = compact ? styles.compactValue : styles.statValue;
 
   return (
-    <View style={[containerStyle, { paddingBottom }]}>
+    <View style={styles.container}>
       <View style={styles.statItem}>
         <Text style={valueStyle}>{formatDistance(distance)}</Text>
         <Text style={styles.statLabel}>km</Text>
       </View>
-
       <View style={styles.divider} />
-
       <View style={styles.statItem}>
         <Text style={valueStyle}>{formatTime(elapsedTime)}</Text>
         <Text style={styles.statLabel}>time</Text>
       </View>
-
       <View style={styles.divider} />
-
       <View style={styles.statItem}>
         <Text style={valueStyle}>{formatElevation(elevationGain)}</Text>
         <Text style={styles.statLabel}>
@@ -58,15 +40,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-around',
     alignItems: 'center',
-    paddingVertical: 16,
-    paddingHorizontal: 16,
-  },
-  compactContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 12,
   },
   statItem: {
     alignItems: 'center',
@@ -97,4 +70,19 @@ const styles = StyleSheet.create({
   },
 });
 
-export default RecordingStats;
+StatsSummary.propTypes = {
+  distance: PropTypes.number,
+  elapsedTime: PropTypes.number,
+  elevationGain: PropTypes.number,
+  compact: PropTypes.bool,
+};
+
+StatsSummary.defaultProps = {
+  distance: 0,
+  elapsedTime: 0,
+  elevationGain: 0,
+  compact: false,
+};
+
+export default StatsSummary;
+

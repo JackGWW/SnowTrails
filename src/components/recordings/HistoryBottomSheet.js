@@ -22,7 +22,7 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import RecordingListItem from './components/RecordingListItem';
-import RecordingStats from './components/RecordingStats';
+import { StatsSummary } from '../map';
 import { HistoryViewMode } from '../../utils/constants';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -76,9 +76,16 @@ function HistoryBottomSheet({
 
   // Animation progress: 0 = visible, 1 = hidden (off-screen)
   const progress = useSharedValue(viewMode === HistoryViewMode.HIDDEN ? 1 : 0);
-
-  // Current sheet height for animations
-  const currentHeight = displayMode === HistoryViewMode.DETAIL ? DETAIL_HEIGHT : LIST_HEIGHT;
+  
+  // Animated sheet height for smooth transitions between LIST and DETAIL
+  const sheetHeight = useSharedValue(
+    viewMode === HistoryViewMode.DETAIL ? DETAIL_HEIGHT : LIST_HEIGHT
+  );
+  
+  // Content transition progress: 0 = LIST, 1 = DETAIL
+  const contentProgress = useSharedValue(
+    viewMode === HistoryViewMode.DETAIL ? 1 : 0
+  );
 
   // Callback to hide component after exit animation
   const onExitComplete = useCallback(() => {
@@ -98,17 +105,68 @@ function HistoryBottomSheet({
       // Update displayMode immediately and animate in
       setDisplayMode(viewMode);
       progress.value = withTiming(0, TIMING_CONFIG);
+      
+      // Animate height and content transition
+      const targetHeight = viewMode === HistoryViewMode.DETAIL ? DETAIL_HEIGHT : LIST_HEIGHT;
+      const targetContentProgress = viewMode === HistoryViewMode.DETAIL ? 1 : 0;
+      
+      sheetHeight.value = withTiming(targetHeight, TIMING_CONFIG);
+      contentProgress.value = withTiming(targetContentProgress, TIMING_CONFIG);
     }
-  }, [viewMode, progress, onExitComplete]);
+  }, [viewMode, progress, onExitComplete, DETAIL_HEIGHT, LIST_HEIGHT, sheetHeight, contentProgress]);
+  
+  // Update animated height when detail content height changes
+  useEffect(() => {
+    if (viewMode === HistoryViewMode.DETAIL) {
+      const newDetailHeight = SHEET_PADDING_TOP + detailContentHeight + insets.bottom - DETAIL_HEIGHT_ADJUSTMENT;
+      sheetHeight.value = withTiming(newDetailHeight, TIMING_CONFIG);
+    }
+  }, [detailContentHeight, viewMode, insets.bottom, sheetHeight]);
 
-  // Animated style for sheet position
+  // Animated style for sheet position and height
   const animatedStyle = useAnimatedStyle(() => {
     const translateY = interpolate(
       progress.value,
       [0, 1],
-      [0, currentHeight]
+      [0, sheetHeight.value]
     );
     return {
+      height: sheetHeight.value,
+      transform: [{ translateY }],
+    };
+  });
+  
+  // Animated styles for content transitions
+  const listAnimatedStyle = useAnimatedStyle(() => {
+    const opacity = interpolate(
+      contentProgress.value,
+      [0, 0.5, 1],
+      [1, 0, 0]
+    );
+    const translateY = interpolate(
+      contentProgress.value,
+      [0, 1],
+      [0, -20]
+    );
+    return {
+      opacity,
+      transform: [{ translateY }],
+    };
+  });
+  
+  const detailAnimatedStyle = useAnimatedStyle(() => {
+    const opacity = interpolate(
+      contentProgress.value,
+      [0, 0.5, 1],
+      [0, 0, 1]
+    );
+    const translateY = interpolate(
+      contentProgress.value,
+      [0, 1],
+      [20, 0]
+    );
+    return {
+      opacity,
       transform: [{ translateY }],
     };
   });
@@ -145,13 +203,19 @@ function HistoryBottomSheet({
       <Animated.View
         style={[
           styles.sheet,
-          { height: currentHeight },
           animatedStyle,
         ]}
       >
         {/* List content */}
-        {displayMode === HistoryViewMode.LIST && (
-          <View style={styles.contentContainer}>
+        {(displayMode === HistoryViewMode.LIST || displayMode === HistoryViewMode.DETAIL) && (
+          <Animated.View 
+            style={[
+              styles.contentContainer,
+              listAnimatedStyle,
+              displayMode === HistoryViewMode.DETAIL && styles.absoluteContent,
+            ]}
+            pointerEvents={displayMode === HistoryViewMode.LIST ? 'auto' : 'none'}
+          >
             <View style={styles.header}>
               <Pressable
                 onPress={onClose}
@@ -193,13 +257,16 @@ function HistoryBottomSheet({
               }
               ListFooterComponent={<View style={{ height: insets.bottom + 16 }} />}
             />
-          </View>
+          </Animated.View>
         )}
 
         {/* Detail content */}
         {displayMode === HistoryViewMode.DETAIL && selectedRecording && (
-          <View
-            style={styles.detailContainer}
+          <Animated.View
+            style={[
+              styles.detailContainer,
+              detailAnimatedStyle,
+            ]}
             onLayout={(event) => {
               const { height } = event.nativeEvent.layout;
               if (height > 0 && Math.abs(height - detailContentHeight) > 1) {
@@ -227,8 +294,15 @@ function HistoryBottomSheet({
               </TouchableOpacity>
             </View>
 
-            <RecordingStats stats={selectedRecording.stats} compact />
-          </View>
+            <View style={styles.statsContent}>
+              <StatsSummary
+                distance={selectedRecording.stats?.distance}
+                elapsedTime={selectedRecording.stats?.elapsedTime}
+                elevationGain={selectedRecording.stats?.elevationGain}
+                compact
+              />
+            </View>
+          </Animated.View>
         )}
       </Animated.View>
     </GestureHandlerRootView>
@@ -257,6 +331,13 @@ const styles = StyleSheet.create({
   },
   contentContainer: {
     flex: 1,
+  },
+  absoluteContent: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
   header: {
     flexDirection: 'row',
@@ -327,6 +408,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 8,
+  },
+  statsContent: {
+    paddingVertical: 12,
+    paddingHorizontal: 12,
   },
   headerTitleContainer: {
     flex: 1,
