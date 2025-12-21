@@ -168,24 +168,7 @@ function HistoryBottomSheet({
     };
   });
   
-  // Animated styles for content transitions
-  const listAnimatedStyle = useAnimatedStyle(() => {
-    const opacity = interpolate(
-      contentProgress.value,
-      [0, 0.5, 1],
-      [1, 0, 0]
-    );
-    const translateY = interpolate(
-      contentProgress.value,
-      [0, 1],
-      [0, -20]
-    );
-    return {
-      opacity,
-      transform: [{ translateY }],
-    };
-  });
-  
+  // Detail view fade animation (list no longer uses opacity to avoid Android elevation flicker)
   const detailAnimatedStyle = useAnimatedStyle(() => {
     const opacity = interpolate(
       contentProgress.value,
@@ -238,16 +221,9 @@ function HistoryBottomSheet({
           animatedStyle,
         ]}
       >
-        {/* List content */}
-        {(displayMode === HistoryViewMode.LIST || displayMode === HistoryViewMode.DETAIL) && (
-          <Animated.View 
-            style={[
-              styles.contentContainer,
-              listAnimatedStyle,
-              displayMode === HistoryViewMode.DETAIL && styles.absoluteContent,
-            ]}
-            pointerEvents={displayMode === HistoryViewMode.LIST ? 'auto' : 'none'}
-          >
+        {/* List content - only rendered when in LIST mode to avoid Android elevation flicker */}
+        {displayMode === HistoryViewMode.LIST && (
+          <View style={styles.contentContainer}>
             <GestureDetector gesture={panGesture}>
               <View style={styles.header}>
                 <View style={styles.dragHandle} />
@@ -294,7 +270,7 @@ function HistoryBottomSheet({
               }
               ListFooterComponent={<View style={{ height: insets.bottom + 16 }} />}
             />
-          </Animated.View>
+          </View>
         )}
 
         {/* Detail content */}
@@ -368,13 +344,6 @@ const styles = StyleSheet.create({
   },
   contentContainer: {
     flex: 1,
-  },
-  absoluteContent: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
   },
   header: {
     paddingBottom: 12,
