@@ -31,7 +31,7 @@ const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const DETAIL_HEADER_HEIGHT = 52; // paddingTop (8) + iconButton height (36) + paddingBottom (8)
 const DETAIL_STATS_HEIGHT = 60; // Approximate height of compact stats
 const SHEET_PADDING_TOP = 8;
-const DETAIL_HEIGHT_ADJUSTMENT = 30;
+const MINIMUM_BOTTOM_PADDING = 5; // Fallback when insets.bottom is 0 (some Android devices)
 
 // Timing config for smooth animations without bounce
 const TIMING_CONFIG = {
@@ -67,7 +67,8 @@ function HistoryBottomSheet({
 
   // Sheet heights
   const LIST_HEIGHT = SCREEN_HEIGHT * 0.5;
-  const DETAIL_HEIGHT = SHEET_PADDING_TOP + detailContentHeight + insets.bottom - DETAIL_HEIGHT_ADJUSTMENT;
+  const bottomPadding = Math.min(insets.bottom, MINIMUM_BOTTOM_PADDING);
+  const DETAIL_HEIGHT = SHEET_PADDING_TOP + detailContentHeight + bottomPadding;
 
   // Single state to track what content to display (persists during exit animation)
   const [displayMode, setDisplayMode] = useState(
@@ -118,10 +119,10 @@ function HistoryBottomSheet({
   // Update animated height when detail content height changes
   useEffect(() => {
     if (viewMode === HistoryViewMode.DETAIL) {
-      const newDetailHeight = SHEET_PADDING_TOP + detailContentHeight + insets.bottom - DETAIL_HEIGHT_ADJUSTMENT;
+      const newDetailHeight = SHEET_PADDING_TOP + detailContentHeight + bottomPadding;
       sheetHeight.value = withTiming(newDetailHeight, TIMING_CONFIG);
     }
-  }, [detailContentHeight, viewMode, insets.bottom, sheetHeight]);
+  }, [detailContentHeight, viewMode, bottomPadding, sheetHeight]);
 
   // Animated style for sheet position and height
   const animatedStyle = useAnimatedStyle(() => {
