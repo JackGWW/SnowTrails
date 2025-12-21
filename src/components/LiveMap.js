@@ -72,6 +72,7 @@ function LiveMap() {
   const legendTapCountRef = useRef(0);
   const legendTapTimeoutRef = useRef(null);
   const savedCameraStateRef = useRef(null);
+  const currentCameraStateRef = useRef(null);
 
   // Custom hooks
   const locationModeHook = useLocationMode({ isUserInBounds });
@@ -219,6 +220,16 @@ function LiveMap() {
   };
 
   const onCameraChanged = (state) => {
+    // Track current camera position for restoration
+    if (state.properties) {
+      currentCameraStateRef.current = {
+        center: state.properties.center,
+        zoom: state.properties.zoom,
+        pitch: state.properties.pitch,
+        heading: state.properties.heading,
+      };
+    }
+    
     if (!locationModeHook.isOff && state.gestures?.isGestureActive) {
       locationModeHook.disable();
     }
@@ -413,7 +424,10 @@ function LiveMap() {
 
   // History sheet handlers
   const handleOpenHistory = useCallback(() => {
-    savedCameraStateRef.current = { locationMode: locationModeHook.locationMode };
+    savedCameraStateRef.current = {
+      locationMode: locationModeHook.locationMode,
+      camera: currentCameraStateRef.current,
+    };
     historySheet.open();
   }, [historySheet, locationModeHook.locationMode]);
 
@@ -433,7 +447,20 @@ function LiveMap() {
   const handleCloseHistory = useCallback(() => {
     historySheet.close();
     if (savedCameraStateRef.current) {
-      locationModeHook.setMode(savedCameraStateRef.current.locationMode);
+      const { locationMode, camera } = savedCameraStateRef.current;
+      
+      // Restore camera position if we were in OFF mode (follow/compass modes will take over anyway)
+      if (locationMode === LocationMode.OFF && camera && cameraRef.current) {
+        cameraRef.current.setCamera({
+          centerCoordinate: camera.center,
+          zoomLevel: camera.zoom,
+          pitch: camera.pitch,
+          heading: camera.heading,
+          animationDuration: 500,
+        });
+      }
+      
+      locationModeHook.setMode(locationMode);
       savedCameraStateRef.current = null;
     }
   }, [historySheet, locationModeHook]);
@@ -442,7 +469,20 @@ function LiveMap() {
     overlay.setOverlay(rec);
     historySheet.close();
     if (savedCameraStateRef.current) {
-      locationModeHook.setMode(savedCameraStateRef.current.locationMode);
+      const { locationMode, camera } = savedCameraStateRef.current;
+      
+      // Restore camera position if we were in OFF mode (follow/compass modes will take over anyway)
+      if (locationMode === LocationMode.OFF && camera && cameraRef.current) {
+        cameraRef.current.setCamera({
+          centerCoordinate: camera.center,
+          zoomLevel: camera.zoom,
+          pitch: camera.pitch,
+          heading: camera.heading,
+          animationDuration: 500,
+        });
+      }
+      
+      locationModeHook.setMode(locationMode);
       savedCameraStateRef.current = null;
     }
   }, [overlay, historySheet, locationModeHook]);
