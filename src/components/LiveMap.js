@@ -539,10 +539,13 @@ function LiveMap() {
           ref={cameraRef}
           minZoomLevel={MAP_CONFIG.minZoom}
           maxZoomLevel={MAP_CONFIG.maxZoom}
-          maxBounds={{
-            ne: [MAP_CONFIG.bounds.northEast.longitude, MAP_CONFIG.bounds.northEast.latitude],
-            sw: [MAP_CONFIG.bounds.southWest.longitude, MAP_CONFIG.bounds.southWest.latitude],
-          }}
+          maxBounds={boundsOverrideEnabled 
+            ? { ne: [180, 90], sw: [-180, -90] }
+            : {
+                ne: [MAP_CONFIG.bounds.northEast.longitude, MAP_CONFIG.bounds.northEast.latitude],
+                sw: [MAP_CONFIG.bounds.southWest.longitude, MAP_CONFIG.bounds.southWest.latitude],
+              }
+          }
           followUserLocation={!locationModeHook.isOff}
           followUserMode={locationModeHook.isCompass ? "compass" : "normal"}
           followZoomLevel={16}
