@@ -68,7 +68,6 @@ function LiveMap() {
 
   // Refs
   const cameraRef = useRef(null);
-  const trailMarkersRef = useRef(null);
   const trailsLayerRef = useRef(null);
   const legendTapCountRef = useRef(0);
   const legendTapTimeoutRef = useRef(null);
@@ -193,7 +192,6 @@ function LiveMap() {
   // Clear trail selection when tapping elsewhere on the map
   const clearTrailSelection = () => {
     trailsLayerRef.current?.clearSelection();
-    trailMarkersRef.current?.hideCallout();
   };
 
   // Location mode cycling
@@ -523,7 +521,7 @@ function LiveMap() {
         />
 
         <TrailsLayer ref={trailsLayerRef} />
-        <AllTrailMarkers ref={trailMarkersRef} />
+        <AllTrailMarkers />
 
         {/* Route layers */}
         <OverlayRouteLayer coordinates={overlay.overlayRecording?.coordinates} />
