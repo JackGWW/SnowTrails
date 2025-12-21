@@ -556,18 +556,17 @@ function LiveMap() {
         isViewingHistory={historySheet.isDetail}
       />
 
-      {/* Recording controls - hidden when viewing history */}
-      {historySheet.isHidden && (
-        <RecordingControls
-          recordingState={recording.recordingState}
-          onStart={handleStartRecording}
-          onPause={handlePauseRecording}
-          onResume={handleResumeRecording}
-          onDelete={handleDeleteRecording}
-          onSave={handleOpenSaveModal}
-          translateY={buttonsTranslateY}
-        />
-      )}
+      {/* Recording controls - hidden when viewing history detail */}
+      <RecordingControls
+        recordingState={recording.recordingState}
+        onStart={handleStartRecording}
+        onPause={handlePauseRecording}
+        onResume={handleResumeRecording}
+        onDelete={handleDeleteRecording}
+        onSave={handleOpenSaveModal}
+        translateY={buttonsTranslateY}
+        isViewingHistory={historySheet.isDetail}
+      />
 
       {/* Save modal */}
       <SaveRecordingModal
