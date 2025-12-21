@@ -12,7 +12,7 @@ import {
 import PropTypes from 'prop-types';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { GestureHandlerRootView, Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -22,7 +22,7 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import RecordingListItem from './components/RecordingListItem';
-import RecordingStats from './components/RecordingStats';
+import { StatsSummary } from '../map';
 import { HistoryViewMode } from '../../utils/constants';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -31,13 +31,17 @@ const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const DETAIL_HEADER_HEIGHT = 52; // paddingTop (8) + iconButton height (36) + paddingBottom (8)
 const DETAIL_STATS_HEIGHT = 60; // Approximate height of compact stats
 const SHEET_PADDING_TOP = 8;
-const DETAIL_HEIGHT_ADJUSTMENT = 30;
+const MINIMUM_BOTTOM_PADDING = 5; // Fallback when insets.bottom is 0 (some Android devices)
 
 // Timing config for smooth animations without bounce
 const TIMING_CONFIG = {
   duration: 300,
   easing: Easing.out(Easing.cubic),
 };
+
+// Gesture thresholds for dismissing the sheet
+const DISMISS_THRESHOLD = 80; // Distance in pixels to trigger dismiss
+const DISMISS_VELOCITY = 500; // Velocity threshold to trigger dismiss
 
 const formatRecordingDate = (timestamp) => {
   if (!timestamp) return '';
@@ -67,7 +71,8 @@ function HistoryBottomSheet({
 
   // Sheet heights
   const LIST_HEIGHT = SCREEN_HEIGHT * 0.5;
-  const DETAIL_HEIGHT = SHEET_PADDING_TOP + detailContentHeight + insets.bottom - DETAIL_HEIGHT_ADJUSTMENT;
+  const bottomPadding = Math.min(insets.bottom, MINIMUM_BOTTOM_PADDING);
+  const DETAIL_HEIGHT = SHEET_PADDING_TOP + detailContentHeight + bottomPadding;
 
   // Single state to track what content to display (persists during exit animation)
   const [displayMode, setDisplayMode] = useState(
@@ -76,9 +81,19 @@ function HistoryBottomSheet({
 
   // Animation progress: 0 = visible, 1 = hidden (off-screen)
   const progress = useSharedValue(viewMode === HistoryViewMode.HIDDEN ? 1 : 0);
-
-  // Current sheet height for animations
-  const currentHeight = displayMode === HistoryViewMode.DETAIL ? DETAIL_HEIGHT : LIST_HEIGHT;
+  
+  // Animated sheet height for smooth transitions between LIST and DETAIL
+  const sheetHeight = useSharedValue(
+    viewMode === HistoryViewMode.DETAIL ? DETAIL_HEIGHT : LIST_HEIGHT
+  );
+  
+  // Content transition progress: 0 = LIST, 1 = DETAIL
+  const contentProgress = useSharedValue(
+    viewMode === HistoryViewMode.DETAIL ? 1 : 0
+  );
+  
+  // Drag translation for swipe-to-dismiss gesture
+  const dragY = useSharedValue(0);
 
   // Callback to hide component after exit animation
   const onExitComplete = useCallback(() => {
@@ -97,18 +112,76 @@ function HistoryBottomSheet({
     } else {
       // Update displayMode immediately and animate in
       setDisplayMode(viewMode);
+      // Reset drag position when opening
+      dragY.value = 0;
       progress.value = withTiming(0, TIMING_CONFIG);
+      
+      // Animate height and content transition
+      const targetHeight = viewMode === HistoryViewMode.DETAIL ? DETAIL_HEIGHT : LIST_HEIGHT;
+      const targetContentProgress = viewMode === HistoryViewMode.DETAIL ? 1 : 0;
+      
+      sheetHeight.value = withTiming(targetHeight, TIMING_CONFIG);
+      contentProgress.value = withTiming(targetContentProgress, TIMING_CONFIG);
     }
-  }, [viewMode, progress, onExitComplete]);
+  }, [viewMode, progress, onExitComplete, DETAIL_HEIGHT, LIST_HEIGHT, sheetHeight, contentProgress]);
+  
+  // Update animated height when detail content height changes
+  useEffect(() => {
+    if (viewMode === HistoryViewMode.DETAIL) {
+      const newDetailHeight = SHEET_PADDING_TOP + detailContentHeight + bottomPadding;
+      sheetHeight.value = withTiming(newDetailHeight, TIMING_CONFIG);
+    }
+  }, [detailContentHeight, viewMode, bottomPadding, sheetHeight]);
 
-  // Animated style for sheet position
+  // Pan gesture for swipe-to-dismiss
+  const panGesture = Gesture.Pan()
+    .onUpdate((event) => {
+      // Only allow dragging down (positive translationY)
+      dragY.value = Math.max(0, event.translationY);
+    })
+    .onEnd((event) => {
+      const shouldDismiss = 
+        dragY.value > DISMISS_THRESHOLD || 
+        event.velocityY > DISMISS_VELOCITY;
+      
+      if (shouldDismiss) {
+        // Animate to dismissed position, then call onClose
+        dragY.value = withTiming(sheetHeight.value, { duration: 200 }, () => {
+          runOnJS(onClose)();
+        });
+      } else {
+        // Animate back to original position
+        dragY.value = withTiming(0, { duration: 200 });
+      }
+    });
+
+  // Animated style for sheet position and height
   const animatedStyle = useAnimatedStyle(() => {
     const translateY = interpolate(
       progress.value,
       [0, 1],
-      [0, currentHeight]
+      [0, sheetHeight.value]
     );
     return {
+      height: sheetHeight.value,
+      transform: [{ translateY: translateY + dragY.value }],
+    };
+  });
+  
+  // Detail view fade animation (list no longer uses opacity to avoid Android elevation flicker)
+  const detailAnimatedStyle = useAnimatedStyle(() => {
+    const opacity = interpolate(
+      contentProgress.value,
+      [0, 0.5, 1],
+      [0, 0, 1]
+    );
+    const translateY = interpolate(
+      contentProgress.value,
+      [0, 1],
+      [20, 0]
+    );
+    return {
+      opacity,
       transform: [{ translateY }],
     };
   });
@@ -145,26 +218,30 @@ function HistoryBottomSheet({
       <Animated.View
         style={[
           styles.sheet,
-          { height: currentHeight },
           animatedStyle,
         ]}
       >
-        {/* List content */}
+        {/* List content - only rendered when in LIST mode to avoid Android elevation flicker */}
         {displayMode === HistoryViewMode.LIST && (
           <View style={styles.contentContainer}>
-            <View style={styles.header}>
-              <Pressable
-                onPress={onClose}
-                style={({ pressed }) => [
-                  styles.iconButton,
-                  pressed && styles.iconButtonPressed,
-                ]}
-              >
-                <Ionicons name="close" size={24} color="#2E3A52" />
-              </Pressable>
-              <Text style={styles.title}>Recording History</Text>
-              <View style={styles.headerSpacer} />
-            </View>
+            <GestureDetector gesture={panGesture}>
+              <View style={styles.header}>
+                <View style={styles.dragHandle} />
+                <View style={styles.headerContent}>
+                  <Pressable
+                    onPress={onClose}
+                    style={({ pressed }) => [
+                      styles.iconButton,
+                      pressed && styles.iconButtonPressed,
+                    ]}
+                  >
+                    <Ionicons name="close" size={24} color="#2E3A52" />
+                  </Pressable>
+                  <Text style={styles.title}>Recording History</Text>
+                  <View style={styles.headerSpacer} />
+                </View>
+              </View>
+            </GestureDetector>
 
             <FlatList
               data={recordings}
@@ -198,8 +275,11 @@ function HistoryBottomSheet({
 
         {/* Detail content */}
         {displayMode === HistoryViewMode.DETAIL && selectedRecording && (
-          <View
-            style={styles.detailContainer}
+          <Animated.View
+            style={[
+              styles.detailContainer,
+              detailAnimatedStyle,
+            ]}
             onLayout={(event) => {
               const { height } = event.nativeEvent.layout;
               if (height > 0 && Math.abs(height - detailContentHeight) > 1) {
@@ -227,8 +307,15 @@ function HistoryBottomSheet({
               </TouchableOpacity>
             </View>
 
-            <RecordingStats stats={selectedRecording.stats} compact />
-          </View>
+            <View style={styles.statsContent}>
+              <StatsSummary
+                distance={selectedRecording.stats?.distance}
+                elapsedTime={selectedRecording.stats?.elapsedTime}
+                elevationGain={selectedRecording.stats?.elevationGain}
+                compact
+              />
+            </View>
+          </Animated.View>
         )}
       </Animated.View>
     </GestureHandlerRootView>
@@ -259,13 +346,23 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 8,
     paddingBottom: 12,
     borderBottomWidth: 1,
     borderBottomColor: '#E5E5EA',
+  },
+  dragHandle: {
+    width: 36,
+    height: 5,
+    borderRadius: 2.5,
+    backgroundColor: '#C7C7CC',
+    alignSelf: 'center',
+    marginTop: 4,
+    marginBottom: 8,
+  },
+  headerContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
   },
   iconButton: {
     height: 36,
@@ -327,6 +424,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 8,
+  },
+  statsContent: {
+    paddingVertical: 12,
+    paddingHorizontal: 12,
   },
   headerTitleContainer: {
     flex: 1,

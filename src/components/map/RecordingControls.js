@@ -15,7 +15,13 @@ function RecordingControls({
   onDelete,
   onSave,
   translateY,
+  isViewingHistory,
 }) {
+  // Hide controls when viewing historical recordings
+  if (isViewingHistory) {
+    return null;
+  }
+
   return (
     <Animated.View style={[styles.container, { bottom: 24, transform: [{ translateY }] }]}>
       {recordingState === RecordingState.IDLE && (
@@ -146,6 +152,7 @@ RecordingControls.propTypes = {
   onDelete: PropTypes.func.isRequired,
   onSave: PropTypes.func.isRequired,
   translateY: PropTypes.object.isRequired,
+  isViewingHistory: PropTypes.bool,
 };
 
 export default RecordingControls;
