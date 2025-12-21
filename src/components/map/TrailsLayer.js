@@ -87,7 +87,11 @@ const TrailsLayer = forwardRef((props, ref) => {
     // Clear any existing timeout
     if (hideTimeoutRef.current) {
       clearTimeout(hideTimeoutRef.current);
+      hideTimeoutRef.current = null;
     }
+
+    // Stop any in-progress animations to prevent their callbacks from firing
+    fadeAnim.stopAnimation();
 
     // Set the selected trail
     setSelectedTrail({
@@ -98,7 +102,8 @@ const TrailsLayer = forwardRef((props, ref) => {
     });
     setCalloutPosition(calloutCoord);
 
-    // Animate in
+    // Reset and animate in
+    fadeAnim.setValue(0);
     Animated.timing(fadeAnim, {
       toValue: 1,
       duration: 200,
@@ -179,6 +184,7 @@ const TrailsLayer = forwardRef((props, ref) => {
           id="trail-callout"
           coordinate={calloutPosition}
           anchor={{ x: 0.5, y: 1 }}
+          allowOverlap={true}
         >
           <Animated.View style={[styles.calloutContainer, { opacity: fadeAnim }]}>
             <TouchableOpacity
