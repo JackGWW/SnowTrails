@@ -4,8 +4,6 @@ import * as TaskManager from 'expo-task-manager';
 const LOCATION_TASK_NAME = 'snowtrails-location-tracking';
 const REQUESTED_DISTANCE_INTERVAL_METERS = 2; // Request granular updates for tight turns
 const REQUESTED_TIME_INTERVAL_MS = 2500;
-const MIN_GAIN_THRESHOLD_METERS = 0.3;
-const MAX_GAIN_THRESHOLD_METERS = 2;
 
 // Event listeners for location updates
 let locationListeners = [];
@@ -29,72 +27,24 @@ function toRadians(degrees) {
   return degrees * (Math.PI / 180);
 }
 
-const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-
-const getAltitudeAccuracy = (coord) =>
-  coord?.verticalAccuracy ??
-  coord?.altitudeAccuracy ??
-  coord?.accuracy ??
-  null;
-
-const getAltitudeNoiseThreshold = (prev, curr) => {
-  const accuracySamples = [];
-
-  const prevAccuracy = getAltitudeAccuracy(prev);
-  if (typeof prevAccuracy === 'number') {
-    accuracySamples.push(prevAccuracy);
-  }
-  const currAccuracy = getAltitudeAccuracy(curr);
-  if (typeof currAccuracy === 'number') {
-    accuracySamples.push(currAccuracy);
-  }
-
-  if (accuracySamples.length === 0) {
-    return MIN_GAIN_THRESHOLD_METERS;
-  }
-
-  const avgAccuracy =
-    accuracySamples.reduce((sum, value) => sum + value, 0) /
-    accuracySamples.length;
-
-  return clamp(
-    avgAccuracy * 0.1,
-    MIN_GAIN_THRESHOLD_METERS,
-    MAX_GAIN_THRESHOLD_METERS
-  );
-};
-
-// Calculate elevation gain from an array of coordinates with altitude
-export function calculateElevationGain(coordinates) {
-  let totalGain = 0;
-  for (let i = 1; i < coordinates.length; i++) {
-    const prev = coordinates[i - 1];
-    const curr = coordinates[i];
-    if (prev.altitude != null && curr.altitude != null) {
-      const diff = curr.altitude - prev.altitude;
-      const noiseThreshold = getAltitudeNoiseThreshold(prev, curr);
-      if (diff > noiseThreshold) {
-        totalGain += diff;
-      }
-    }
-  }
-  return totalGain;
+// Calculate incremental elevation gain between two points
+// Note: GPSFilter already smooths altitude, so we just count positive changes
+export function calculateIncrementalElevationGain(prev, curr) {
+  if (prev?.altitude == null || curr?.altitude == null) return 0;
+  const diff = curr.altitude - prev.altitude;
+  return diff > 0 ? diff : 0;
 }
 
-// Calculate total distance from an array of coordinates
-export function calculateTotalDistance(coordinates) {
-  let totalDistance = 0;
-  for (let i = 1; i < coordinates.length; i++) {
-    const prev = coordinates[i - 1];
-    const curr = coordinates[i];
-    totalDistance += calculateDistance(
-      prev.latitude,
-      prev.longitude,
-      curr.latitude,
-      curr.longitude
-    );
-  }
-  return totalDistance;
+// Calculate distance between two coordinate objects
+// Note: GPSFilter already applies minimum distance threshold before recording
+export function calculateIncrementalDistance(prev, curr) {
+  if (!prev || !curr) return 0;
+  return calculateDistance(
+    prev.latitude,
+    prev.longitude,
+    curr.latitude,
+    curr.longitude
+  );
 }
 
 // Format duration in seconds to HH:MM:SS

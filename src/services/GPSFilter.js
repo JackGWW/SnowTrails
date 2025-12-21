@@ -2,7 +2,10 @@ import { calculateDistance } from './LocationTracker';
 
 const DEFAULT_CONFIG = {
   minProgressMeters: 3,
-  maxAccuracyMeters: 60,
+  maxAccuracyMeters: 25, // Reject points with accuracy worse than this
+  coldStartAccuracyThreshold: 12, // Consider GPS "locked" at this accuracy
+  coldStartJumpThreshold: 30, // Reset start if jump exceeds this when accuracy improves
+  maxRealisticSpeedMs: 12, // ~43 km/h - reject if implied speed exceeds this
   staleLocationMs: 8000,
   switchbackHeadingChange: 22,
   minSwitchbackDistance: 1.5,
@@ -92,6 +95,8 @@ export class GPSFilter {
     this.lastDisplay = null;
     this.altitudeDriftDisplay = 0;
     this.altitudeDriftRecorded = 0;
+    this.gpsLocked = false; // Track if we've achieved good accuracy
+    this.pendingColdStart = null; // Buffer for potential cold-start coordinates
   }
 
   reset(anchor = null) {
@@ -99,6 +104,8 @@ export class GPSFilter {
     this.lastDisplay = anchor;
     this.altitudeDriftDisplay = 0;
     this.altitudeDriftRecorded = 0;
+    this.gpsLocked = false;
+    this.pendingColdStart = null;
   }
 
   smoothAltitude(previousAlt, newAlt, channel, accuracy = null) {
@@ -151,18 +158,29 @@ export class GPSFilter {
     }
 
     const accuracy = normalized.horizontalAccuracy ?? normalized.accuracy ?? null;
+
+    // Reject points with very poor accuracy - don't even use for display
+    if (accuracy != null && accuracy > this.config.maxAccuracyMeters) {
+      return { displayCoordinate: this.lastDisplay, recordedCoordinate: null };
+    }
+
     const candidateDisplay = this.createDisplayCoordinate(normalized, accuracy);
     this.lastDisplay = candidateDisplay;
 
+    // Check if we've achieved GPS lock (good accuracy)
+    const hasGoodAccuracy =
+      accuracy != null && accuracy <= this.config.coldStartAccuracyThreshold;
+
     if (!this.lastRecorded) {
-      const initialCoordinate = {
-        ...candidateDisplay,
-        heading: null,
-      };
-      this.lastRecorded = initialCoordinate;
+      // First point handling with cold-start detection
+      return this.handleInitialCoordinate(candidateDisplay, accuracy, hasGoodAccuracy);
+    }
+
+    // Check for unrealistic speed (GPS glitch even with good accuracy)
+    if (!this.isRealisticSpeed(this.lastRecorded, candidateDisplay)) {
       return {
         displayCoordinate: candidateDisplay,
-        recordedCoordinate: initialCoordinate,
+        recordedCoordinate: null,
       };
     }
 
@@ -203,6 +221,86 @@ export class GPSFilter {
       displayCoordinate: candidateDisplay,
       recordedCoordinate: smoothedRecorded,
     };
+  }
+
+  // Handle the first coordinate with cold-start awareness
+  handleInitialCoordinate(candidateDisplay, accuracy, hasGoodAccuracy) {
+    if (!this.gpsLocked && !hasGoodAccuracy) {
+      // GPS not locked yet and current accuracy is mediocre
+      // Buffer this as a potential start point but don't record yet
+      this.pendingColdStart = {
+        ...candidateDisplay,
+        heading: null,
+        accuracy,
+      };
+      return {
+        displayCoordinate: candidateDisplay,
+        recordedCoordinate: null,
+      };
+    }
+
+    if (!this.gpsLocked && hasGoodAccuracy) {
+      // GPS just locked! Check if we need to discard cold-start buffer
+      this.gpsLocked = true;
+
+      if (this.pendingColdStart) {
+        const jumpDistance = calculateDistance(
+          this.pendingColdStart.latitude,
+          this.pendingColdStart.longitude,
+          candidateDisplay.latitude,
+          candidateDisplay.longitude
+        );
+
+        if (jumpDistance > this.config.coldStartJumpThreshold) {
+          // Big jump detected - discard buffered point, use current as start
+          this.pendingColdStart = null;
+        }
+      }
+
+      // Use buffered point if no big jump, otherwise use current
+      const startPoint = this.pendingColdStart ?? candidateDisplay;
+      const initialCoordinate = {
+        ...startPoint,
+        heading: null,
+      };
+      this.lastRecorded = initialCoordinate;
+      this.pendingColdStart = null;
+
+      return {
+        displayCoordinate: candidateDisplay,
+        recordedCoordinate: initialCoordinate,
+      };
+    }
+
+    // GPS already locked or this is the first good-accuracy point
+    this.gpsLocked = true;
+    const initialCoordinate = {
+      ...candidateDisplay,
+      heading: null,
+    };
+    this.lastRecorded = initialCoordinate;
+    return {
+      displayCoordinate: candidateDisplay,
+      recordedCoordinate: initialCoordinate,
+    };
+  }
+
+  // Check if movement between two points implies realistic speed
+  isRealisticSpeed(prev, curr) {
+    if (!prev?.timestamp || !curr?.timestamp) return true;
+
+    const timeDiffMs = Math.abs(curr.timestamp - prev.timestamp);
+    if (timeDiffMs === 0) return true;
+
+    const distance = calculateDistance(
+      prev.latitude,
+      prev.longitude,
+      curr.latitude,
+      curr.longitude
+    );
+
+    const speedMs = distance / (timeDiffMs / 1000);
+    return speedMs <= this.config.maxRealisticSpeedMs;
   }
 
   createDisplayCoordinate(normalized, accuracy) {

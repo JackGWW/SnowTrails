@@ -6,8 +6,8 @@ import {
   startTracking,
   stopTracking,
   subscribeToLocationUpdates,
-  calculateTotalDistance,
-  calculateElevationGain,
+  calculateIncrementalDistance,
+  calculateIncrementalElevationGain,
 } from '../services/LocationTracker';
 import { RecordingState } from '../utils/constants';
 
@@ -54,7 +54,7 @@ export function useRecording({ onRecordingStart } = {}) {
     };
   }, [recordingState]);
 
-  // Handle new location updates
+  // Handle new location updates - O(1) incremental calculation
   const handleLocationUpdate = useCallback(
     (location) => {
       const filter = gpsFilterRef.current ?? createGPSFilter();
@@ -70,10 +70,13 @@ export function useRecording({ onRecordingStart } = {}) {
 
       if (recordedCoordinate) {
         setCoordinates((prev) => {
-          const newCoords = [...prev, recordedCoordinate];
-          setDistance(calculateTotalDistance(newCoords));
-          setElevationGain(calculateElevationGain(newCoords));
-          return newCoords;
+          const lastCoord = prev[prev.length - 1];
+          if (lastCoord) {
+            // Incremental updates - O(1) instead of O(n)
+            setDistance((d) => d + calculateIncrementalDistance(lastCoord, recordedCoordinate));
+            setElevationGain((e) => e + calculateIncrementalElevationGain(lastCoord, recordedCoordinate));
+          }
+          return [...prev, recordedCoordinate];
         });
       }
     },
@@ -129,16 +132,30 @@ export function useRecording({ onRecordingStart } = {}) {
 
   /**
    * Resume a paused recording.
+   * Anchors the GPS filter to the last recorded position to handle any
+   * movement during pause - prevents "teleport" lines and stale filter state.
    * @returns {Promise<boolean>}
    */
   const resume = useCallback(async () => {
     const started = await startTracking();
     if (!started) return false;
 
+    // Anchor filter to last recorded position
+    // This handles movement during pause: user stops to take photos, rests, etc.
+    // Without this, the filter's internal state drifts during pause and the first
+    // point after resume could create a jump or be rejected as unrealistic speed
+    const lastCoord = coordinates[coordinates.length - 1];
+    if (lastCoord) {
+      gpsFilterRef.current.reset(lastCoord);
+    } else {
+      // Edge case: paused before any coordinates were recorded
+      gpsFilterRef.current = createGPSFilter();
+    }
+
     startTimeRef.current = Date.now();
     setRecordingState(RecordingState.RECORDING);
     return true;
-  }, []);
+  }, [coordinates]);
 
   /**
    * Reset the recording session to initial state.
