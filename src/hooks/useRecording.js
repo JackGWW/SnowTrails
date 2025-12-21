@@ -6,8 +6,8 @@ import {
   startTracking,
   stopTracking,
   subscribeToLocationUpdates,
-  calculateTotalDistance,
-  calculateElevationGain,
+  calculateIncrementalDistance,
+  calculateIncrementalElevationGain,
 } from '../services/LocationTracker';
 import { RecordingState } from '../utils/constants';
 
@@ -54,7 +54,7 @@ export function useRecording({ onRecordingStart } = {}) {
     };
   }, [recordingState]);
 
-  // Handle new location updates
+  // Handle new location updates - O(1) incremental calculation
   const handleLocationUpdate = useCallback(
     (location) => {
       const filter = gpsFilterRef.current ?? createGPSFilter();
@@ -70,10 +70,13 @@ export function useRecording({ onRecordingStart } = {}) {
 
       if (recordedCoordinate) {
         setCoordinates((prev) => {
-          const newCoords = [...prev, recordedCoordinate];
-          setDistance(calculateTotalDistance(newCoords));
-          setElevationGain(calculateElevationGain(newCoords));
-          return newCoords;
+          const lastCoord = prev[prev.length - 1];
+          if (lastCoord) {
+            // Incremental updates - O(1) instead of O(n)
+            setDistance((d) => d + calculateIncrementalDistance(lastCoord, recordedCoordinate));
+            setElevationGain((e) => e + calculateIncrementalElevationGain(lastCoord, recordedCoordinate));
+          }
+          return [...prev, recordedCoordinate];
         });
       }
     },
