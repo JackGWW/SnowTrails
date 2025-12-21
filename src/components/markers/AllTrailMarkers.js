@@ -1,5 +1,4 @@
-import React, { useState, useCallback, useImperativeHandle, forwardRef } from 'react';
-import { Text, StyleSheet, TouchableOpacity } from 'react-native';
+import React from 'react';
 import Mapbox from '@rnmapbox/maps';
 
 // Import marker icons (PNG versions for Mapbox)
@@ -25,7 +24,6 @@ const markersWithBench = {
       properties: {
         id: 'bench-poi',
         trailName: 'The Bench',
-        trailDescription: 'Lookout point',
         iconType: 'Bench',
       },
     },
@@ -34,54 +32,9 @@ const markersWithBench = {
 
 /**
  * AllTrailMarkers - Renders all trail markers using a single Mapbox SymbolLayer.
- * Uses a hybrid approach: SymbolLayer for efficient marker rendering,
- * with a single MarkerView for callout popups on tap.
- * 
- * Exposes methods via ref:
- * - showCallout(trailName, trailDescription, coordinates) - Show callout at coordinates
- * - hideCallout() - Hide the current callout
+ * Markers are display-only; tap on trails to see trail info.
  */
-const AllTrailMarkers = forwardRef((props, ref) => {
-  const [selectedMarker, setSelectedMarker] = useState(null);
-
-  // Expose methods to parent via ref
-  useImperativeHandle(ref, () => ({
-    showCallout: (trailName, trailDescription, coordinates) => {
-      setSelectedMarker({
-        coordinates,
-        trailName,
-        trailDescription,
-      });
-      // Auto-hide after 5 seconds
-      setTimeout(() => {
-        setSelectedMarker(null);
-      }, 5000);
-    },
-    hideCallout: () => {
-      setSelectedMarker(null);
-    },
-  }), []);
-
-  const handleMarkerPress = useCallback((event) => {
-    if (event.features && event.features.length > 0) {
-      const feature = event.features[0];
-      setSelectedMarker({
-        coordinates: feature.geometry.coordinates,
-        trailName: feature.properties.trailName,
-        trailDescription: feature.properties.trailDescription,
-      });
-
-      // Auto-hide callout after 5 seconds
-      setTimeout(() => {
-        setSelectedMarker(null);
-      }, 5000);
-    }
-  }, []);
-
-  const handleCalloutPress = useCallback(() => {
-    setSelectedMarker(null);
-  }, []);
-
+const AllTrailMarkers = () => {
   return (
     <>
       {/* Register marker icons with Mapbox */}
@@ -98,14 +51,12 @@ const AllTrailMarkers = forwardRef((props, ref) => {
       <Mapbox.ShapeSource
         id="all-trail-markers-source"
         shape={markersWithBench}
-        onPress={handleMarkerPress}
       >
         <Mapbox.SymbolLayer
           id="all-trail-markers-layer"
           style={{
             iconImage: ['get', 'iconType'],
             // Scale factor for 400x400 PNG icons to achieve ~5-35px display sizes
-            // zoom 12: 5px / 400 = 0.0125, zoom 18: 35px / 400 = 0.0875
             iconSize: [
               'interpolate',
               ['linear'],
@@ -123,59 +74,8 @@ const AllTrailMarkers = forwardRef((props, ref) => {
           }}
         />
       </Mapbox.ShapeSource>
-
-      {/* Single callout MarkerView - only shown when a marker is selected */}
-      {selectedMarker && (
-        <Mapbox.MarkerView
-          id="selected-marker-callout"
-          coordinate={selectedMarker.coordinates}
-          anchor={{ x: 0.5, y: 1.2 }}
-        >
-          <TouchableOpacity
-            style={styles.callout}
-            onPress={handleCalloutPress}
-            activeOpacity={0.9}
-          >
-            <Text style={styles.calloutTitle}>{selectedMarker.trailName}</Text>
-            {selectedMarker.trailDescription ? (
-              <Text style={styles.calloutDescription}>
-                {selectedMarker.trailDescription}
-              </Text>
-            ) : null}
-          </TouchableOpacity>
-        </Mapbox.MarkerView>
-      )}
     </>
   );
-});
-
-const styles = StyleSheet.create({
-  callout: {
-    backgroundColor: '#FFFFFF',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    minWidth: 175,
-    maxWidth: 250,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  calloutTitle: {
-    fontWeight: '700',
-    fontSize: 15,
-    color: '#2E3A52',
-    letterSpacing: 0.2,
-  },
-  calloutDescription: {
-    fontSize: 13,
-    color: '#6B7280',
-    marginTop: 4,
-    lineHeight: 18,
-  },
-});
+};
 
 export default AllTrailMarkers;
-
