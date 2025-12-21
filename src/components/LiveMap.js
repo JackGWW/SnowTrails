@@ -582,21 +582,19 @@ function LiveMap() {
         isSaving={isSavingRecording}
       />
 
-      {/* Stats panel - slides up when recording, hidden when history is open */}
-      {historySheet.isHidden && (
-        <RecordingStatsBar
-          distance={recording.distance}
-          elapsedTime={recording.elapsedTime}
-          elevationGain={recording.elevationGain}
-          translateY={statsTranslateY}
-          onLayout={(event) => {
-            const { height } = event.nativeEvent.layout;
-            if (height !== statsBarHeight) {
-              setStatsBarHeight(height);
-            }
-          }}
-        />
-      )}
+      {/* Stats panel - slides up when recording */}
+      <RecordingStatsBar
+        distance={recording.distance}
+        elapsedTime={recording.elapsedTime}
+        elevationGain={recording.elevationGain}
+        translateY={statsTranslateY}
+        onLayout={(event) => {
+          const { height } = event.nativeEvent.layout;
+          if (height !== statsBarHeight) {
+            setStatsBarHeight(height);
+          }
+        }}
+      />
 
       {/* History bottom sheet */}
       <HistoryBottomSheet
