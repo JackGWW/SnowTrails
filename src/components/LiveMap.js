@@ -7,7 +7,6 @@ import * as Location from 'expo-location';
 import Toast from 'react-native-toast-message';
 
 // Trail components
-import AllTrails from "./trails/AllTrails";
 import AllTrailMarkers from "./markers/AllTrailMarkers";
 
 // Map UI components
@@ -17,6 +16,7 @@ import {
   MapControlButtons,
   OverlayPill,
   Legend,
+  TrailsLayer,
   OverlayRouteLayer,
   CurrentRouteLayer,
   HistoryDetailRouteLayer,
@@ -38,7 +38,7 @@ import { saveRecording, getAllRecordings, deleteRecording } from '../services/Re
 import { MAP_CONFIG } from '../utils/mapConfig';
 import { generateRecordingName } from '../utils/recordingNameGenerator';
 import { RecordingState, HistoryViewMode, LocationMode } from '../utils/constants';
-import { getBoundsFromCoordinates, getCoordinateKey } from '../utils/formatters';
+import { getBoundsFromCoordinates } from '../utils/formatters';
 
 // Set Mapbox access token
 Mapbox.setAccessToken("pk.eyJ1IjoiamFja2d3dyIsImEiOiJja2l4dDZ5bnIxZTh1MnNwZmdxODA4cjU1In0.QruuU5HoAnwNtt0UE45GSg");
@@ -69,13 +69,10 @@ function LiveMap() {
   // Refs
   const cameraRef = useRef(null);
   const trailMarkersRef = useRef(null);
+  const trailsLayerRef = useRef(null);
   const legendTapCountRef = useRef(0);
   const legendTapTimeoutRef = useRef(null);
   const savedCameraStateRef = useRef(null);
-
-  // Static data
-  const coordinateMapping = useRef(require('../../data/coordinate_mapping.json')).current;
-  const trailMapping = useRef(require('../../data/trail_mapping.json')).current;
 
   // Custom hooks
   const locationModeHook = useLocationMode({ isUserInBounds });
@@ -193,15 +190,10 @@ function LiveMap() {
     }
   };
 
-  const showTrailCallout = (coordinateKey) => {
-    const coordinateInfo = coordinateMapping[coordinateKey];
-    const trailInfo = trailMapping[coordinateInfo.trail];
-
-    trailMarkersRef.current?.showCallout(
-      trailInfo.name,
-      trailInfo.description || null,
-      [coordinateInfo.lon, coordinateInfo.lat]
-    );
+  // Clear trail selection when tapping elsewhere on the map
+  const clearTrailSelection = () => {
+    trailsLayerRef.current?.clearSelection();
+    trailMarkersRef.current?.hideCallout();
   };
 
   // Location mode cycling
@@ -267,26 +259,10 @@ function LiveMap() {
     }
   };
 
-  const onMapPress = (event) => {
-    const { geometry } = event;
-    if (!geometry?.coordinates) return;
-
-    const coordinate = {
-      latitude: geometry.coordinates[1],
-      longitude: geometry.coordinates[0],
-    };
-
-    // Try different precision levels
-    const precisions = [[4, 4], [4, 3], [3, 4], [3, 3]];
-    for (const [latDec, lonDec] of precisions) {
-      const key = getCoordinateKey(coordinate, latDec, lonDec);
-      if (key in coordinateMapping) {
-        showTrailCallout(key);
-        return;
-      }
-    }
-
-    trailMarkersRef.current?.hideCallout();
+  const onMapPress = () => {
+    // Clear any trail/marker selection when tapping on empty map area
+    // Trail taps are handled by TrailsLayer's onPress, marker taps by AllTrailMarkers
+    clearTrailSelection();
   };
 
   // Recording handlers
@@ -546,7 +522,7 @@ function LiveMap() {
           onUpdate={updateCurrentLocation}
         />
 
-        <AllTrails />
+        <TrailsLayer ref={trailsLayerRef} />
         <AllTrailMarkers ref={trailMarkersRef} />
 
         {/* Route layers */}

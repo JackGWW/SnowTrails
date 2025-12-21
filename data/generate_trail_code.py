@@ -157,6 +157,60 @@ def generate_all_markers_geojson(trail_data, distance_cache, trail_description_b
     }
 
 
+def generate_all_trails_geojson(trail_data, distance_cache, trail_description_blacklist):
+    """Generate GeoJSON FeatureCollection with all trails as LineStrings for native tap detection."""
+    features = []
+    
+    for filename, data in trail_data.items():
+        trail_name = data["name"]
+        segment = data["segment"]
+        color = data["color"]
+        
+        # Get description
+        if trail_name not in trail_description_blacklist and trail_name in distance_cache:
+            distance = distance_cache.get(trail_name, {}).get("distance", "")
+            elv_gain = distance_cache.get(trail_name, {}).get("elv_gain", "")
+            elv_descent = distance_cache.get(trail_name, {}).get("elv_descent", "")
+            description = generate_trail_description(trail_name, distance, elv_gain, elv_descent)
+        else:
+            description = ""
+        
+        # Convert segment points to GeoJSON coordinates
+        coordinates = [[point.longitude, point.latitude] for point in segment.points]
+        
+        # Check if this is a dotted line trail
+        is_dotted = trail_name in dotted_line_trails
+        
+        feature = {
+            "type": "Feature",
+            "geometry": {
+                "type": "LineString",
+                "coordinates": coordinates
+            },
+            "properties": {
+                "id": filename,
+                "trailName": trail_name,
+                "trailDescription": description,
+                "color": color,
+                "isDotted": is_dotted
+            }
+        }
+        features.append(feature)
+    
+    return {
+        "type": "FeatureCollection",
+        "features": features
+    }
+
+
+def write_all_trails_json(geojson):
+    """Write the all_trails.json file."""
+    out_path = os.path.join(json_output_dir, "all_trails.json")
+    with open(out_path, "w") as outfile:
+        json.dump(geojson, outfile)
+        print(f"Wrote all trails GeoJSON to {out_path}")
+
+
 def write_all_markers_json(geojson):
     """Write the all_markers.json file."""
     out_path = os.path.join(json_output_dir, "all_markers.json")
@@ -295,6 +349,12 @@ print("\n### GENERATING ALL MARKERS GEOJSON ###")
 all_markers_geojson = generate_all_markers_geojson(trail_data, distance_cache, trail_description_blacklist)
 write_all_markers_json(all_markers_geojson)
 print(f"Total markers: {len(all_markers_geojson['features'])}")
+
+# Generate all_trails.json for consolidated trail layer with native tap detection
+print("\n### GENERATING ALL TRAILS GEOJSON ###")
+all_trails_geojson = generate_all_trails_geojson(trail_data, distance_cache, trail_description_blacklist)
+write_all_trails_json(all_trails_geojson)
+print(f"Total trails: {len(all_trails_geojson['features'])}")
 
 # Generate coordinate mapping
 generate_coordinate_mapping(distance_cache, trail_description_blacklist)
