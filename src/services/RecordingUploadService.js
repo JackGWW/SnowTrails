@@ -7,8 +7,8 @@ import { generateGPX } from '../utils/gpxConverter';
 
 // Upload configuration
 const UPLOAD_CONFIG = {
-  ENDPOINT: process.env.EXPO_PUBLIC_CLOUDFLARE_UPLOAD_ENDPOINT || '',
-  API_KEY: process.env.EXPO_PUBLIC_CLOUDFLARE_UPLOAD_API_KEY || '',
+  ENDPOINT: 'https://snowtrails-upload.snowtrails.workers.dev/upload',
+  API_KEY: 'a8be302ea68ca8bc326b1a4ccf302df4487a07cc06001c3d0cdd3dfcc6ae1469',
   TIMEOUT_MS: 30000,
 };
 
