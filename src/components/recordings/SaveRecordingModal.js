@@ -6,12 +6,13 @@ import {
   StyleSheet,
   TextInput,
   TouchableOpacity,
-  KeyboardAvoidingView,
   Platform,
 } from 'react-native';
 import PropTypes from 'prop-types';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardAvoidingView, useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
+import Animated, { useAnimatedStyle, interpolate } from 'react-native-reanimated';
 import { StatsSummary } from '../map';
 
 function SaveRecordingModal({
@@ -24,6 +25,12 @@ function SaveRecordingModal({
 }) {
   const insets = useSafeAreaInsets();
   const [name, setName] = useState(defaultName);
+  const { progress } = useReanimatedKeyboardAnimation();
+  
+  // Smoothly animate padding: full safe area when closed, minimal when keyboard open
+  const animatedActionsStyle = useAnimatedStyle(() => ({
+    paddingBottom: interpolate(progress.value, [0, 1], [insets.bottom + 16, 16]),
+  }));
 
   useEffect(() => {
     if (visible) {
@@ -43,16 +50,17 @@ function SaveRecordingModal({
       transparent
       onRequestClose={onCancel}
     >
-      <View style={styles.overlay}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.overlay}
+        keyboardVerticalOffset={0}
+      >
         <TouchableOpacity
           style={styles.backdrop}
           activeOpacity={1}
           onPress={onCancel}
         />
-        <KeyboardAvoidingView
-          style={styles.sheet}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
+        <View style={styles.sheet}>
           <View style={styles.header}>
             <TouchableOpacity onPress={onCancel} style={styles.iconButton}>
               <Ionicons name="close" size={24} color="#2E3A52" />
@@ -86,7 +94,7 @@ function SaveRecordingModal({
             </View>
           </View>
 
-          <View style={[styles.actions, { paddingBottom: insets.bottom + 16 }]}>
+          <Animated.View style={[styles.actions, animatedActionsStyle]}>
             <TouchableOpacity
               style={styles.cancelButton}
               onPress={onCancel}
@@ -103,9 +111,9 @@ function SaveRecordingModal({
                 {isSaving ? 'Saving...' : 'Save Recording'}
               </Text>
             </TouchableOpacity>
-          </View>
-        </KeyboardAvoidingView>
-      </View>
+          </Animated.View>
+        </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

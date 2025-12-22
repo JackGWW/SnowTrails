@@ -7,6 +7,7 @@ import AppIntroSlider from "react-native-app-intro-slider";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import * as Sentry from '@sentry/react-native';
 import * as Amplitude from '@amplitude/analytics-react-native';
 
@@ -221,9 +222,11 @@ class App extends React.Component {
     if (this.state.showRealApp) {
       return (
         <SafeAreaProvider>
-          <NavigationContainer>
-            <TabNavigator />
-          </NavigationContainer>
+          <KeyboardProvider>
+            <NavigationContainer>
+              <TabNavigator />
+            </NavigationContainer>
+          </KeyboardProvider>
         </SafeAreaProvider>
       );
     } else {
