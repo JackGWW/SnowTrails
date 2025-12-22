@@ -14,11 +14,7 @@
       "autoIncrement": true
     },
     "production": {
-      "autoIncrement": true,
-      "env": {
-        "EXPO_PUBLIC_CLOUDFLARE_UPLOAD_ENDPOINT": "@EXPO_PUBLIC_CLOUDFLARE_UPLOAD_ENDPOINT",
-        "EXPO_PUBLIC_CLOUDFLARE_UPLOAD_API_KEY": "@EXPO_PUBLIC_CLOUDFLARE_UPLOAD_API_KEY"
-      }
+      "autoIncrement": true
     }
   },
   "submit": {
