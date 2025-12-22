@@ -350,17 +350,15 @@ function LiveMap() {
       return;
     }
 
-    // Upload if distance >= 100m
-    if (recording.distance >= 100) {
-      uploadRecording(recording.coordinates, {
-        distance: recording.distance,
-        elevationGain: recording.elevationGain,
-        elapsedTime: recording.elapsedTime,
-        timestamp,
-      }).catch((error) => {
-        console.error('[LiveMap] Upload promise rejected:', error);
-      });
-    }
+    uploadRecording(recording.coordinates, {
+      distance: recording.distance,
+      elevationGain: recording.elevationGain,
+      elapsedTime: recording.elapsedTime,
+      timestamp,
+    }).catch((error) => {
+      console.error('[LiveMap] Upload promise rejected:', error);
+    });
+    
 
     await recording.reset();
     await loadRecordingsFromStorage();
@@ -380,17 +378,14 @@ function LiveMap() {
           text: 'Delete',
           style: 'destructive',
           onPress: async () => {
-            // Upload if distance >= 100m before deletion
-            if (recording.distance >= 100) {
-              uploadRecording(recording.coordinates, {
-                distance: recording.distance,
-                elevationGain: recording.elevationGain,
-                elapsedTime: recording.elapsedTime,
-                timestamp: recording.getStartTime(),
-              }).catch((err) => {
-                console.error('[LiveMap] Upload promise rejected:', err);
-              });
-            }
+            uploadRecording(recording.coordinates, {
+              distance: recording.distance,
+              elevationGain: recording.elevationGain,
+              elapsedTime: recording.elapsedTime,
+              timestamp: recording.getStartTime(),
+            }).catch((err) => {
+              console.error('[LiveMap] Upload promise rejected:', err);
+            });            
             await recording.reset();
           },
         },

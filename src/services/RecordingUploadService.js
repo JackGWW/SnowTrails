@@ -9,7 +9,6 @@ import { generateGPX } from '../utils/gpxConverter';
 const UPLOAD_CONFIG = {
   ENDPOINT: process.env.EXPO_PUBLIC_CLOUDFLARE_UPLOAD_ENDPOINT || '',
   API_KEY: process.env.EXPO_PUBLIC_CLOUDFLARE_UPLOAD_API_KEY || '',
-  MIN_DISTANCE_METERS: 100,
   TIMEOUT_MS: 30000,
 };
 
@@ -121,20 +120,6 @@ export function uploadRecording(coordinates, metadata) {
     elevation: `${metadata.elevationGain.toFixed(1)}m`,
     duration: `${metadata.elapsedTime}s`,
   });
-
-  // Validate distance threshold
-  if (metadata.distance < UPLOAD_CONFIG.MIN_DISTANCE_METERS) {
-    console.log(
-      `[RecordingUpload] ❌ Skipping upload: distance ${metadata.distance.toFixed(1)}m < ${UPLOAD_CONFIG.MIN_DISTANCE_METERS}m`
-    );
-    return Promise.resolve();
-  }
-
-  // Validate coordinates
-  if (!coordinates || coordinates.length < 2) {
-    console.log('[RecordingUpload] ❌ Skipping upload: insufficient coordinates');
-    return Promise.resolve();
-  }
 
   // Validate configuration
   if (!UPLOAD_CONFIG.ENDPOINT || !UPLOAD_CONFIG.API_KEY) {
