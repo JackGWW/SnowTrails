@@ -27,12 +27,49 @@ function toRadians(degrees) {
   return degrees * (Math.PI / 180);
 }
 
-// Calculate incremental elevation gain between two points
-// Note: GPSFilter already smooths altitude, so we just count positive changes
-export function calculateIncrementalElevationGain(prev, curr) {
-  if (prev?.altitude == null || curr?.altitude == null) return 0;
-  const diff = curr.altitude - prev.altitude;
-  return diff > 0 ? diff : 0;
+const ELEVATION_GAIN_DEFAULTS = {
+  minCommitMeters: 3,
+  maxVerticalAccuracyMeters: 15,
+};
+
+// Accumulates small positive altitude deltas and commits them in chunks.
+// This avoids counting GPS jitter while still capturing slow climbs.
+export function createElevationGainAccumulator(config = {}) {
+  const minCommitMeters =
+    config.minCommitMeters ?? ELEVATION_GAIN_DEFAULTS.minCommitMeters;
+  const maxVerticalAccuracyMeters =
+    config.maxVerticalAccuracyMeters ??
+    ELEVATION_GAIN_DEFAULTS.maxVerticalAccuracyMeters;
+  let pendingGainMeters = 0;
+
+  const add = (prev, curr) => {
+    if (prev?.altitude == null || curr?.altitude == null) return 0;
+
+    const verticalAccuracy =
+      curr?.verticalAccuracy ?? curr?.altitudeAccuracy ?? curr?.accuracy ?? null;
+    if (verticalAccuracy != null && verticalAccuracy > maxVerticalAccuracyMeters) {
+      return 0;
+    }
+
+    const diff = curr.altitude - prev.altitude;
+    if (diff <= 0) return 0;
+
+    // Only commit gain once enough uphill change has accumulated.
+    pendingGainMeters += diff;
+    if (pendingGainMeters >= minCommitMeters) {
+      const committed = pendingGainMeters;
+      pendingGainMeters = 0;
+      return committed;
+    }
+
+    return 0;
+  };
+
+  const reset = () => {
+    pendingGainMeters = 0;
+  };
+
+  return { add, reset };
 }
 
 // Calculate distance between two coordinate objects

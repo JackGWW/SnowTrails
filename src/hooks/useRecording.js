@@ -7,7 +7,7 @@ import {
   stopTracking,
   subscribeToLocationUpdates,
   calculateIncrementalDistance,
-  calculateIncrementalElevationGain,
+  createElevationGainAccumulator,
 } from '../services/LocationTracker';
 import { RecordingState } from '../utils/constants';
 
@@ -31,6 +31,8 @@ export function useRecording({ onRecordingStart } = {}) {
   const timerRef = useRef(null);
   const unsubscribeRef = useRef(null);
   const gpsFilterRef = useRef(createGPSFilter());
+  // Buffer small altitude gains so slow climbs count without GPS jitter.
+  const gainAccumulatorRef = useRef(createElevationGainAccumulator());
 
   // Timer effect - updates elapsed time every second while recording
   useEffect(() => {
@@ -74,7 +76,13 @@ export function useRecording({ onRecordingStart } = {}) {
           if (lastCoord) {
             // Incremental updates - O(1) instead of O(n)
             setDistance((d) => d + calculateIncrementalDistance(lastCoord, recordedCoordinate));
-            setElevationGain((e) => e + calculateIncrementalElevationGain(lastCoord, recordedCoordinate));
+            const gainIncrement = gainAccumulatorRef.current.add(
+              lastCoord,
+              recordedCoordinate
+            );
+            if (gainIncrement > 0) {
+              setElevationGain((e) => e + gainIncrement);
+            }
           }
           return [...prev, recordedCoordinate];
         });
@@ -113,6 +121,7 @@ export function useRecording({ onRecordingStart } = {}) {
     }
 
     gpsFilterRef.current = createGPSFilter();
+    gainAccumulatorRef.current = createElevationGainAccumulator();
     setCurrentRoutePosition(null);
     startTimeRef.current = Date.now();
     pausedTimeRef.current = 0;
@@ -171,6 +180,7 @@ export function useRecording({ onRecordingStart } = {}) {
     startTimeRef.current = null;
     pausedTimeRef.current = 0;
     gpsFilterRef.current = createGPSFilter();
+    gainAccumulatorRef.current = createElevationGainAccumulator();
   }, []);
 
   /**
@@ -233,4 +243,3 @@ export function useRecording({ onRecordingStart } = {}) {
     hasRoute: displayCoordinates.length > 1,
   };
 }
-
