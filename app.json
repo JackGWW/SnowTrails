@@ -2,7 +2,7 @@
   "expo": {
     "name": "SnowTrails",
     "slug": "SnowTrails",
-    "version": "2.2.3",
+    "version": "2.3.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "splash": {
@@ -11,7 +11,11 @@
       "backgroundColor": "#1877F2"
     },
     "updates": {
-      "fallbackToCacheTimeout": 0
+      "fallbackToCacheTimeout": 0,
+      "url": "https://u.expo.dev/f342101d-f80c-4515-a297-523366dad004"
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
     },
     "assetBundlePatterns": [
       "**/*"
