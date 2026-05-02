@@ -20,6 +20,7 @@ web-build/
 package-lock.json
 *.pyc
 *.lock
+!yarn.lock
 data/.expo/README.md
 .yarn/*
 !.yarn/patches

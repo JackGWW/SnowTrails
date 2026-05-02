@@ -12,7 +12,7 @@ const parser = new XMLParser({
 
 const builder = new XMLBuilder({
   ignoreAttributes: false,
-  attributeNamePrefix: '',
+  attributeNamePrefix: '@_',
   format: true,
   indentBy: '  ',
   suppressEmptyNode: false,
@@ -92,15 +92,15 @@ export function serializeMaster({ trails, markers }) {
   );
 
   const obj = {
-    '?xml': { version: '1.0', encoding: 'utf-8' },
+    '?xml': { '@_version': '1.0', '@_encoding': 'utf-8' },
     gpx: {
-      xmlns: GPX_NS_URL,
-      'xmlns:st': ST_NS_URL,
-      version: '1.1',
-      creator: 'snowtrails-web-editor',
+      '@_xmlns': GPX_NS_URL,
+      '@_xmlns:st': ST_NS_URL,
+      '@_version': '1.1',
+      '@_creator': 'snowtrails-web-editor',
       wpt: sortedMarkers.map((m) => ({
-        lat: formatCoord(m.lat),
-        lon: formatCoord(m.lon),
+        '@_lat': formatCoord(m.lat),
+        '@_lon': formatCoord(m.lon),
         sym: m.symbol,
         extensions: { 'st:trailId': m.trailId },
       })),
@@ -113,7 +113,7 @@ export function serializeMaster({ trails, markers }) {
           'st:showDistance': t.showDistance ? 'true' : 'false',
         },
         trkseg: {
-          trkpt: t.points.map(([lng, lat]) => ({ lat: formatCoord(lat), lon: formatCoord(lng) })),
+          trkpt: t.points.map(([lng, lat]) => ({ '@_lat': formatCoord(lat), '@_lon': formatCoord(lng) })),
         },
       })),
     },
