@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """
-Process locally downloaded SnowTrails recordings.
+Process locally downloaded SnowTrails snowshoe recordings.
 
-Reads GPX files from data/recordings/, filters them, and aggregates stats.
+Reads GPX files from data/recordings/, identifies any sustained fast-motion
+bursts (>~14 km/h — chairlifts, skiing, or driving back to the car) and
+strips them out, drops overnight/stationary noise, and writes one cleaned
+per-season GPX containing snowshoeing-only tracks.
+
 Run download_recordings.py first to fetch the files from R2.
 
 Usage:
@@ -24,13 +28,15 @@ import gpxpy
 
 RECORDINGS_DIR = Path(__file__).parent / 'recordings'
 
-# Ski-zone detection thresholds
-_SKI_SPEED_MS = 4.0      # m/s (~14 km/h) – minimum speed for a ski run point
-_SKI_MIN_RUN_S = 20      # seconds – ignore bursts shorter than this
-_SKI_MERGE_GAP_S = 1800  # seconds – merge runs within 30 min into one session
-_SKI_BUFFER_S = 120      # seconds – extra padding to remove around each ski session
+# Non-snowshoe burst detection. Any sustained motion above _NON_SNOWSHOE_SPEED_MS
+# is treated as ski/lift/driving and removed from the season output. The
+# thresholds are tuned to leave normal snowshoe pace (~3–5 km/h) untouched.
+_NON_SNOWSHOE_SPEED_MS = 4.0  # m/s (~14 km/h) – upper bound of plausible snowshoe pace
+_NON_SNOWSHOE_MIN_RUN_S = 20  # ignore single-sample GPS spikes
+_NON_SNOWSHOE_MERGE_GAP_S = 1800  # merge bursts within 30 min into one session
+_NON_SNOWSHOE_BUFFER_S = 120  # padding removed on each side of a session
 
-# Track-segment splitting
+# Track-segment splitting (applied to the surviving snowshoe points)
 _GAP_SPLIT_S = 120       # seconds – split into a new segment at gaps larger than this
 _MIN_SEG_POINTS = 5      # minimum points to keep a segment after splitting
 _MIN_SEG_DURATION_S = 300  # seconds – drop segments shorter than this (filters overnight noise)
@@ -49,40 +55,42 @@ def _get_speed(pt):
     return None
 
 
-def detect_ski_zones(track_points):
+def detect_non_snowshoe_zones(track_points):
     """
-    Return a list of (start_time, end_time) UTC datetime pairs covering ski sessions.
+    Return (start_time, end_time) UTC pairs covering motion too fast to be snowshoeing.
 
-    A "ski run" is any sustained stretch above _SKI_SPEED_MS for at least _SKI_MIN_RUN_S
-    seconds.  Runs within _SKI_MERGE_GAP_S of each other are merged into one session,
-    and each session is padded by _SKI_BUFFER_S on both sides.
+    Each burst is any sustained stretch above _NON_SNOWSHOE_SPEED_MS for at least
+    _NON_SNOWSHOE_MIN_RUN_S seconds. Bursts within _NON_SNOWSHOE_MERGE_GAP_S of
+    each other are merged into one session and padded by _NON_SNOWSHOE_BUFFER_S
+    on both sides. Callers (e.g. write_season_gpx_files) drop every point falling
+    inside these zones, leaving snowshoeing-only data.
     """
-    runs = []
-    run_start = None
+    bursts = []
+    burst_start = None
     for i, pt in enumerate(track_points):
-        is_fast = _get_speed(pt) is not None and _get_speed(pt) > _SKI_SPEED_MS
-        if is_fast and run_start is None:
-            run_start = i
-        elif not is_fast and run_start is not None:
-            if pt.time and track_points[run_start].time:
-                dur = (track_points[i - 1].time - track_points[run_start].time).total_seconds()
-                if dur >= _SKI_MIN_RUN_S:
-                    runs.append((track_points[run_start].time, track_points[i - 1].time))
-            run_start = None
-    if run_start is not None and track_points[run_start].time:
-        runs.append((track_points[run_start].time, track_points[-1].time))
+        is_fast = _get_speed(pt) is not None and _get_speed(pt) > _NON_SNOWSHOE_SPEED_MS
+        if is_fast and burst_start is None:
+            burst_start = i
+        elif not is_fast and burst_start is not None:
+            if pt.time and track_points[burst_start].time:
+                dur = (track_points[i - 1].time - track_points[burst_start].time).total_seconds()
+                if dur >= _NON_SNOWSHOE_MIN_RUN_S:
+                    bursts.append((track_points[burst_start].time, track_points[i - 1].time))
+            burst_start = None
+    if burst_start is not None and track_points[burst_start].time:
+        bursts.append((track_points[burst_start].time, track_points[-1].time))
 
-    if not runs:
+    if not bursts:
         return []
 
-    sessions = [[runs[0][0], runs[0][1]]]
-    for start, end in runs[1:]:
-        if (start - sessions[-1][1]).total_seconds() <= _SKI_MERGE_GAP_S:
+    sessions = [[bursts[0][0], bursts[0][1]]]
+    for start, end in bursts[1:]:
+        if (start - sessions[-1][1]).total_seconds() <= _NON_SNOWSHOE_MERGE_GAP_S:
             sessions[-1][1] = end
         else:
             sessions.append([start, end])
 
-    buf = timedelta(seconds=_SKI_BUFFER_S)
+    buf = timedelta(seconds=_NON_SNOWSHOE_BUFFER_S)
     return [(s[0] - buf, s[1] + buf) for s in sessions]
 
 
@@ -121,13 +129,15 @@ def parse_gpx(path):
     if duration is None and points and points[-1]['time'] and points[0]['time']:
         duration = (points[-1]['time'] - points[0]['time']).total_seconds()
 
-    # Ski fraction: total ski-session time as share of recording duration
-    ski_zones = detect_ski_zones(raw_pts)
-    if ski_zones and duration:
-        ski_s = sum((e - s).total_seconds() for s, e in ski_zones)
-        ski_fraction = round(min(ski_s / duration, 1.0), 3)
+    # Non-snowshoe fraction: share of duration spent at ski/lift/driving pace.
+    # Recordings that are mostly non-snowshoe motion (e.g. a drive accidentally
+    # left recording) can be filtered out via --max-non-snowshoe-fraction.
+    non_snowshoe_zones = detect_non_snowshoe_zones(raw_pts)
+    if non_snowshoe_zones and duration:
+        non_snowshoe_s = sum((e - s).total_seconds() for s, e in non_snowshoe_zones)
+        non_snowshoe_fraction = round(min(non_snowshoe_s / duration, 1.0), 3)
     else:
-        ski_fraction = 0.0
+        non_snowshoe_fraction = 0.0
 
     # Largest time gap between consecutive points
     max_gap_s = 0
@@ -144,7 +154,7 @@ def parse_gpx(path):
         'elevation_gain_m': round(elevation_gain, 1) if elevation_gain is not None else None,
         'duration_s': round(duration) if duration is not None else None,
         'point_count': len(points),
-        'ski_fraction': ski_fraction,
+        'non_snowshoe_fraction': non_snowshoe_fraction,
         'max_gap_s': round(max_gap_s),
         'device': metadata_ext.get('device'),
         'app': metadata_ext.get('app'),
@@ -181,7 +191,7 @@ def load_recordings(since=None, until=None):
 
 
 def filter_recordings(recordings, min_distance=None, max_distance=None,
-                      min_points=10, min_point_density=50, max_ski_fraction=None):
+                      min_points=10, min_point_density=50, max_non_snowshoe_fraction=None):
     if min_points is not None:
         recordings = [r for r in recordings if r['point_count'] >= min_points]
     if min_point_density is not None:
@@ -194,8 +204,11 @@ def filter_recordings(recordings, min_distance=None, max_distance=None,
         recordings = [r for r in recordings if (r['distance_m'] or 0) >= min_distance]
     if max_distance is not None:
         recordings = [r for r in recordings if (r['distance_m'] or 0) <= max_distance]
-    if max_ski_fraction is not None:
-        recordings = [r for r in recordings if r.get('ski_fraction', 0) <= max_ski_fraction]
+    if max_non_snowshoe_fraction is not None:
+        recordings = [
+            r for r in recordings
+            if r.get('non_snowshoe_fraction', 0) <= max_non_snowshoe_fraction
+        ]
     return recordings
 
 
@@ -207,6 +220,14 @@ def get_season(start_time):
 
 
 def write_season_gpx_files(recordings):
+    """Write one cleaned `season_<YYYY-YYYY>.gpx` per season.
+
+    Each output contains snowshoeing-only tracks: every point falling inside
+    a non-snowshoe zone (chairlift/ski/driving) is dropped, the surviving
+    points are split into segments at any GPS gap >_GAP_SPLIT_S, and any
+    sub-threshold fragments (overnight wake-ups, stationary noise) are
+    discarded. Each surviving segment is written as its own <trk>.
+    """
     import gpxpy.gpx as gpx_module
     from collections import defaultdict
 
@@ -236,15 +257,17 @@ def write_season_gpx_files(recordings):
 
             for track in gpx.tracks:
                 all_pts = [pt for seg in track.segments for pt in seg.points]
-                ski_zones = detect_ski_zones(all_pts)
-                was_trimmed = bool(ski_zones)
+                non_snowshoe_zones = detect_non_snowshoe_zones(all_pts)
+                was_trimmed = bool(non_snowshoe_zones)
 
                 new_track = gpx_module.GPXTrack()
                 new_track.name = src.stem
                 current_seg = gpx_module.GPXTrackSegment()
 
                 for i, pt in enumerate(all_pts):
-                    in_ski = pt.time and any(s <= pt.time <= e for s, e in ski_zones)
+                    in_non_snowshoe = pt.time and any(
+                        s <= pt.time <= e for s, e in non_snowshoe_zones
+                    )
                     if i > 0 and all_pts[i - 1].time and pt.time:
                         _dt_s = (pt.time - all_pts[i - 1].time).total_seconds()
                         big_gap = _dt_s > _GAP_SPLIT_S or _dt_s < 0
@@ -253,11 +276,11 @@ def write_season_gpx_files(recordings):
                     if big_gap:
                         was_trimmed = True
 
-                    if in_ski or big_gap:
+                    if in_non_snowshoe or big_gap:
                         if len(current_seg.points) >= _MIN_SEG_POINTS:
                             new_track.segments.append(current_seg)
                         current_seg = gpx_module.GPXTrackSegment()
-                        if in_ski:
+                        if in_non_snowshoe:
                             continue
 
                     current_seg.points.append(gpx_module.GPXTrackPoint(
@@ -270,9 +293,10 @@ def write_season_gpx_files(recordings):
                 if len(current_seg.points) >= _MIN_SEG_POINTS:
                     new_track.segments.append(current_seg)
 
-                # For recordings that were split (ski zones or gaps), drop sub-threshold
-                # fragments — e.g. overnight GPS wake-ups.  Untrimmed recordings keep
-                # all segments so short-but-complete connector trails are not discarded.
+                # For recordings that were split (non-snowshoe zones or gaps), drop
+                # sub-threshold fragments — e.g. overnight GPS wake-ups. Untrimmed
+                # recordings keep all segments so short-but-complete connector
+                # trails are not discarded.
                 if was_trimmed:
                     def _seg_ok(seg):
                         if len(seg.points) < 2:
@@ -323,15 +347,17 @@ def aggregate(recordings):
 
 
 def main():
-    parser = argparse.ArgumentParser(description='Process SnowTrails recordings')
+    parser = argparse.ArgumentParser(
+        description='Process SnowTrails snowshoe recordings (strips ski/lift/driving bursts).'
+    )
     parser.add_argument('--since', metavar='YYYY-MM', help='Include recordings from this month onwards')
     parser.add_argument('--until', metavar='YYYY-MM', help='Include recordings up to this month')
     parser.add_argument('--min-distance', type=float, metavar='METERS', help='Minimum recording distance')
     parser.add_argument('--max-distance', type=float, metavar='METERS', help='Maximum recording distance')
     parser.add_argument('--min-points', type=int, default=10, metavar='N', help='Minimum track point count (default: 10)')
     parser.add_argument('--min-point-density', type=float, default=50, metavar='PTS_PER_KM', help='Minimum points per km (default: 50)')
-    parser.add_argument('--max-ski-fraction', type=float, default=None, metavar='0-1',
-                        help='Exclude recordings where skiing exceeds this fraction of duration (e.g. 0.5)')
+    parser.add_argument('--max-non-snowshoe-fraction', type=float, default=None, metavar='0-1',
+                        help='Exclude recordings where ski/lift/driving exceeds this fraction of duration (e.g. 0.5)')
     parser.add_argument('--output', metavar='FILE', help='Write JSON summary to file')
     parser.add_argument('--verbose', action='store_true', help='Print per-recording details')
     args = parser.parse_args()
@@ -346,7 +372,7 @@ def main():
         max_distance=args.max_distance,
         min_points=args.min_points,
         min_point_density=args.min_point_density,
-        max_ski_fraction=args.max_ski_fraction,
+        max_non_snowshoe_fraction=args.max_non_snowshoe_fraction,
     )
     print(f'After filters: {len(recordings)} recordings')
 
@@ -380,7 +406,7 @@ def main():
                 'max_distance_m': args.max_distance,
                 'min_points': args.min_points,
                 'min_point_density': args.min_point_density,
-                'max_ski_fraction': args.max_ski_fraction,
+                'max_non_snowshoe_fraction': args.max_non_snowshoe_fraction,
             },
             'summary': stats,
             'recordings': recordings,
