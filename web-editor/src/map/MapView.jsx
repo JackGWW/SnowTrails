@@ -14,15 +14,20 @@ const RECORDINGS_PAINT = {
 
 const MASTER_TRACKS_PAINT = {
   'line-color': ['get', 'color'],
-  'line-width': [
-    'interpolate',
-    ['linear'],
-    ['zoom'],
-    11, ['case', ['boolean', ['feature-state', 'selected'], false], 2.5, 1.5],
-    14, ['case', ['boolean', ['feature-state', 'selected'], false], 4.5, 3],
-    18, ['case', ['boolean', ['feature-state', 'selected'], false], 7, 5],
-  ],
+  'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1.5, 14, 3, 18, 5],
   'line-opacity': 1,
+};
+
+const SELECTION_HALO_PAINT = {
+  'line-color': '#fff',
+  'line-width': [
+    'interpolate', ['linear'], ['zoom'],
+    11, ['case', ['boolean', ['feature-state', 'selected'], false], 6, 0],
+    14, ['case', ['boolean', ['feature-state', 'selected'], false], 10, 0],
+    18, ['case', ['boolean', ['feature-state', 'selected'], false], 15, 0],
+  ],
+  'line-blur': 4,
+  'line-opacity': 0.7,
 };
 
 const MARKER_ICON_SIZE = ['interpolate', ['linear'], ['zoom'], 12, 0.3, 16, 1.0, 21, 1.8];
@@ -182,11 +187,68 @@ export default function MapView() {
     });
   }, [basemap]);
 
-  // Tool: add-track / add-marker
+  // Tool: add-track / add-marker / extend-track
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
     map.getCanvas().style.cursor = tool === 'select' ? '' : 'crosshair';
+
+    if (tool === 'extend-track') {
+      const state0 = useStore.getState();
+      const trailId = state0.selection?.type === 'trail' ? state0.selection.id : null;
+      const baseTrail = trailId ? state0.trails.find((t) => t.id === trailId) : null;
+      if (!baseTrail) {
+        useStore.getState().setTool('select');
+        return;
+      }
+
+      let prepend = null; // null until first click determines direction
+      const points = baseTrail.points.map((p) => [...p]);
+      const baseLen = points.length;
+
+      const livePreview = () => {
+        const all = useStore.getState().trails.map((t) =>
+          t.id === trailId ? { ...t, points } : t,
+        );
+        map.getSource('master-tracks')?.setData(trailsToGeoJson(all));
+      };
+
+      const onClick = (e) => {
+        const c = [e.lngLat.lng, e.lngLat.lat];
+        if (prepend === null) {
+          const start = baseTrail.points[0];
+          const end = baseTrail.points[baseTrail.points.length - 1];
+          const dStart = (start[0] - c[0]) ** 2 + (start[1] - c[1]) ** 2;
+          const dEnd = (end[0] - c[0]) ** 2 + (end[1] - c[1]) ** 2;
+          prepend = dStart < dEnd;
+        }
+        if (prepend) points.unshift(c);
+        else points.push(c);
+        livePreview();
+      };
+      const finish = () => {
+        if (points.length > baseLen) {
+          useStore.getState().setTrailGeometry(trailId, points);
+        }
+        useStore.getState().setTool('select');
+      };
+      const onDblClick = () => finish();
+      const onKey = (e) => { if (e.key === 'Enter') finish(); };
+
+      map.on('click', onClick);
+      map.on('dblclick', onDblClick);
+      map.doubleClickZoom.disable();
+      window.addEventListener('keydown', onKey);
+      return () => {
+        map.off('click', onClick);
+        map.off('dblclick', onDblClick);
+        map.doubleClickZoom.enable();
+        window.removeEventListener('keydown', onKey);
+        // Reset master-tracks from the store. On commit this matches the new
+        // trail; on cancel (Esc → setTool('select')) it discards the preview.
+        map.getSource('master-tracks')?.setData(trailsToGeoJson(useStore.getState().trails));
+      };
+    }
 
     if (tool === 'add-marker') {
       const onClick = (e) => {
@@ -372,7 +434,7 @@ function addRecordingLayers(map, recordings) {
   // Insert recordings under the *lowest* master layer so every master layer renders on top.
   // master-tracks-solid is added first by addAllSources, so it's the lowest. Fall back through
   // the other names in case ordering changes.
-  const beforeId = ['master-tracks-solid', 'master-tracks-dotted', 'master-tracks'].find((id) =>
+  const beforeId = ['master-tracks-halo', 'master-tracks-solid', 'master-tracks-dotted', 'master-tracks'].find((id) =>
     map.getLayer(id)
   );
   for (const r of recordings) {
@@ -403,6 +465,13 @@ function addAllSources(map) {
       type: 'geojson',
       data: trailsToGeoJson(trails),
       promoteId: 'id',
+    });
+    map.addLayer({
+      id: 'master-tracks-halo',
+      type: 'line',
+      source: 'master-tracks',
+      paint: SELECTION_HALO_PAINT,
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
     });
     // Dotted-line styling can't be data-driven via a `case` expression on
     // line-dasharray — split into two layers and filter by style.

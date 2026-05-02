@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { useStore, PALETTE, SYMBOLS } from '../state/store.js';
+import { slugify } from '../lib/gpx.js';
 
 export default function SelectionPanel() {
   const selection = useStore((s) => s.selection);
@@ -10,9 +12,9 @@ export default function SelectionPanel() {
       <section className="selection-panel panel-section dim">
         <p>Click a track or marker to edit.</p>
         <p>
-          Hotkeys: <kbd>V</kbd> select &middot; <kbd>T</kbd> add track &middot; <kbd>M</kbd> add marker
-          &middot; <kbd>Cmd+Z</kbd> undo &middot; <kbd>Cmd+S</kbd> save &middot; <kbd>Esc</kbd> cancel
-          &middot; <kbd>Del</kbd> remove selection
+          Hotkeys: <kbd>V</kbd> select &middot; <kbd>T</kbd> add track &middot; <kbd>E</kbd> extend track
+          &middot; <kbd>M</kbd> add marker &middot; <kbd>Cmd+Z</kbd> undo &middot; <kbd>Cmd+S</kbd> save
+          &middot; <kbd>Esc</kbd> cancel &middot; <kbd>Del</kbd> remove selection
         </p>
       </section>
     );
@@ -33,7 +35,20 @@ export default function SelectionPanel() {
 
 function TrailEditor({ trail }) {
   const updateTrail = useStore((s) => s.updateTrail);
+  const renameTrailId = useStore((s) => s.renameTrailId);
+  const trails = useStore((s) => s.trails);
   const deleteTrail = useStore((s) => s.deleteTrail);
+  const setTool = useStore((s) => s.setTool);
+
+  const [draftId, setDraftId] = useState(null); // null = not editing
+
+  const commitId = () => {
+    if (draftId === null) return;
+    const cleaned = slugify(draftId) || trail.id;
+    const collision = cleaned !== trail.id && trails.some((t) => t.id === cleaned);
+    if (!collision) renameTrailId(trail.id, cleaned);
+    setDraftId(null);
+  };
 
   return (
     <section className="selection-panel panel-section">
@@ -50,7 +65,13 @@ function TrailEditor({ trail }) {
 
       <label>
         ID <span className="dim">(slug)</span>
-        <input type="text" value={trail.id} readOnly />
+        <input
+          type="text"
+          value={draftId ?? trail.id}
+          onChange={(e) => setDraftId(e.target.value)}
+          onBlur={commitId}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.target.blur(); } else if (e.key === 'Escape') { setDraftId(null); e.target.blur(); } }}
+        />
       </label>
 
       <label>Color</label>
@@ -91,6 +112,9 @@ function TrailEditor({ trail }) {
         Drag a vertex to move it. Drag a midpoint to insert. Right-click a vertex to delete.
       </div>
 
+      <button onClick={() => setTool('extend-track')} title="Hotkey: E">
+        Extend track
+      </button>
       <button className="danger" onClick={() => deleteTrail(trail.id)}>
         Delete track
       </button>

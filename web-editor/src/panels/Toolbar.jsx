@@ -5,6 +5,7 @@ import { fetchDiff } from '../lib/api.js';
 export default function Toolbar() {
   const tool = useStore((s) => s.tool);
   const setTool = useStore((s) => s.setTool);
+  const selection = useStore((s) => s.selection);
   const dirty = useStore((s) => s.dirty);
   const undo = useStore((s) => s.undo);
   const save = useStore((s) => s.save);
@@ -39,6 +40,15 @@ export default function Toolbar() {
         <ToolButton active={tool === 'add-track'} onClick={() => setTool('add-track')} hotkey="T">
           + Track
         </ToolButton>
+        <ToolButton
+          active={tool === 'extend-track'}
+          onClick={() => setTool('extend-track')}
+          hotkey="E"
+          disabled={selection?.type !== 'trail'}
+          disabledTitle="Select a track to extend it"
+        >
+          Extend
+        </ToolButton>
         <ToolButton active={tool === 'add-marker'} onClick={() => setTool('add-marker')} hotkey="M">
           + Marker
         </ToolButton>
@@ -66,9 +76,19 @@ export default function Toolbar() {
   );
 }
 
-function ToolButton({ active, onClick, children, hotkey }) {
+function ToolButton({ active, onClick, children, hotkey, disabled, disabledTitle }) {
+  const title = disabled && disabledTitle
+    ? disabledTitle
+    : hotkey
+      ? `Hotkey: ${hotkey}`
+      : undefined;
   return (
-    <button className={active ? 'active' : ''} onClick={onClick} title={hotkey ? `Hotkey: ${hotkey}` : undefined}>
+    <button
+      className={active ? 'active' : ''}
+      onClick={onClick}
+      disabled={disabled}
+      title={title}
+    >
       {children}
     </button>
   );

@@ -34,6 +34,9 @@ export function useKeyboardShortcuts() {
       if (e.key === 't' || e.key === 'T') state.setTool('add-track');
       if (e.key === 'm' || e.key === 'M') state.setTool('add-marker');
       if (e.key === 'v' || e.key === 'V') state.setTool('select');
+      if ((e.key === 'e' || e.key === 'E') && state.selection?.type === 'trail') {
+        state.setTool('extend-track');
+      }
 
       if ((e.key === 'Delete' || e.key === 'Backspace') && state.selection) {
         e.preventDefault();

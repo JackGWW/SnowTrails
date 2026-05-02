@@ -38,7 +38,7 @@ export const useStore = create((set, get) => ({
   loading: true,
   dirty: false,
   selection: null, // { type: 'trail'|'marker', id }
-  tool: 'select', // 'select' | 'add-track' | 'add-marker'
+  tool: 'select', // 'select' | 'add-track' | 'add-marker' | 'extend-track'
   layerVisibility: {
     masterTracks: true,
     masterMarkers: true,
@@ -70,12 +70,18 @@ export const useStore = create((set, get) => ({
       history: [],
     });
 
-    // Offer to restore draft if newer than master would imply
+    // Offer to restore draft only if it actually differs from master.
+    // A draft identical to master (or absent) shouldn't prompt; a declined
+    // draft gets cleared so it doesn't nag on every reload.
     try {
       const draft = await api.fetchDraft();
-      if (draft && confirm('A draft from a previous session was found. Restore it?')) {
-        const parsed = parseMaster(draft);
-        set({ trails: parsed.trails, markers: parsed.markers, dirty: true });
+      if (draft && draft !== masterXml) {
+        if (confirm('A draft from a previous session was found. Restore it?')) {
+          const parsed = parseMaster(draft);
+          set({ trails: parsed.trails, markers: parsed.markers, dirty: true });
+        } else {
+          await api.clearDraft();
+        }
       }
     } catch (_) {
       // ignore
@@ -108,6 +114,17 @@ export const useStore = create((set, get) => ({
     const trail = { id, name, color, style: 'solid', showDistance: true, points };
     set((s) => ({ trails: [...s.trails, trail], selection: { type: 'trail', id } }));
     return trail;
+  },
+
+  renameTrailId: (oldId, newId) => {
+    if (!newId || newId === oldId) return;
+    if (get().trails.some((t) => t.id === newId)) return; // collision
+    get().pushHistory();
+    set((s) => ({
+      trails: s.trails.map((t) => (t.id === oldId ? { ...t, id: newId } : t)),
+      markers: s.markers.map((m) => (m.trailId === oldId ? { ...m, trailId: newId } : m)),
+      selection: s.selection?.id === oldId ? { ...s.selection, id: newId } : s.selection,
+    }));
   },
 
   deleteTrail: (id) => {
@@ -150,7 +167,9 @@ export const useStore = create((set, get) => ({
 
   // ---- UI state ----
   setSelection: (selection) => set({ selection }),
-  setTool: (tool) => set({ tool, selection: null }),
+  setTool: (tool) =>
+    // extend-track operates on the currently selected trail, so keep selection.
+    set((s) => ({ tool, selection: tool === 'extend-track' ? s.selection : null })),
   setBasemap: (basemap) => set({ basemap }),
   toggleMasterTracks: () =>
     set((s) => ({ layerVisibility: { ...s.layerVisibility, masterTracks: !s.layerVisibility.masterTracks } })),
