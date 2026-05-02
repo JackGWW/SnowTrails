@@ -21,8 +21,12 @@ package-lock.json
 *.pyc
 *.lock
 data/.expo/README.md
-/.yarn
-.yarnrc.yml
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/sdks
+!.yarn/versions
 .pnp.loader.mjs
 .pnp.cjs
 /ios
