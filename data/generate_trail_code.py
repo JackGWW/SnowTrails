@@ -1,226 +1,184 @@
-import os
-import gpxpy
+"""Read Trails.gpx (v1 schema with the snowtrails st: namespace) and emit
+all_trails.json + all_markers.json for the mobile app.
+
+Schema:
+  <trk>
+    <name>...</name>
+    <extensions>
+      <st:id>slug</st:id>
+      <st:color>#hex</st:color>
+      <st:style>solid|dotted</st:style>
+      <st:showDistance>true|false</st:showDistance>
+    </extensions>
+    <trkseg>...</trkseg>
+  </trk>
+
+  <wpt lat=".." lon="..">
+    <sym>Circle|Square|Diamond</sym>
+    <extensions><st:trailId>slug</st:trailId></extensions>
+  </wpt>
+"""
+
 import json
+import os
+
+import gpxpy
 from calculate_length import get_trail_data
 
-# Script reads a GPX file with all the trail and marker data and generates consolidated GeoJSON files.
-# 1. Load GPX file
-# 2. Parse trail and marker data
-# 3. Generate all_trails.json for TrailsLayer
-# 4. Generate all_markers.json for AllTrailMarkers
+GPX_FILEPATH = os.environ.get(
+    "SNOWTRAILS_GPX", os.path.join(os.path.dirname(__file__), "Trails.gpx")
+)
+JSON_OUTPUT_DIR = os.path.join(os.path.dirname(__file__), "json")
+DISTANCE_CACHE_PATH = os.path.join(os.path.dirname(__file__), "trail_distance_cache.json")
 
-# REQUIRED DATA FORMATTING
-# Markers - Use the correct symbol for the marker
-#   The name must be the same as the trail - for multiple markers add a (#) to the end
-#
-# Trails - Set the name to be <Trail Name> - <Color>
-
-# Script Parameters
-gpx_filepath = os.path.join(os.path.dirname(__file__), "Trails.gpx")
-json_output_dir = os.path.join(os.path.dirname(__file__), "json")
-
-color_mapping = {
-    "green": "#388E3C",
-    "blue": "#2962FF",
-    "red": "#D50000",
-    "orange": "#FF9100",
-    "yellow": "#FFEA00",
-    "magenta": "magenta",
-    "pink": "magenta",
-    "black": "#212121",
-    "grey": "#989898",
-    "dark grey": "#696969", 
-    "light blue": "#0CE1F1",
-    "purple": "#9400D3"
-}
-
-# Don't show trail distance for specific trails
-trail_description_blacklist = ["Bruce Trail", "Cross Country Ski Trail", "Cross Country Loop"]
-
-# Create some trails as dotted lines
-dotted_line_trails = ["Cross Country Ski Trail"]
-
-# Cached trail distance
-distance_cache_file_name = 'trail_distance_cache.json'
-distance_cache_file_path = os.path.join(os.path.dirname(__file__), distance_cache_file_name)
+ST_NS = "{https://snowtrails.app/gpx/v1}"
 
 
-def stripped_name(name, include_nums=False):
-    if include_nums:
-        return ''.join(c for c in name if c.isalnum())
-    else:
-        return ''.join(c for c in name if c.isalpha())
+def get_ext(extensions, tag):
+    """Lookup an st: extension tag's text. gpxpy stores extensions as parsed Element nodes."""
+    for ext in extensions or []:
+        match = ext.find(f"{ST_NS}{tag}")
+        if match is not None and match.text is not None:
+            return match.text
+        # gpxpy may give us the tag itself if there's no wrapper
+        if ext.tag == f"{ST_NS}{tag}":
+            return ext.text
+    return None
 
 
-def update_distance_cache(trail_name):
+def parse_track(track):
+    tag_id = get_ext(track.extensions, "id")
+    color = get_ext(track.extensions, "color")
+    style = get_ext(track.extensions, "style") or "solid"
+    show_distance = (get_ext(track.extensions, "showDistance") or "true").lower() == "true"
+
+    if not tag_id or not color:
+        raise ValueError(f"track {track.name!r} missing st:id or st:color")
+
+    return {
+        "id": tag_id,
+        "name": track.name.strip(),
+        "color": color,
+        "isDotted": style == "dotted",
+        "showDistance": show_distance,
+        "segment": track.segments[0],
+    }
+
+
+def parse_waypoint(wpt):
+    trail_id = get_ext(wpt.extensions, "trailId")
+    if not trail_id:
+        raise ValueError(f"waypoint at ({wpt.latitude}, {wpt.longitude}) missing st:trailId")
+    return {
+        "trailId": trail_id,
+        "symbol": (wpt.symbol or "").strip(),
+        "latitude": wpt.latitude,
+        "longitude": wpt.longitude,
+    }
+
+
+def update_distance_cache(trail_name, distance_cache):
     distance_data = get_trail_data(trail_name)
-        
-    distance = distance_data.get("distance")
-    elv_gain = distance_data.get("elevation_data").get("gain")
-    elv_descent = distance_data.get("elevation_data").get("descent")
-    
-    distance_cache[trail_name] = {}
-    if distance > 1000:
-        distance_cache[trail_name]["distance"] = f"{round(distance/1000, 2)}km"
-    else:
-        distance_cache[trail_name]["distance"] = f"{int(round(distance, 0))}m"
-    distance_cache[trail_name]["elv_gain"] = f"{int(round(elv_gain, 0))}m"
-    distance_cache[trail_name]["elv_descent"] = f"{int(round(elv_descent, 0))}m"
-    
-    json.dump(distance_cache, open(distance_cache_file_path, 'w'))
+    distance = distance_data["distance"]
+    elv_gain = distance_data["elevation_data"]["gain"]
+    elv_descent = distance_data["elevation_data"]["descent"]
+
+    distance_cache[trail_name] = {
+        "distance": (
+            f"{round(distance / 1000, 2)}km" if distance > 1000 else f"{int(round(distance, 0))}m"
+        ),
+        "elv_gain": f"{int(round(elv_gain, 0))}m",
+        "elv_descent": f"{int(round(elv_descent, 0))}m",
+    }
+    json.dump(distance_cache, open(DISTANCE_CACHE_PATH, "w"))
 
 
-def generate_trail_description(trail_name, distance, elv_gain, elv_descent):
-    if trail_name in trail_description_blacklist:
+def trail_description(trail, distance_cache):
+    if not trail["showDistance"]:
         return ""
-    return "{distance}  -  {elv_gain}↑ {elv_descent}↓".format(
-        distance=distance, elv_gain=elv_gain, elv_descent=elv_descent
-    )
+    cached = distance_cache.get(trail["name"], {})
+    distance = cached.get("distance", "")
+    elv_gain = cached.get("elv_gain", "")
+    elv_descent = cached.get("elv_descent", "")
+    if not distance:
+        return ""
+    return f"{distance}  -  {elv_gain}↑ {elv_descent}↓"
 
 
-def generate_all_trails_geojson(trail_data, distance_cache):
-    """Generate GeoJSON FeatureCollection with all trails as LineStrings."""
+def trails_geojson(trails, distance_cache):
     features = []
-    
-    for filename, data in trail_data.items():
-        trail_name = data["name"]
-        segment = data["segment"]
-        color = data["color"]
-        
-        # Get description
-        if trail_name not in trail_description_blacklist and trail_name in distance_cache:
-            distance = distance_cache.get(trail_name, {}).get("distance", "")
-            elv_gain = distance_cache.get(trail_name, {}).get("elv_gain", "")
-            elv_descent = distance_cache.get(trail_name, {}).get("elv_descent", "")
-            description = generate_trail_description(trail_name, distance, elv_gain, elv_descent)
-        else:
-            description = ""
-        
-        # Convert segment points to GeoJSON coordinates
-        coordinates = [[point.longitude, point.latitude] for point in segment.points]
-        
-        # Check if this is a dotted line trail
-        is_dotted = trail_name in dotted_line_trails
-        
-        feature = {
+    for trail in trails:
+        coords = [[p.longitude, p.latitude] for p in trail["segment"].points]
+        features.append({
             "type": "Feature",
-            "geometry": {
-                "type": "LineString",
-                "coordinates": coordinates
-            },
+            "geometry": {"type": "LineString", "coordinates": coords},
             "properties": {
-                "id": filename,
-                "trailName": trail_name,
-                "trailDescription": description,
-                "color": color,
-                "isDotted": is_dotted
-            }
-        }
-        features.append(feature)
-    
-    return {
-        "type": "FeatureCollection",
-        "features": features
-    }
+                "id": trail["id"],
+                "trailName": trail["name"],
+                "trailDescription": trail_description(trail, distance_cache),
+                "color": trail["color"],
+                "isDotted": trail["isDotted"],
+            },
+        })
+    return {"type": "FeatureCollection", "features": features}
 
 
-def generate_all_markers_geojson(trail_data, distance_cache):
-    """Generate GeoJSON FeatureCollection with all trail markers."""
+def markers_geojson(waypoints, trails_by_id):
     features = []
-    
-    for filename, data in trail_data.items():
-        trail_name = data["name"]
-        
-        for marker in data["markers"]:
-            feature = {
-                "type": "Feature",
-                "geometry": {
-                    "type": "Point",
-                    "coordinates": [marker["longitude"], marker["latitude"]]
-                },
-                "properties": {
-                    "id": str(marker["latitude"] + marker["longitude"]).split('.')[1][-6:],
-                    "trailName": trail_name,
-                    "iconType": marker["symbol"]
-                }
-            }
-            features.append(feature)
-    
-    return {
-        "type": "FeatureCollection",
-        "features": features
-    }
+    for w in waypoints:
+        trail = trails_by_id.get(w["trailId"])
+        if not trail:
+            print(f"  [WARN] marker references unknown trailId {w['trailId']!r} — skipping")
+            continue
+        marker_id = str(w["latitude"] + w["longitude"]).split(".")[1][-6:]
+        features.append({
+            "type": "Feature",
+            "geometry": {"type": "Point", "coordinates": [w["longitude"], w["latitude"]]},
+            "properties": {
+                "id": marker_id,
+                "trailName": trail["name"],
+                "iconType": w["symbol"],
+            },
+        })
+    return {"type": "FeatureCollection", "features": features}
 
 
 def write_json_file(data, filename):
-    """Write JSON data to file."""
-    out_path = os.path.join(json_output_dir, filename)
+    out_path = os.path.join(JSON_OUTPUT_DIR, filename)
     with open(out_path, "w") as outfile:
         json.dump(data, outfile)
-    print(f"Wrote {filename} ({len(data.get('features', []))} features)")
+    print(f"Wrote {filename} ({len(data['features'])} features)")
 
 
-# Ensure output directory exists
-os.makedirs(json_output_dir, exist_ok=True)
+def main():
+    os.makedirs(JSON_OUTPUT_DIR, exist_ok=True)
 
-# Load GPX File
-gpx_file = open(gpx_filepath, "r", encoding='utf-8-sig')  # utf-8-sig handles BOM
-print("Loading GPX file...")
-gpx = gpxpy.parse(gpx_file)
+    print(f"Loading {GPX_FILEPATH}")
+    with open(GPX_FILEPATH, "r", encoding="utf-8-sig") as f:
+        gpx = gpxpy.parse(f)
 
-# Load distance cache
-use_cache = True
-if use_cache:
     try:
-        distance_cache = json.load(open(distance_cache_file_path, 'r'))
+        distance_cache = json.load(open(DISTANCE_CACHE_PATH, "r"))
     except (IOError, ValueError):
-        print(f"Distance cache not found, creating new cache")
+        print("Distance cache not found, starting empty")
         distance_cache = {}
-else:
-    distance_cache = {}
+
+    print("\n### PARSING TRAILS ###")
+    trails = [parse_track(t) for t in gpx.tracks]
+    for t in trails:
+        print(f"  {t['name']} ({t['color']}) [{t['id']}]")
+    trails_by_id = {t["id"]: t for t in trails}
+
+    print("\n### PARSING MARKERS ###")
+    waypoints = [parse_waypoint(w) for w in gpx.waypoints]
+    for w in waypoints:
+        print(f"  {w['trailId']} - {w['symbol']}")
+
+    print("\n### GENERATING GEOJSON ###")
+    write_json_file(trails_geojson(trails, distance_cache), "all_trails.json")
+    write_json_file(markers_geojson(waypoints, trails_by_id), "all_markers.json")
+    print("\nDone!")
 
 
-# Parse GPX File
-print("\n### PARSING TRAILS ###")
-trail_data = {}
-for track in gpx.tracks:
-    base_name = track.name.split("(")[0]
-    name, color = base_name.split("-")
-    filename = stripped_name(name, True)
-    color = color_mapping[color.strip().lower()]
-
-    trail_data[filename] = {
-        "name": name.strip(),
-        "color": color,
-        "segment": track.segments[0],
-        "markers": []
-    }
-    print(f"  {name.strip()} ({color})")
-
-
-print("\n### PARSING MARKERS ###")
-for waypoint in gpx.waypoints:
-    name = waypoint.name.split('(')[0]
-    filename = stripped_name(name, True)
-    symbol = waypoint.symbol.split(',')[0]
-
-    if filename in trail_data:
-        trail_data[filename]["markers"].append({
-            "symbol": symbol,
-            "latitude": waypoint.latitude,
-            "longitude": waypoint.longitude
-        })
-        print(f"  {name.strip()} - {symbol}")
-    else:
-        print(f"  [WARN] Trail not found for marker: {name}")
-
-
-# Generate consolidated GeoJSON files
-print("\n### GENERATING GEOJSON ###")
-all_trails = generate_all_trails_geojson(trail_data, distance_cache)
-write_json_file(all_trails, "all_trails.json")
-
-all_markers = generate_all_markers_geojson(trail_data, distance_cache)
-write_json_file(all_markers, "all_markers.json")
-
-print("\nDone!")
+if __name__ == "__main__":
+    main()

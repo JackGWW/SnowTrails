@@ -75,8 +75,7 @@ def print_waypoints(gpx):
 
 def get_track(gpx, name):
     for track in gpx.tracks:
-        base_name = track.name.split('(')[0]
-        if base_name.split('-')[0].strip() == name:
+        if track.name.strip() == name:
             return track
 
 
@@ -186,9 +185,11 @@ def print_distance(trailName):
     print(f"{trailName}: {round(dist_3d, 1)}m")
 
 
-# Load GPX Trail File
-p = Path(__file__).with_name('Trails.gpx')
-gpx_file = p.open('r', encoding='utf-8-sig')  # utf-8-sig automatically handles BOM
+# Load GPX Trail File (override path with SNOWTRAILS_GPX for migration testing)
+import os as _os
+_default = Path(__file__).with_name('Trails.gpx')
+gpx_path = _os.environ.get('SNOWTRAILS_GPX', str(_default))
+gpx_file = open(gpx_path, 'r', encoding='utf-8-sig')  # utf-8-sig automatically handles BOM
 gpx = gpxpy.parse(gpx_file)
 
 # Load elevation cache
@@ -200,16 +201,12 @@ except (IOError, ValueError):
 
 
 if __name__ == '__main__':
-    
+
     # Print just distances
     for track in gpx.tracks:
-        base_name = track.name.split('(')[0]
-        trail_name = base_name.split('-')[0].strip()
-        print_distance(trail_name)
+        print_distance(track.name.strip())
 
     print()
     print("################# DETAILED INFO #####################")
     for track in gpx.tracks:
-        base_name = track.name.split('(')[0]
-        trail_name = base_name.split('-')[0].strip()
-        print_distance_detailed(trail_name)
+        print_distance_detailed(track.name.strip())
