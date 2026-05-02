@@ -308,6 +308,7 @@ export default function MapView() {
   // - Drag a vertex handle to move it.
   // - Drag a midpoint handle to insert a new vertex at that segment.
   // - Right-click a vertex to delete it (min 2 vertices remain).
+  // - Shift+right-click an interior vertex to split the trail into two at that point.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -379,9 +380,16 @@ export default function MapView() {
       if (features.length === 0) return;
       e.preventDefault();
       const trail = getTrail();
-      if (!trail || trail.points.length <= 2) return;
+      if (!trail) return;
       const index = features[0].properties.index;
-      useStore.getState().setTrailGeometry(selection.id, trail.points.filter((_, i) => i !== index));
+      if (e.originalEvent.shiftKey) {
+        // Split at an interior vertex; endpoints would yield a 1-point trail.
+        if (index <= 0 || index >= trail.points.length - 1) return;
+        useStore.getState().splitTrail(selection.id, index);
+      } else {
+        if (trail.points.length <= 2) return;
+        useStore.getState().setTrailGeometry(selection.id, trail.points.filter((_, i) => i !== index));
+      }
     };
 
     const onEnterHandle = () => {

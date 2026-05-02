@@ -116,6 +116,30 @@ export const useStore = create((set, get) => ({
     return trail;
   },
 
+  splitTrail: (id, index) => {
+    const trail = get().trails.find((t) => t.id === id);
+    if (!trail) return;
+    if (index <= 0 || index >= trail.points.length - 1) return;
+    get().pushHistory();
+    // The split vertex is shared so each half is independently editable from that point.
+    const firstHalf = trail.points.slice(0, index + 1).map((p) => [...p]);
+    const secondHalf = trail.points.slice(index).map((p) => [...p]);
+    const newName = `${trail.name} (split)`;
+    const newId = uniqueSlug(get().trails, newName);
+    const newTrail = { ...trail, id: newId, name: newName, points: secondHalf };
+    set((s) => ({
+      trails: s.trails.flatMap((t) =>
+        t.id === id ? [{ ...t, points: firstHalf }, newTrail] : [t],
+      ),
+      markers: s.markers.map((m) =>
+        m.trailId === id && nearerToSecondHalf(m, firstHalf, secondHalf)
+          ? { ...m, trailId: newId }
+          : m,
+      ),
+      selection: { type: 'trail', id },
+    }));
+  },
+
   renameTrailId: (oldId, newId) => {
     if (!newId || newId === oldId) return;
     if (get().trails.some((t) => t.id === newId)) return; // collision
@@ -223,4 +247,18 @@ function uniqueSlug(existing, name) {
 
 function cryptoRandomId() {
   return crypto.randomUUID().slice(0, 8);
+}
+
+function nearerToSecondHalf(marker, first, second) {
+  const minSqDist = (pts) => {
+    let best = Infinity;
+    for (const [lng, lat] of pts) {
+      const dx = lng - marker.lon;
+      const dy = lat - marker.lat;
+      const d = dx * dx + dy * dy;
+      if (d < best) best = d;
+    }
+    return best;
+  };
+  return minSqDist(second) < minSqDist(first);
 }
