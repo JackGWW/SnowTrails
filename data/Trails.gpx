@@ -426,7 +426,7 @@
       <st:id>across-craigleith</st:id>
       <st:color>#212121</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.514961475506425" lon="-80.33132943324745"></trkpt>
@@ -530,7 +530,7 @@
       <st:id>alpine-express</st:id>
       <st:color>#388E3C</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.51946867629886" lon="-80.34621401689947"></trkpt>
@@ -873,7 +873,7 @@
       <st:id>backbowl</st:id>
       <st:color>#FF9100</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.52561671845615" lon="-80.36513306200504"></trkpt>
@@ -1101,7 +1101,7 @@
       <st:id>backstairs</st:id>
       <st:color>#212121</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.518914464861155" lon="-80.34390379674733"></trkpt>
@@ -1461,7 +1461,7 @@
       <st:id>blue-bird</st:id>
       <st:color>#2962FF</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.52433068305254" lon="-80.35979303531349"></trkpt>
@@ -1694,7 +1694,7 @@
       <st:id>blue-trail</st:id>
       <st:color>#2962FF</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>true</st:showDistance>
+      <st:showDistance>false</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.53226373530924" lon="-80.38187247700989"></trkpt>
@@ -1906,7 +1906,7 @@
       <st:id>bruce-trail</st:id>
       <st:color>#212121</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>true</st:showDistance>
+      <st:showDistance>false</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.51265133917332" lon="-80.3496606554836"></trkpt>
@@ -3538,7 +3538,7 @@
       <st:id>bruce-trail-connection</st:id>
       <st:color>#212121</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.52025699429214" lon="-80.36786338314414"></trkpt>
@@ -3561,7 +3561,7 @@
       <st:id>bruce-trail-loop</st:id>
       <st:color>#212121</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.52473133802414" lon="-80.37785494700074"></trkpt>
@@ -3626,7 +3626,7 @@
       <st:id>connector</st:id>
       <st:color>#388E3C</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.52269855886698" lon="-80.3660986572504"></trkpt>
@@ -3736,7 +3736,7 @@
       <st:id>cross-country-loop</st:id>
       <st:color>#696969</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>true</st:showDistance>
+      <st:showDistance>false</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.51428153552115" lon="-80.35514292307198"></trkpt>
@@ -3904,7 +3904,7 @@
       <st:id>cross-country-ski-trail</st:id>
       <st:color>#696969</st:color>
       <st:style>dotted</st:style>
-      <st:showDistance>true</st:showDistance>
+      <st:showDistance>false</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.50912842527032" lon="-80.33972332254052"></trkpt>
@@ -5073,7 +5073,7 @@
       <st:id>crossover</st:id>
       <st:color>#2962FF</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.52113030478358" lon="-80.35905417054892"></trkpt>
@@ -5498,7 +5498,7 @@
       <st:id>deer-run</st:id>
       <st:color>#FF00FF</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.516070233657956" lon="-80.36159874871373"></trkpt>
@@ -5669,7 +5669,7 @@
       <st:id>downward-dog</st:id>
       <st:color>#FF9100</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.517001463100314" lon="-80.36097136326134"></trkpt>
@@ -5830,7 +5830,7 @@
       <st:id>enchanted-forest</st:id>
       <st:color>#FFEA00</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.514361917972565" lon="-80.35518223419785"></trkpt>
@@ -6109,7 +6109,7 @@
       <st:id>farm-road</st:id>
       <st:color>#212121</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.51077991165221" lon="-80.35736873745918"></trkpt>
@@ -6314,7 +6314,7 @@
       <st:id>feeling-lazy</st:id>
       <st:color>#FF9100</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.523750487715006" lon="-80.35840876400471"></trkpt>
@@ -6388,7 +6388,7 @@
       <st:id>forest-gump</st:id>
       <st:color>#212121</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.51441740617156" lon="-80.3523148689419"></trkpt>
@@ -6523,7 +6523,7 @@
       <st:id>forest-lane</st:id>
       <st:color>#212121</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.514365857467055" lon="-80.35518977791071"></trkpt>
@@ -6619,12 +6619,27 @@
     </trkseg>
   </trk>
   <trk>
+    <name>Georgian Trail</name>
+    <extensions>
+      <st:id>georgian-trail</st:id>
+      <st:color>#212121</st:color>
+      <st:style>solid</st:style>
+      <st:showDistance>true</st:showDistance>
+    </extensions>
+    <trkseg>
+      <trkpt lat="44.525536207245125" lon="-80.32571619028613"></trkpt>
+      <trkpt lat="44.52847895653662" lon="-80.33209377381644"></trkpt>
+      <trkpt lat="44.530773954736105" lon="-80.33705589940531"></trkpt>
+      <trkpt lat="44.53482647880617" lon="-80.34575382370063"></trkpt>
+    </trkseg>
+  </trk>
+  <trk>
     <name>Green Trail</name>
     <extensions>
       <st:id>green-trail</st:id>
       <st:color>#388E3C</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>true</st:showDistance>
+      <st:showDistance>false</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.530300023034215" lon="-80.38914000615478"></trkpt>
@@ -6740,7 +6755,7 @@
       <st:id>green-yellow-connector</st:id>
       <st:color>#989898</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.52423001639545" lon="-80.38231001235545"></trkpt>
@@ -6756,7 +6771,7 @@
       <st:id>light-blue-trail</st:id>
       <st:color>#0CE1F1</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>true</st:showDistance>
+      <st:showDistance>false</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.52851727604866" lon="-80.3832797985524"></trkpt>
@@ -6963,7 +6978,7 @@
       <st:id>link-shortcut</st:id>
       <st:color>#388E3C</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.520174684002995" lon="-80.34654426388443"></trkpt>
@@ -6992,7 +7007,7 @@
       <st:id>loree-forest</st:id>
       <st:color>#212121</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.51831725426018" lon="-80.37642977200449"></trkpt>
@@ -7057,7 +7072,7 @@
       <st:id>loree-lookout-loop</st:id>
       <st:color>#388E3C</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.52830999158323" lon="-80.38513999432325"></trkpt>
@@ -7099,7 +7114,7 @@
       <st:id>lost-loop</st:id>
       <st:color>#D50000</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.52379818074405" lon="-80.36033316515386"></trkpt>
@@ -7669,7 +7684,7 @@
       <st:id>lover-s-loop</st:id>
       <st:color>#FFEA00</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.518704330548644" lon="-80.34590891562402"></trkpt>
@@ -7979,12 +7994,12 @@
     </trkseg>
   </trk>
   <trk>
-    <name>Nipissing Ridge Trail</name>
+    <name>Nipissing Ridge</name>
     <extensions>
-      <st:id>nipissing-ridge-trail</st:id>
+      <st:id>nipissing-ridge</st:id>
       <st:color>#212121</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.525076223654565" lon="-80.34340364040658"></trkpt>
@@ -8033,11 +8048,18 @@
       <trkpt lat="44.528005055914406" lon="-80.33159505577399"></trkpt>
       <trkpt lat="44.52779834614182" lon="-80.33105340844777"></trkpt>
       <trkpt lat="44.52785704201625" lon="-80.33086926733084"></trkpt>
-      <trkpt lat="44.52788592601658" lon="-80.3308012820645"></trkpt>
-      <trkpt lat="44.525536207245125" lon="-80.32571619028613"></trkpt>
-      <trkpt lat="44.52847895653662" lon="-80.33209377381644"></trkpt>
-      <trkpt lat="44.530773954736105" lon="-80.33705589940531"></trkpt>
-      <trkpt lat="44.53482647880617" lon="-80.34575382370063"></trkpt>
+      <trkpt lat="44.52787931004454" lon="-80.33079739092322"></trkpt>
+    </trkseg>
+  </trk>
+  <trk>
+    <name>Nipissing Ridge</name>
+    <extensions>
+      <st:id>nipissing-ridge-split</st:id>
+      <st:color>#212121</st:color>
+      <st:style>solid</st:style>
+      <st:showDistance>true</st:showDistance>
+    </extensions>
+    <trkseg>
       <trkpt lat="44.531020753443585" lon="-80.33760393973533"></trkpt>
       <trkpt lat="44.53092983098222" lon="-80.3376845404421"></trkpt>
       <trkpt lat="44.53087859524709" lon="-80.33783744635242"></trkpt>
@@ -8065,7 +8087,7 @@
       <st:id>northside-trail</st:id>
       <st:color>#D50000</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.524132618680596" lon="-80.34880762919784"></trkpt>
@@ -8549,7 +8571,7 @@
       <st:id>orange-trail</st:id>
       <st:color>#FF9100</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.53226080164313" lon="-80.38187557831407"></trkpt>
@@ -8946,7 +8968,7 @@
       <st:id>over-the-hill</st:id>
       <st:color>#388E3C</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.52151612378657" lon="-80.35521626472473"></trkpt>
@@ -9117,7 +9139,7 @@
       <st:id>pink-trail</st:id>
       <st:color>#FF00FF</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.53094978816807" lon="-80.38047697395086"></trkpt>
@@ -9299,7 +9321,7 @@
       <st:id>purple-trail</st:id>
       <st:color>#9400D3</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>true</st:showDistance>
+      <st:showDistance>false</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.52632591128349" lon="-80.38538021966815"></trkpt>
@@ -9484,7 +9506,7 @@
       <st:id>r2r</st:id>
       <st:color>#FF00FF</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.51905880123377" lon="-80.35777132026851"></trkpt>
@@ -9718,7 +9740,7 @@
       <st:id>red-trail</st:id>
       <st:color>#D50000</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>true</st:showDistance>
+      <st:showDistance>false</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.52703174769695" lon="-80.38317103137472"></trkpt>
@@ -9903,7 +9925,7 @@
       <st:id>ridge-run</st:id>
       <st:color>#2962FF</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.52060735784471" lon="-80.35642493516207"></trkpt>
@@ -10239,7 +10261,7 @@
       <st:id>river-route</st:id>
       <st:color>#FFEA00</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.52163824811578" lon="-80.35491116344929"></trkpt>
@@ -10671,7 +10693,7 @@
       <st:id>robin-s-run</st:id>
       <st:color>#FFEA00</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.514726446941495" lon="-80.35768607631326"></trkpt>
@@ -10794,7 +10816,7 @@
       <st:id>shortcut</st:id>
       <st:color>#FFEA00</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.52164470218122" lon="-80.3549120016396"></trkpt>
@@ -10898,7 +10920,7 @@
       <st:id>ski-across</st:id>
       <st:color>#212121</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.520133109763265" lon="-80.34701767377555"></trkpt>
@@ -10986,7 +11008,7 @@
       <st:id>south-ascent</st:id>
       <st:color>#212121</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.514962481334805" lon="-80.33132306300104"></trkpt>
@@ -11426,7 +11448,7 @@
       <st:id>stu-s-line</st:id>
       <st:color>#989898</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.521340020000935" lon="-80.38661998696625"></trkpt>
@@ -11480,7 +11502,7 @@
       <st:id>sweet-steeps</st:id>
       <st:color>#FF9100</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.52603313140571" lon="-80.35126159898937"></trkpt>
@@ -11858,7 +11880,7 @@
       <st:id>the-east-rut</st:id>
       <st:color>#989898</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.52132996171713" lon="-80.3879399690777"></trkpt>
@@ -11945,7 +11967,7 @@
       <st:id>the-glades</st:id>
       <st:color>#FF9100</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.52675422653556" lon="-80.36096457391977"></trkpt>
@@ -12168,7 +12190,7 @@
       <st:id>the-link</st:id>
       <st:color>#388E3C</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.5220482069999" lon="-80.34665490500629"></trkpt>
@@ -12320,7 +12342,7 @@
       <st:id>the-spur</st:id>
       <st:color>#FF9100</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.527110708877444" lon="-80.36231489852071"></trkpt>
@@ -12378,7 +12400,7 @@
       <st:id>the-switchback</st:id>
       <st:color>#FFEA00</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.51906860806048" lon="-80.34593892283738"></trkpt>
@@ -12756,7 +12778,7 @@
       <st:id>the-west-rut</st:id>
       <st:color>#989898</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.52094003558159" lon="-80.38671000860631"></trkpt>
@@ -12860,7 +12882,7 @@
       <st:id>to-bench</st:id>
       <st:color>#212121</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.51240583322942" lon="-80.36354192532599"></trkpt>
@@ -12880,7 +12902,7 @@
       <st:id>to-bruce-trail</st:id>
       <st:color>#212121</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.51541141606867" lon="-80.36471178755164"></trkpt>
@@ -13236,7 +13258,7 @@
       <st:id>to-craigleith-north-lodge</st:id>
       <st:color>#212121</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.518694104626775" lon="-80.34590346738696"></trkpt>
@@ -13304,7 +13326,7 @@
       <st:id>to-crossover</st:id>
       <st:color>#2962FF</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.525055130943656" lon="-80.36752374842763"></trkpt>
@@ -13364,7 +13386,7 @@
       <st:id>to-east-rut</st:id>
       <st:color>#989898</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.524950021877885" lon="-80.39124000817537"></trkpt>
@@ -13393,7 +13415,7 @@
       <st:id>to-green-trail</st:id>
       <st:color>#989898</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.53483999706805" lon="-80.38985003717244"></trkpt>
@@ -13459,7 +13481,7 @@
       <st:id>to-lookout-bench</st:id>
       <st:color>#212121</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.50955472886562" lon="-80.36344327032566"></trkpt>
@@ -13525,7 +13547,7 @@
       <st:id>to-red-trail</st:id>
       <st:color>#989898</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.530300023034215" lon="-80.38916003890336"></trkpt>
@@ -13562,7 +13584,7 @@
       <st:id>to-river</st:id>
       <st:color>#212121</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.52313391491771" lon="-80.34829624928534"></trkpt>
@@ -13788,7 +13810,7 @@
       <st:id>to-south</st:id>
       <st:color>#212121</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.52321270480752" lon="-80.34830706194043"></trkpt>
@@ -13864,7 +13886,7 @@
       <st:id>to-steeps</st:id>
       <st:color>#212121</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.528182754293084" lon="-80.3548480477184"></trkpt>
@@ -13894,7 +13916,7 @@
       <st:id>to-sweet-steeps</st:id>
       <st:color>#212121</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.52979207970202" lon="-80.35640523768961"></trkpt>
@@ -13991,7 +14013,7 @@
       <st:id>to-trailhead</st:id>
       <st:color>#212121</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.5351911149919" lon="-80.37924516946077"></trkpt>
@@ -14059,7 +14081,7 @@
       <st:id>top-traverse</st:id>
       <st:color>#212121</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.50795244425535" lon="-80.33673718571663"></trkpt>
@@ -14632,7 +14654,7 @@
       <st:id>woodpecker</st:id>
       <st:color>#FF9100</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.52377965673804" lon="-80.36702552810311"></trkpt>
@@ -14745,7 +14767,7 @@
       <st:id>yellow-trail</st:id>
       <st:color>#FFEA00</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>true</st:showDistance>
+      <st:showDistance>false</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.53226423822343" lon="-80.38186979480088"></trkpt>
