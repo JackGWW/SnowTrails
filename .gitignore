@@ -38,3 +38,6 @@ pc-api-7156336600593486586-385-84e9e682a380.json
 
 # Recording data
 data/recordings/**
+
+# Web editor autosave (ephemeral, restored on next launch)
+data/Trails.draft.gpx
