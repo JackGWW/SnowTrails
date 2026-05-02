@@ -38,4 +38,4 @@ jobs:
         run: yarn install --immutable
 
       - name: Build preview (iOS + Android)
-        run: eas build --profile preview --environment preview --platform all --non-interactive --no-wait
+        run: eas build --profile preview --platform all --non-interactive --no-wait
