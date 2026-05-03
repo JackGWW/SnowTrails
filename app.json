@@ -15,7 +15,7 @@
       "url": "https://u.expo.dev/f342101d-f80c-4515-a297-523366dad004"
     },
     "runtimeVersion": {
-      "policy": "appVersion"
+      "policy": "fingerprint"
     },
     "assetBundlePatterns": [
       "**/*"
