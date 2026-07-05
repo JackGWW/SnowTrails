@@ -59,6 +59,7 @@
       "@rnmapbox/maps",
       "expo-image",
       "expo-status-bar",
+      "@react-native-vector-icons/ionicons",
       [
         "expo-splash-screen",
         {
