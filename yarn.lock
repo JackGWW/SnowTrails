@@ -2446,9 +2446,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@rnmapbox/maps@npm:10.2.7":
-  version: 10.2.7
-  resolution: "@rnmapbox/maps@npm:10.2.7"
+"@rnmapbox/maps@npm:10.3.2":
+  version: 10.3.2
+  resolution: "@rnmapbox/maps@npm:10.3.2"
   dependencies:
     "@turf/along": "npm:6.5.0"
     "@turf/distance": "npm:6.5.0"
@@ -2462,7 +2462,7 @@ __metadata:
     mapbox-gl: ^2.9.0
     react: ">=17.0.0"
     react-dom: ">= 17.0.0"
-    react-native: ">=0.69"
+    react-native: ">=0.79"
   peerDependenciesMeta:
     expo:
       optional: true
@@ -2470,7 +2470,7 @@ __metadata:
       optional: true
     react-dom:
       optional: true
-  checksum: 10c0/e90846930221f5a28d696a5c8c89a8f90115f3c72bdd598e8ae3581c83baf036205ff7b023699a76cf9f1a19211e7f5a8e9c60c47579b062691ce0b9e9ce938c
+  checksum: 10c0/72049d0d2f0655dc594cfc4b313b9ac2957c32806c6a8f3f0bdbf29e0bb0ff1da2b62ee94df5e380c82336eeedd4b33c8bf49cad1d92f300ad92dc7deefdbeb5
   languageName: node
   linkType: hard
 
@@ -6265,7 +6265,7 @@ __metadata:
     "@react-native/babel-preset": "npm:^0.82.1"
     "@react-navigation/bottom-tabs": "npm:^6.6.1"
     "@react-navigation/native": "npm:^6.1.18"
-    "@rnmapbox/maps": "npm:10.2.7"
+    "@rnmapbox/maps": "npm:10.3.2"
     "@sentry/react-native": "npm:~7.11.0"
     "@types/react": "npm:~19.2.10"
     "@types/react-dom": "npm:~19.2.0"

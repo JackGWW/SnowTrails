@@ -13,7 +13,7 @@
     "@react-native-vector-icons/ionicons": "^13.1.2",
     "@react-navigation/bottom-tabs": "^6.6.1",
     "@react-navigation/native": "^6.1.18",
-    "@rnmapbox/maps": "10.2.7",
+    "@rnmapbox/maps": "10.3.2",
     "@sentry/react-native": "~7.11.0",
     "buffer": "^6.0.3",
     "expo": "^57.0.0",
