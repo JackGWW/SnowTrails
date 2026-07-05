@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, TouchableHighlight, Text, StyleSheet, Animated } from 'react-native';
 import PropTypes from 'prop-types';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from "@react-native-vector-icons/ionicons/static";
 import { LocationMode } from '../../utils/constants';
 
 /**

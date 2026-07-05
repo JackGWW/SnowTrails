@@ -2,7 +2,7 @@ import React, { useMemo, useRef, useState, useCallback } from 'react';
 import { StyleSheet, View, Text, Pressable, Animated, Dimensions } from 'react-native';
 import PropTypes from 'prop-types';
 import { Swipeable } from 'react-native-gesture-handler';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from "@react-native-vector-icons/ionicons/static";
 import {
   formatDistance,
   formatElevation,
