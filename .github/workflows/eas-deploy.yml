@@ -10,6 +10,7 @@ on:
       - "cloudflare-workers/**"
       - "data/*"
       - "data/heatmap/**"
+      - "evals/**"
       - "scripts/**"
       - "web-editor/**"
   workflow_dispatch:

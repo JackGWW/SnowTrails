@@ -1,8 +1,7 @@
 import type { Coordinate, LocationSample, RecordingSession, RecordingStats } from '../types';
-import { createElevationGainAccumulator } from '../utils/elevationGain';
-import { distanceBetween } from '../utils/geo';
-import { GPSFilter } from './GPSFilter';
 import type { RecordingStore } from './RecordingStore';
+import type { TerrainLookup } from './TerrainModel';
+import { TrackProcessor } from './TrackProcessor';
 
 /**
  * After an unexpected exit, an active recording carries on if its last point is this recent. Any
@@ -42,6 +41,7 @@ export interface RecorderDependencies {
   };
   createId: () => string;
   reportError: (error: unknown, operation: string) => void;
+  terrainHeightAt?: TerrainLookup;
   now?: () => number;
 }
 
@@ -64,8 +64,7 @@ export function getElapsedSeconds(session: RecordingSession, now: number): numbe
 export class Recorder {
   private state = IDLE;
   private readonly subscribers = new Set<() => void>();
-  private filter = new GPSFilter();
-  private gain = createElevationGainAccumulator();
+  private track: TrackProcessor;
 
   /** How many of `state.coordinates` are on disk. */
   private savedCount = 0;
@@ -80,6 +79,7 @@ export class Recorder {
 
   constructor(private readonly deps: RecorderDependencies) {
     this.now = deps.now ?? Date.now;
+    this.track = new TrackProcessor({ terrainHeightAt: deps.terrainHeightAt });
     this.ready = this.exclusive(() => this.restoreOnce());
   }
 
@@ -139,7 +139,14 @@ export class Recorder {
 
     const { session, coordinates } = restored;
     this.savedCount = coordinates.length;
-    this.filter.reset(coordinates.at(-1));
+    this.track = new TrackProcessor({
+      terrainHeightAt: this.deps.terrainHeightAt,
+      continueFrom: {
+        distance: session.distance,
+        elevationGain: session.elevationGain,
+        lastPoint: coordinates.at(-1) ?? null,
+      },
+    });
     this.setState({ session, coordinates, currentPosition: null, wasRecovered: true });
 
     if (session.status === 'paused') {
@@ -176,8 +183,7 @@ export class Recorder {
       if (!(await this.deps.tracker.startTracking())) return 'tracking-failed';
 
       const now = this.now();
-      this.filter = new GPSFilter();
-      this.gain = createElevationGainAccumulator();
+      this.track = new TrackProcessor({ terrainHeightAt: this.deps.terrainHeightAt });
       this.savedCount = 0;
       this.reportedSaveFailure = false;
       // From here on, restoring would replace this recording with an older one.
@@ -225,7 +231,7 @@ export class Recorder {
       if (!(await this.deps.tracker.startTracking())) return false;
 
       // Continue from the last recorded point, so that moving while paused isn't seen as a GPS jump.
-      this.filter.reset(this.state.coordinates.at(-1));
+      this.track.resume(this.state.coordinates.at(-1));
       const now = this.now();
       this.updateSession({ status: 'recording', stretchStartedAt: now, lastActivityAt: now });
       await this.save();
@@ -241,22 +247,20 @@ export class Recorder {
     const added: Coordinate[] = [];
     let { currentPosition } = this.state;
     let { distance, elevationGain } = session;
-    let last = this.state.coordinates.at(-1);
 
     for (const sample of samples) {
-      const { displayCoordinate, recordedCoordinate } = this.filter.processSample(sample);
-      currentPosition = displayCoordinate ?? currentPosition;
-      if (!recordedCoordinate) continue;
-      if (last) {
-        distance += distanceBetween(last, recordedCoordinate);
-        elevationGain += this.gain.add(last, recordedCoordinate);
-      }
-      last = recordedCoordinate;
-      added.push(recordedCoordinate);
+      const result = this.track.process(sample);
+      currentPosition = result.displayCoordinate ?? currentPosition;
+      if (result.recordedCoordinate) added.push(result.recordedCoordinate);
+      ({ distance, elevationGain } = result);
     }
 
     if (added.length === 0) {
-      this.setState({ ...this.state, currentPosition });
+      this.setState({
+        ...this.state,
+        session: { ...session, distance, elevationGain },
+        currentPosition,
+      });
       return;
     }
     this.setState({

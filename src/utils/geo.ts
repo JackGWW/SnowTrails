@@ -4,6 +4,9 @@ const EARTH_RADIUS_METERS = 6371000;
 
 export const toRadians = (degrees: number) => degrees * (Math.PI / 180);
 
+/** Metres per degree of latitude. */
+export const METERS_PER_DEGREE = EARTH_RADIUS_METERS * toRadians(1);
+
 /** Great-circle distance in metres (haversine). */
 export function distanceBetween(a: LatLng, b: LatLng): number {
   const dLat = toRadians(b.latitude - a.latitude);

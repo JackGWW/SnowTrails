@@ -1,6 +1,7 @@
 import { sampleAt, START_TIME } from '../test/fixtures';
 import { getElapsedSeconds, Recorder } from './Recorder';
 import { RecordingStore } from './RecordingStore';
+import type { TerrainLookup } from './TerrainModel';
 
 const HOUR = 60 * 60 * 1000;
 
@@ -14,6 +15,7 @@ function createPhone() {
     canTrack: true,
     trackingDelay: 0,
     errors: [] as string[],
+    terrainHeightAt: undefined as TerrainLookup | undefined,
     store: null as unknown as RecordingStore,
     /** Starts the app. Anything held only in memory by an earlier launch is gone. */
     async launch() {
@@ -32,6 +34,7 @@ function createPhone() {
         },
         createId: () => `id-${ids++}`,
         reportError: (_error, operation) => phone.errors.push(operation),
+        terrainHeightAt: phone.terrainHeightAt,
         now: () => phone.now,
       });
       await recorder.ready;
@@ -72,7 +75,8 @@ test('records, pauses, resumes and saves', async () => {
   expect(route.startedAt).toBe(START_TIME);
   expect(route.stats.elapsedTime).toBe(205);
   expect(route.stats.distance).toBeGreaterThan(190);
-  expect(route.stats.distance).toBeLessThanOrEqual(200);
+  // Smoothing can overshoot by a fraction of a millimetre.
+  expect(route.stats.distance).toBeLessThan(200.01);
   expect(recorder.getState().session).toBeNull();
 
   const [summary] = await phone.store.listRecordings();
@@ -96,6 +100,23 @@ test('a killed app carries on with the same recording', async () => {
   const route = await after.finish('Recovered');
   expect(route.coordinates.slice(0, coordinates.length)).toEqual(coordinates);
   expect(route.stats.distance).toBeGreaterThan(190);
+});
+
+test('climb comes from the terrain and carries on after the app is killed', async () => {
+  const phone = createPhone();
+  // Rises 1 m for every 5 m walked north. The phone's own altitude stays at 300 m.
+  phone.terrainHeightAt = (latitude) => 200 + (latitude - 44.5) * 111_195 * 0.2;
+  const before = await phone.launch();
+  await before.start();
+  await phone.walk(before, 0, 200);
+
+  const after = await phone.launch();
+  await after.reconnect();
+  await phone.walk(after, 205, 400);
+  const { stats, coordinates } = await after.finish('Hill');
+  expect(stats.elevationGain).toBeGreaterThan(75);
+  expect(stats.elevationGain).toBeLessThanOrEqual(80);
+  expect(coordinates.at(-1)).toMatchObject({ rawAltitude: 300 });
 });
 
 test('locations delivered before the recording is restored are not lost', async () => {

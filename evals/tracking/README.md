@@ -1,0 +1,35 @@
+# Tracking eval bench
+
+Scores the app's real distance and climb code (`src/services/TrackProcessor.ts`) against surveyed ground.
+Run it before and after changing anything in `GPSFilter`, `ElevationTracker` or `TrackProcessor`.
+
+```bash
+node evals/tracking/build_terrain.mjs                # once: downloads ~43 MB of LiDAR to data/dem
+node evals/tracking/run.mjs                          # the scoreboard (--details for each recording)
+node evals/tracking/noise.mjs                        # how noisy the phones are
+yarn test src/services                               # fast unit tests, no data needed
+```
+
+Recordings come from `data/recordings` (`data/download_recordings.py`). They are people's real location
+history: keep them out of git. From a worktree, pass `--recordings` and `--terrain` paths.
+Without recordings, the simulated sets still run.
+
+## What it is compared against
+
+- **Real recordings** at least 90% on surveyed trails are matched to those trails. True distance is the length
+  of that path; true climb is LiDAR height along it (8 m smoothing, dips under 2 m ignored).
+- **Simulated hikes** follow trails with exact known totals, plus the drifting error measured by `noise.mjs`,
+  stops and signal loss. App 2.2.3 is as wrong on them (+76% climb) as on real ones (+77% and +89%).
+- Every second recording is **held out**. Tune on the tuning half only.
+
+## Limits
+
+- The terrain method and the reference both use this LiDAR, so real-recording climb scores favour it. The
+  independent checks are the simulated hikes, where position is wrong but truth is exact, and the "phone
+  altitude only" row, which uses no terrain and still agrees with the reference.
+- App recordings up to 2.2.3 were already thinned and smoothed by the old filter, so replaying them is not
+  quite the same as replaying raw GPS. Newer uploads also carry `st:rawEle` and `st:verticalAccuracy`.
+- Walks off the surveyed trails are not scored.
+
+`build_app_terrain.mjs` turns the LiDAR into the ~10 m grid the app bundles (`data/json/park_terrain.json`).
+Terrain: NRCan HRDEM. Contains information licensed under the Open Government Licence – Canada.

@@ -5,10 +5,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Sentry from '@sentry/react-native';
 import * as Crypto from 'expo-crypto';
+import parkTerrain from '../../data/json/park_terrain.json';
 import { importLegacyRecordings } from './legacyRecordings';
 import * as tracker from './LocationTracker';
 import { Recorder } from './Recorder';
 import { RecordingStore } from './RecordingStore';
+import { createTerrainLookup } from './TerrainModel';
 
 export function reportRecordingError(error: unknown, operation: string) {
   Sentry.captureException(error, { tags: { service: 'recording', operation } });
@@ -30,6 +32,7 @@ export const recorder = new Recorder({
   tracker,
   createId: () => Crypto.randomUUID(),
   reportError: reportRecordingError,
+  terrainHeightAt: createTerrainLookup(parkTerrain),
 });
 
 tracker.subscribeToLocationUpdates(recorder.handleLocations);
