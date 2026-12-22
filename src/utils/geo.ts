@@ -1,0 +1,50 @@
+import type { LatLng } from '../types';
+
+const EARTH_RADIUS_METERS = 6371000;
+
+export const toRadians = (degrees: number) => degrees * (Math.PI / 180);
+
+/** Great-circle distance in metres (haversine). */
+export function distanceBetween(a: LatLng, b: LatLng): number {
+  const dLat = toRadians(b.latitude - a.latitude);
+  const dLon = toRadians(b.longitude - a.longitude);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRadians(a.latitude)) *
+      Math.cos(toRadians(b.latitude)) *
+      Math.sin(dLon / 2) ** 2;
+  return EARTH_RADIUS_METERS * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+}
+
+/** Initial compass bearing from one point to another, 0-360 degrees. */
+export function bearingBetween(start: LatLng, end: LatLng): number {
+  const lat1 = toRadians(start.latitude);
+  const lat2 = toRadians(end.latitude);
+  const dLon = toRadians(end.longitude - start.longitude);
+  const y = Math.sin(dLon) * Math.cos(lat2);
+  const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
+export interface Bounds {
+  /** [longitude, latitude] */
+  northEast: [number, number];
+  /** [longitude, latitude] */
+  southWest: [number, number];
+}
+
+export function getBoundsFromCoordinates(coordinates: LatLng[]): Bounds | null {
+  if (coordinates.length === 0) return null;
+
+  let minLat = Infinity;
+  let maxLat = -Infinity;
+  let minLon = Infinity;
+  let maxLon = -Infinity;
+  for (const { latitude, longitude } of coordinates) {
+    minLat = Math.min(minLat, latitude);
+    maxLat = Math.max(maxLat, latitude);
+    minLon = Math.min(minLon, longitude);
+    maxLon = Math.max(maxLon, longitude);
+  }
+  return { northEast: [maxLon, maxLat], southWest: [minLon, minLat] };
+}

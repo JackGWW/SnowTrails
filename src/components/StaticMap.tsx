@@ -1,0 +1,105 @@
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Image } from 'expo-image';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { clampOffset, getFitScale } from '../utils/zoom';
+
+const MAP_WIDTH = 799;
+const MAP_HEIGHT = 507;
+const INITIAL_SCALE = 1.3;
+const DOUBLE_TAP_SCALE = 3;
+const MAX_SCALE = 8;
+
+/** The printed trail map, with pinch, pan and double-tap to zoom. */
+export default function StaticMap() {
+  const [viewport, setViewport] = useState({ width: 0, height: 0 });
+  const scale = useSharedValue(INITIAL_SCALE);
+  const x = useSharedValue(0);
+  const y = useSharedValue(0);
+  const startScale = useSharedValue(INITIAL_SCALE);
+
+  const minScale = getFitScale(MAP_WIDTH, MAP_HEIGHT, viewport.width, viewport.height);
+
+  /** Moves and zooms, keeping the map on screen. Offsets are from the centre of the viewport. */
+  const moveTo = (newX: number, newY: number, newScale: number, animated: boolean) => {
+    'worklet';
+    const clampedX = clampOffset(newX, MAP_WIDTH * newScale, viewport.width);
+    const clampedY = clampOffset(newY, MAP_HEIGHT * newScale, viewport.height);
+    x.set(animated ? withTiming(clampedX) : clampedX);
+    y.set(animated ? withTiming(clampedY) : clampedY);
+    scale.set(animated ? withTiming(newScale) : newScale);
+  };
+
+  /** Zooms while keeping the point under the user's fingers where it is. */
+  const zoomAround = (focalX: number, focalY: number, newScale: number, animated: boolean) => {
+    'worklet';
+    const ratio = newScale / scale.get();
+    const fromCenterX = focalX - viewport.width / 2;
+    const fromCenterY = focalY - viewport.height / 2;
+    moveTo(
+      fromCenterX - (fromCenterX - x.get()) * ratio,
+      fromCenterY - (fromCenterY - y.get()) * ratio,
+      newScale,
+      animated
+    );
+  };
+
+  const pan = Gesture.Pan()
+    .averageTouches(true)
+    .onChange((event) => {
+      moveTo(x.get() + event.changeX, y.get() + event.changeY, scale.get(), false);
+    });
+
+  const pinch = Gesture.Pinch()
+    .onStart(() => {
+      startScale.set(scale.get());
+    })
+    .onUpdate((event) => {
+      const target = Math.min(MAX_SCALE, Math.max(minScale, startScale.get() * event.scale));
+      zoomAround(event.focalX, event.focalY, target, false);
+    });
+
+  const doubleTap = Gesture.Tap()
+    .numberOfTaps(2)
+    .onEnd((event) => {
+      const isZoomedIn = scale.get() > INITIAL_SCALE * 1.5;
+      zoomAround(event.x, event.y, isZoomedIn ? INITIAL_SCALE : DOUBLE_TAP_SCALE, true);
+    });
+
+  const imageStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: x.get() }, { translateY: y.get() }, { scale: scale.get() }],
+  }));
+
+  return (
+    <GestureDetector gesture={Gesture.Simultaneous(pan, pinch, doubleTap)}>
+      <View
+        style={styles.container}
+        onLayout={({ nativeEvent }) => setViewport(nativeEvent.layout)}
+      >
+        <Animated.View style={imageStyle}>
+          <Image
+            style={styles.map}
+            source={require('../../assets/trailMap.png')}
+            // The image is larger than its layout size, so keep the detail for zooming in.
+            allowDownscaling={false}
+            accessibilityLabel="Trail map"
+          />
+        </Animated.View>
+      </View>
+    </GestureDetector>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  map: {
+    width: MAP_WIDTH,
+    height: MAP_HEIGHT,
+  },
+});

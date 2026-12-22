@@ -1,0 +1,10 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "allowJs": false,
+    "types": ["jest", "node"]
+  },
+  "include": ["App.tsx", "jest.setup.ts", "src/**/*.ts", "src/**/*.tsx"]
+}
