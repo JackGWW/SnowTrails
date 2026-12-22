@@ -1,8 +1,9 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Animated } from 'react-native';
+import { Alert, Animated } from 'react-native';
 import { recorder } from '../../services/recording';
 import { uploadRecording } from '../../services/RecordingUploadService';
 import { sampleAt } from '../../test/fixtures';
+import { showToast } from '../map';
 import RecordingPanel from './RecordingPanel';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -84,4 +85,19 @@ test('a failed save keeps the route, so it can be saved again', async () => {
   expect(uploadRecording).toHaveBeenCalledTimes(1);
   expect(recorder.getState().session).toBeNull();
   expect(screen.getByRole('button', { name: 'Record' })).toBeTruthy();
+});
+
+test('a failed delete says so and keeps the recording', async () => {
+  await renderPanel();
+  await press('Record');
+  await press('Pause recording');
+
+  jest.spyOn(recorder, 'discard').mockRejectedValueOnce(new Error('locked'));
+  const alert = jest.spyOn(Alert, 'alert');
+  await press('Delete recording');
+  const confirm = alert.mock.lastCall?.[2]?.find(({ text }) => text === 'Delete');
+  await act(async () => confirm?.onPress?.());
+
+  expect(showToast).toHaveBeenCalledWith('error', 'Could not delete your recording', expect.any(String));
+  expect(recorder.getState().session?.status).toBe('paused');
 });

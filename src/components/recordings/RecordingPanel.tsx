@@ -73,8 +73,13 @@ export default function RecordingPanel({
         text: 'Delete',
         style: 'destructive',
         onPress: async () => {
-          const route = await recorder.discard();
-          if (route) void uploadRecording(route);
+          try {
+            const route = await recorder.discard();
+            if (route) void uploadRecording(route);
+          } catch (error) {
+            reportRecordingError(error, 'discard');
+            showToast('error', 'Could not delete your recording', 'Please try again');
+          }
         },
       },
     ]);

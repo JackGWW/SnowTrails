@@ -227,6 +227,20 @@ test('a discarded recording does not come back', async () => {
   expect(await phone.store.listRecordings()).toEqual([]);
 });
 
+test('a recording that fails to delete is still there to delete again', async () => {
+  const phone = createPhone();
+  const recorder = await phone.launch();
+  await recorder.start();
+  await phone.walk(recorder, 0, 50);
+
+  jest.spyOn(phone.store, 'deleteRecording').mockRejectedValueOnce(new Error('locked'));
+  await expect(recorder.discard()).rejects.toThrow('locked');
+  expect(recorder.getState().session?.status).toBe('paused');
+
+  await recorder.discard();
+  expect((await phone.launch()).getState().session).toBeNull();
+});
+
 test('starting twice at once makes one recording', async () => {
   const phone = createPhone();
   const recorder = await phone.launch();

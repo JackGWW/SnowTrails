@@ -283,20 +283,16 @@ export class Recorder {
     });
   }
 
-  /** Throws the recording away. */
+  /** Throws the recording away. If this rejects, the recording is still here. */
   discard(): Promise<FinishedRoute | null> {
     return this.exclusive(async () => {
       await this.pauseAt(this.now());
       const { session } = this.state;
       if (!session) return null;
 
-      try {
-        await this.inOrder(async () => {
-          await (await this.deps.openStore()).deleteRecording(session.id);
-        });
-      } catch (error) {
-        this.deps.reportError(error, 'discard');
-      }
+      await this.inOrder(async () => {
+        await (await this.deps.openStore()).deleteRecording(session.id);
+      });
       return this.clear();
     });
   }
