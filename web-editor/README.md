@@ -6,8 +6,8 @@ Local web UI for editing the master `data/Trails.gpx` by tracing GPS recordings.
 
 ```bash
 cd web-editor
-npm install
-npm run dev
+yarn install
+yarn dev
 ```
 
 This starts:
@@ -39,7 +39,7 @@ The original file is never overwritten until you click **Save**. Save is atomic 
 
 - `src/state/store.js` — zustand store. Single source of truth. Every mutation pushes a snapshot to the undo stack.
 - `src/lib/gpx.js` — parse/serialize the v1 GPX schema. Round-trip safe.
-- `src/map/MapView.jsx` — MapLibre + Mapbox GL Draw. Sources: one per recording season, one for master tracks, one for master markers.
+- `src/map/MapView.jsx` — MapLibre. Sources: one per recording season, one for master tracks, one for master markers.
 - `server/index.js` — minimal Express. Endpoints: `GET/PUT /api/master`, `GET /api/recordings`, `GET/PUT/DELETE /api/draft`, `GET /api/diff`.
 
 ## After editing

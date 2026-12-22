@@ -10,9 +10,6 @@
     "dev:server": "node --watch server/index.js"
   },
   "dependencies": {
-    "@mapbox/mapbox-gl-draw": "^1.4.3",
-    "@turf/distance": "^7.1.0",
-    "@turf/helpers": "^7.1.0",
     "express": "^4.21.2",
     "fast-xml-parser": "^4.5.0",
     "maplibre-gl": "^4.7.1",

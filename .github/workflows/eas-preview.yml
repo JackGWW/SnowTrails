@@ -4,6 +4,15 @@ on:
   pull_request:
     types: [opened, synchronize, reopened]
     branches: [master]
+    # Skip changes that can't affect the app. data/json is bundled into it, so that isn't listed.
+    paths-ignore:
+      - "**.md"
+      - ".claude/**"
+      - "cloudflare-workers/**"
+      - "data/*"
+      - "data/heatmap/**"
+      - "scripts/**"
+      - "web-editor/**"
 
 concurrency:
   group: eas-preview-${{ github.event.pull_request.number }}
@@ -18,18 +27,18 @@ jobs:
       pull-requests: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Enable corepack
         run: corepack enable
 
       - name: Setup EAS
-        uses: expo/expo-github-action@v8
+        uses: expo/expo-github-action@fff17c9d151baaa36bea7a3c408ba2345fd38b7e # 9.0.3
         with:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}

@@ -2,12 +2,17 @@ name = "snowtrails-upload"
 main = "src/index.js"
 compatibility_date = "2025-01-15"
 
-# R2 bucket binding
+# Add the API key with: wrangler secret put API_KEY
+
 [[r2_buckets]]
 binding = "SNOWTRAILS_BUCKET"
 bucket_name = "snowtrails"
 
-# Environment variables
-# Add secrets via: wrangler secret put API_KEY
-[vars]
-ALLOWED_ORIGINS = "*"
+# Counted per IP address in each Cloudflare location. Needs Wrangler 4.36 or later.
+[[ratelimits]]
+name = "UPLOAD_LIMITER"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 20
+  period = 60

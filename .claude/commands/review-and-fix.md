@@ -1,5 +1,5 @@
 ---
-allowed-tools: Read, Edit, Write, Glob, Grep, Agent, Bash(git diff:*), Bash(git status:*), Bash(git log:*), Bash(cd website && npm run check:*), Bash(cd app && yarn check:*), Bash(ls:*)
+allowed-tools: Read, Edit, Write, Glob, Grep, Agent, Bash(git diff:*), Bash(git status:*), Bash(git log:*), Bash(yarn check:*), Bash(ls:*)
 description: Review changed code with sub-agents, fix real issues, and iterate until clean
 argument-hint: "[max-iterations]"
 ---
@@ -24,16 +24,13 @@ git diff --name-only
 If there are no changes at all, tell the user and stop.
 
 Categorize changed files:
-- **Website files**: anything under `website/`
-- **App files**: anything under `app/`
-- **Supabase files**: anything under `supabase/`
+- **App files**: `App.tsx` and anything under `src/`
+- **Worker files**: anything under `cloudflare-workers/`
+- **Data files**: anything under `data/` or `web-editor/`
 - **Test files**: files matching `*.test.*`, `*.spec.*`, or under `tests/`/`__tests__/`
 - **Type files**: files matching `*types*`, `*.d.ts`
 
-Read the relevant module-level `CLAUDE.md` files so you can evaluate findings against project conventions:
-- `website/CLAUDE.md` if website files changed
-- `app/CLAUDE.md` if app files changed
-- `supabase/CLAUDE.md` if supabase files changed
+Read `CLAUDE.md` so you can evaluate findings against project conventions.
 
 Note: Do NOT read the full diff into your own context. The sub-agents will read the diffs themselves using their tools. You only need the file list to decide which agents to launch and how to scope them.
 
@@ -47,7 +44,7 @@ Always launch:
 - **code-reviewer** (subagent_type: `pr-review-toolkit:code-reviewer`) — general code quality, CLAUDE.md compliance, bugs
 
 Conditionally launch based on changed files:
-- **silent-failure-hunter** (subagent_type: `pr-review-toolkit:silent-failure-hunter`) — if any code files changed (not just docs/SQL)
+- **silent-failure-hunter** (subagent_type: `pr-review-toolkit:silent-failure-hunter`) — if any code files changed (not just docs)
 - **type-design-analyzer** (subagent_type: `pr-review-toolkit:type-design-analyzer`) — if type files or files with new type definitions changed
 - **comment-analyzer** (subagent_type: `pr-review-toolkit:comment-analyzer`) — if files with significant new comments or docstrings were added
 - **pr-test-analyzer** (subagent_type: `pr-review-toolkit:pr-test-analyzer`) — if test files changed or new functionality was added without tests
@@ -60,19 +57,15 @@ After reading the diff, identify whether the changes involve concerns that the s
 
 | Change involves | Ad-hoc agent focus |
 |---|---|
-| SQL migrations, RLS policies, triggers | **SQL correctness reviewer** — validate migration safety, RLS policy logic, index usage, backward compatibility, trigger edge cases |
-| Supabase Edge Functions (Deno) | **Edge Function reviewer** — Deno API correctness, proper use of Supabase client, secrets handling, response format |
-| Complex business logic / state machines | **Business logic reviewer** — state transition completeness, invariant preservation, race conditions |
-| Auth / permissions / token handling | **Security reviewer** — auth bypass vectors, token leakage, privilege escalation, OWASP concerns |
-| React Native screens / navigation | **Mobile UX reviewer** — navigation flow correctness, platform differences (iOS/Android), accessibility |
-| Performance-sensitive code paths | **Performance reviewer** — unnecessary re-renders, N+1 queries, missing indexes, unbounded loops |
-| Cron jobs / scheduled tasks | **Reliability reviewer** — idempotency, failure recovery, overlapping execution, timezone handling |
-| Data model changes (new tables/columns) | **Data model reviewer** — normalization, naming consistency, migration rollback safety, seed data coverage |
+| `RecordingStore` or its SQL | **Data safety reviewer**: could a recording be lost or damaged, including by a crash or an app update? |
+| `Recorder`, `LocationTracker` or `GPSFilter` | **GPS reviewer**: background tracking, pause and resume, relaunching mid-recording, iOS and Android differences |
+| The upload Worker | **Security reviewer**: what could someone do with the public API key? |
+| Screens and gestures | **Mobile UX reviewer**: platform differences, accessibility |
 
 You are not limited to the table above — use your judgment. If the changes have a clear specialty concern, create an ad-hoc agent for it. If the standard agents already cover everything, don't force extra agents.
 
 **How to brief an ad-hoc agent:**
-- Give it a clear, narrow mandate (e.g., "Review these SQL migrations for safety and correctness")
+- Give it a clear, narrow mandate (e.g., "Check that a recording survives the app being killed")
 - Include the relevant changed file list (scoped to its domain — see below)
 - Include relevant CLAUDE.md conventions
 - Tell it to focus ONLY on its specialty — not general code quality (the code-reviewer handles that)
@@ -88,11 +81,11 @@ Every agent prompt (standard and ad-hoc) must include:
 
 1. **The list of changed files relevant to that agent's focus.** Scope the file list:
    - code-reviewer: all changed files
-   - silent-failure-hunter: code files only (not `.sql`, not docs)
+   - silent-failure-hunter: code files only (not docs)
    - type-design-analyzer: type files and files containing new type definitions
    - comment-analyzer: files with significant new comments
    - pr-test-analyzer: test files and the source files they cover
-   - Ad-hoc agents: only the files matching their domain (e.g., SQL reviewer gets only `.sql` files)
+   - Ad-hoc agents: only the files matching their domain
 
 2. **Instructions to read files and diffs using tools.** Tell each agent:
    - Use `git diff HEAD -- <file>` or `git diff -- <file>` to see what changed in specific files
@@ -136,9 +129,7 @@ For each finding classified as **FIX**, apply a minimal targeted fix:
 - Do not refactor surrounding code
 - Do not add unrelated improvements
 
-After all fixes are applied, run local checks:
-- If website files were changed: `cd website && npm run check`
-- If app files were changed: `cd app && yarn check`
+After all fixes are applied, run `yarn check`.
 
 If checks fail, fix the failures before proceeding.
 
@@ -190,7 +181,7 @@ Print a summary:
 ### Review Agents Used
 - code-reviewer: N findings (X fixed, Y skipped)
 - silent-failure-hunter: N findings (X fixed, Y skipped)
-- [ad-hoc] SQL correctness reviewer: N findings (X fixed, Y skipped)
+- [ad-hoc] Data safety reviewer: N findings (X fixed, Y skipped)
 
 ### Remaining Suggestions (optional, nice-to-have)
 - file.ts:10 — cosmetic naming suggestion

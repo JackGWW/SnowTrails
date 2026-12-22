@@ -33,7 +33,7 @@ import argparse
 import json
 import os
 
-# Map boundaries from LiveMap.js
+# Map boundaries from src/utils/mapConfig.ts
 BOUNDS = {
     'north': 44.539,
     'south': 44.507,

@@ -13,7 +13,16 @@ Download on [iOS](https://apps.apple.com/ca/app/snowtrails/id1553018641) or [And
 </p>
 
 # Technical Details
-Built with Expo and react-native.
+Built with Expo and React Native.
+
+```bash
+corepack enable
+yarn install
+yarn ios      # or yarn android
+yarn check    # types, lint and tests
+```
+
+[CLAUDE.md](CLAUDE.md) describes how the code is organised.
 
 # Support 
 If you encounter any issues while using this app, please either contact the developer directly or file an issue on the GitHub code repository.

@@ -3,6 +3,15 @@ name: EAS Deploy
 on:
   push:
     branches: [master]
+    # Skip changes that can't affect the app. data/json is bundled into it, so that isn't listed.
+    paths-ignore:
+      - "**.md"
+      - ".claude/**"
+      - "cloudflare-workers/**"
+      - "data/*"
+      - "data/heatmap/**"
+      - "scripts/**"
+      - "web-editor/**"
   workflow_dispatch:
     inputs:
       platform:
@@ -20,16 +29,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  check:
+    uses: ./.github/workflows/check.yml
+
   deploy:
+    needs: check
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Enable corepack
         run: corepack enable
@@ -37,7 +50,7 @@ jobs:
       - name: Install dependencies
         run: yarn install --immutable
 
-      - uses: expo/expo-github-action@v8
+      - uses: expo/expo-github-action@fff17c9d151baaa36bea7a3c408ba2345fd38b7e # 9.0.3
         with:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
@@ -46,7 +59,7 @@ jobs:
       # - Native code changed → triggers EAS Build + auto-submits to stores
       # - JS-only changes → publishes OTA update (no build needed)
       - name: Deploy
-        uses: expo/expo-github-action/continuous-deploy-fingerprint@main
+        uses: expo/expo-github-action/continuous-deploy-fingerprint@fff17c9d151baaa36bea7a3c408ba2345fd38b7e # 9.0.3
         with:
           profile: production
           branch: production

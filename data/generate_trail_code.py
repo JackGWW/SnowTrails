@@ -23,13 +23,12 @@ import json
 import os
 
 import gpxpy
-from calculate_length import get_trail_data
+from trail_stats import Elevations, describe, trail_stats
 
 GPX_FILEPATH = os.environ.get(
     "SNOWTRAILS_GPX", os.path.join(os.path.dirname(__file__), "Trails.gpx")
 )
 JSON_OUTPUT_DIR = os.path.join(os.path.dirname(__file__), "json")
-DISTANCE_CACHE_PATH = os.path.join(os.path.dirname(__file__), "trail_distance_cache.json")
 
 ST_NS = "{https://snowtrails.app/gpx/v1}"
 
@@ -77,35 +76,14 @@ def parse_waypoint(wpt):
     }
 
 
-def update_distance_cache(trail_name, distance_cache):
-    distance_data = get_trail_data(trail_name)
-    distance = distance_data["distance"]
-    elv_gain = distance_data["elevation_data"]["gain"]
-    elv_descent = distance_data["elevation_data"]["descent"]
-
-    distance_cache[trail_name] = {
-        "distance": (
-            f"{round(distance / 1000, 2)}km" if distance > 1000 else f"{int(round(distance, 0))}m"
-        ),
-        "elv_gain": f"{int(round(elv_gain, 0))}m",
-        "elv_descent": f"{int(round(elv_descent, 0))}m",
-    }
-    json.dump(distance_cache, open(DISTANCE_CACHE_PATH, "w"))
-
-
-def trail_description(trail, distance_cache):
+def trail_description(trail, elevations):
     if not trail["showDistance"]:
         return ""
-    cached = distance_cache.get(trail["name"], {})
-    distance = cached.get("distance", "")
-    elv_gain = cached.get("elv_gain", "")
-    elv_descent = cached.get("elv_descent", "")
-    if not distance:
-        return ""
-    return f"{distance}  -  {elv_gain}↑ {elv_descent}↓"
+    points = [(p.latitude, p.longitude) for p in trail["segment"].points]
+    return describe(trail_stats(points, elevations.for_points(points)))
 
 
-def trails_geojson(trails, distance_cache):
+def trails_geojson(trails, elevations):
     features = []
     for trail in trails:
         coords = [[p.longitude, p.latitude] for p in trail["segment"].points]
@@ -115,7 +93,7 @@ def trails_geojson(trails, distance_cache):
             "properties": {
                 "id": trail["id"],
                 "trailName": trail["name"],
-                "trailDescription": trail_description(trail, distance_cache),
+                "trailDescription": trail_description(trail, elevations),
                 "color": trail["color"],
                 "isDotted": trail["isDotted"],
             },
@@ -157,12 +135,6 @@ def main():
     with open(GPX_FILEPATH, "r", encoding="utf-8-sig") as f:
         gpx = gpxpy.parse(f)
 
-    try:
-        distance_cache = json.load(open(DISTANCE_CACHE_PATH, "r"))
-    except (IOError, ValueError):
-        print("Distance cache not found, starting empty")
-        distance_cache = {}
-
     print("\n### PARSING TRAILS ###")
     trails = [parse_track(t) for t in gpx.tracks]
     for t in trails:
@@ -175,7 +147,7 @@ def main():
         print(f"  {w['trailId']} - {w['symbol']}")
 
     print("\n### GENERATING GEOJSON ###")
-    write_json_file(trails_geojson(trails, distance_cache), "all_trails.json")
+    write_json_file(trails_geojson(trails, Elevations()), "all_trails.json")
     write_json_file(markers_geojson(waypoints, trails_by_id), "all_markers.json")
     print("\nDone!")
 

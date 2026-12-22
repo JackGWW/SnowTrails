@@ -39,18 +39,16 @@ Cloudflare Worker that accepts GPX trail recordings from the SnowTrails mobile a
    wrangler deploy
    ```
 
-5. **Update App Configuration**
-   After deployment, update the `.env` file in the main app:
-   ```
-   EXPO_PUBLIC_CLOUDFLARE_UPLOAD_ENDPOINT=https://snowtrails-upload.YOUR_SUBDOMAIN.workers.dev/upload
-   EXPO_PUBLIC_CLOUDFLARE_UPLOAD_API_KEY=<your-generated-api-key>
-   ```
+5. **Update the app**
 
-   **Note**: The `EXPO_PUBLIC_` prefix is required for Expo to bundle these variables into the app at build time.
+   Put the Worker's URL and the API key in `src/services/RecordingUploadService.ts`. Both ship inside
+   the app, so treat the key as public.
 
 ## Testing
 
-Test the worker with curl:
+Run the unit tests with `node --test`.
+
+Test a deployed Worker with curl:
 
 ```bash
 # Generate test GPX content
@@ -71,7 +69,7 @@ curl -X POST https://snowtrails-upload.YOUR_SUBDOMAIN.workers.dev/upload \
   -H "X-API-Key: your-secret-key" \
   -H "Content-Type: application/json" \
   -d '{
-    "filename": "2025/01/1737037200000-test1234.gpx",
+    "filename": "2025/01/1737037200000-a1b2c3d4.gpx",
     "content": "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPGdweCB2ZXJzaW9uPSIxLjEiIGNyZWF0b3I9IlNub3dUcmFpbHMiPgogIDx0cms+CiAgICA8dHJrc2VnPgogICAgICA8dHJrcHQgbGF0PSI0NC41MTkiIGxvbj0iLTgwLjM1MiI+CiAgICAgICAgPGVsZT4yNTA8L2VsZT4KICAgICAgICA8dGltZT4yMDI1LTAxLTE1VDEyOjAwOjAwWjwvdGltZT4KICAgICAgPC90cmtwdD4KICAgIDwvdHJrc2VnPgogIDwvdHJrPgo8L2dweD4K",
     "metadata": {
       "distance": 150.5,
@@ -83,10 +81,8 @@ curl -X POST https://snowtrails-upload.YOUR_SUBDOMAIN.workers.dev/upload \
   }'
 ```
 
-Verify upload in R2:
-```bash
-wrangler r2 object get snowtrails recordings/2025/01/1737037200000-test1234.gpx
-```
+The Worker chooses a new id for each upload, so look for the key it created under
+`recordings/2025/01/` in the Cloudflare dashboard.
 
 ## API
 
@@ -113,20 +109,28 @@ Accepts GPX recording data and uploads to R2.
 }
 ```
 
+Only the timestamp in `filename` is used, as the recording's start time. The Worker replaces the id,
+and uses the current time if the timestamp is before 2020 or in the future.
+
 **Responses:**
 - `200 OK` - Upload successful
 - `400 Bad Request` - Invalid request (bad filename, invalid GPX, etc.)
 - `401 Unauthorized` - Invalid or missing API key
 - `405 Method Not Allowed` - Only POST is allowed
+- `413 Payload Too Large` - The recording is over 10MB
+- `429 Too Many Requests` - Over 20 uploads a minute from one IP address
 - `500 Internal Server Error` - R2 upload failed
 
 ## Security
 
-- API key is stored as a Cloudflare Worker secret (not in code)
-- All requests validated before upload
-- 10MB size limit on GPX files
-- Filename format strictly enforced to prevent path traversal
-- CORS enabled for mobile app access
+The API key only keeps out casual traffic, because anyone can extract it from the app. These protect
+the bucket from someone who has it:
+
+- The Worker creates every storage key, so an upload can't overwrite another recording
+- Uploads are limited to 20 a minute per IP address in each Cloudflare location. The limit is
+  approximate, and people on the same network share it
+- Recordings are limited to 10MB
+- There are no CORS headers, because only the app needs access
 
 ## Monitoring
 

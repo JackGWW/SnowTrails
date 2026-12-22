@@ -27,6 +27,8 @@ from pathlib import Path
 import boto3
 from botocore.config import Config
 
+from recording_dates import is_in_range, month
+
 BUCKET = 'snowtrails'
 PREFIX = 'recordings/'
 LOCAL_DIR = Path(__file__).parent / 'recordings'
@@ -73,10 +75,8 @@ def list_keys(client, since=None):
             if since:
                 # Key format: recordings/YYYY/MM/timestamp-uuid.gpx
                 parts = key[len(PREFIX):].split('/')
-                if len(parts) >= 2:
-                    month_str = f'{parts[0]}/{parts[1]}'
-                    if month_str < since:
-                        continue
+                if len(parts) >= 2 and not is_in_range(parts[0], parts[1], since=since):
+                    continue
             keys.append(key)
     return keys
 
@@ -110,7 +110,7 @@ def download(client, keys, force=False):
 def main():
     parser = argparse.ArgumentParser(description='Download SnowTrails recordings from R2')
     parser.add_argument('--force', action='store_true', help='Re-download existing files')
-    parser.add_argument('--since', metavar='YYYY-MM', help='Only download from this month onwards (e.g. 2025-01)')
+    parser.add_argument('--since', type=month, metavar='YYYY-MM', help='Only download from this month onwards (e.g. 2025-01)')
     args = parser.parse_args()
 
     load_env()
