@@ -1,41 +1,49 @@
 ## Commands
 
-- `yarn start` — Expo dev server (Yarn 4 via corepack).
-- `yarn ios` / `yarn android` — local native build + run.
-- `yarn install` — sync dependencies after `package.json` changes.
-- `npx expo-doctor` — verify native modules before pushing.
-- `eas build --profile {development|preview|production} --platform {ios|android|all}` — signed builds (requires Expo login).
-- Trail data regeneration (Python venv required): `cd data && source venv/bin/activate && python generate_trail_code.py`.
+- `yarn check`: types, lint and tests. Run it before every commit; CI runs the same thing. The tests need Node 22 or later.
+- `yarn test src/services/Recorder.test.ts`: one test file.
+- `yarn start`: Expo dev server (Yarn 4 via corepack).
+- `yarn ios` / `yarn android`: local native build and run.
+- `npx expo install <package>`: add a package at the version this Expo SDK supports. Then run `npx expo-doctor`.
+- `node --test` in `cloudflare-workers/snowtrails-upload/`: Worker tests.
+- `python -m unittest discover data`: data script tests. Set up with `pip install -r data/requirements.txt`.
 
 ## Architecture
 
-### Two screens, one Mapbox style
-- **`LiveMap.js`** — GPS tracking, recording, history. The "doing" screen.
-- **`StaticMap.js`** — pan/zoom trail map. The "browsing" screen.
+TypeScript in strict mode. `App.tsx` shows the intro once, then two tabs:
 
-Visual layers live in `src/components/map/` and are barrel-exported via `map/index.js` (`TrailsLayer`, `RecordedRouteLayers` → `OverlayRouteLayer`/`CurrentRouteLayer`/`HistoryDetailRouteLayer`, `RecordingStatsBar`, `RecordingControls`, `MapControlButtons`, `OverlayPill`, `Legend`, `StatsSummary`, `toastConfig`). When adding map UI, prefer composing another small component in this folder over expanding `LiveMap.js`.
+- **`LiveMap.tsx`**: GPS tracking, recording, history. The "doing" screen.
+- **`StaticMap.tsx`**: a pan and zoom image of the paper map. The "browsing" screen.
 
-### GPS pipeline: Tracker → Filter → Recording
-Location flows in one direction:
-1. `services/LocationTracker.js` — wraps `expo-location` foreground tracking. 
-2. `services/GPSFilter.js` — rejects samples with poor accuracy, implausible speed, or stale timestamps; smooths switchbacks. 
-3. `useRecording` — consumes filtered samples, persists per-recording state.
+`LiveMap.tsx` only puts pieces together. Map layers and controls live in `src/components/map/`, recording UI in `src/components/recordings/`, and behaviour in `src/hooks/`. Add to those rather than growing `LiveMap.tsx`.
 
-When changing GPS behavior, change the filter or accumulator config rather than adding ad-hoc checks at the call site.
+### Recording
 
-### Recording persistence + upload
-- `services/RecordingStorageService.js` — local persistence via AsyncStorage. 
-- `services/RecordingUploadService.js` — POSTs base64-encoded GPX to a Cloudflare Worker. Endpoint + API key come from `EXPO_PUBLIC_CLOUDFLARE_UPLOAD_ENDPOINT` / `EXPO_PUBLIC_CLOUDFLARE_UPLOAD_API_KEY` 
-- `cloudflare-workers/snowtrails-upload/` — the receiving Worker; writes to R2 bucket `snowtrails` under `recordings/YYYY/MM/timestamp-uuid.gpx`. Deploy with `wrangler deploy` from that subdirectory. Its README has the full API contract.
-- `utils/gpxConverter.js` — coordinates → GPX serialization used before upload.
+Locations flow one way: `LocationTracker` → `Recorder` → `GPSFilter` → `RecordingStore`.
 
-### Trail data is build-time, not runtime
-`data/json/all_trails.json` and `data/json/all_markers.json` are generated artifacts. Source GPX lives in `data/rawGpx/` and `data/Trails.gpx`; `data/generate_trail_code.py` regenerates the JSON (and the elevation/distance caches `elevation_cache.json`, `trail_distance_cache.json`). Do **not** hand-edit the JSON files — change the source GPX or the generator and re-run.
+- **`services/Recorder.ts`** owns the recording in progress: start, pause, finish, and recovery after a crash. It is a plain class outside React, because the OS can start the app in the background with no UI to deliver locations. `services/recording.ts` creates the one instance, and `App.tsx` imports it at startup. Components read it with `useRecording`.
+- **`services/RecordingStore.ts`** keeps recordings in SQLite. Every point is written as it arrives, so a crash loses nothing. Changes to the tables need a migration, because people have recordings on their phones.
+- **`services/GPSFilter.ts`** rejects bad samples. Change GPS behaviour here, not where samples are used.
+- **`services/legacyRecordings.ts`** moves recordings from the AsyncStorage format used up to version 2.3.0. Keep it while people may still update from those versions.
+- Android needs the `RECEIVE_BOOT_COMPLETED` permission in `app.json`. Without it the app crashes at the first recorded location, because `expo-task-manager` schedules jobs that need it but doesn't declare it.
+- Android can't start location tracking from the background. `recorder.reconnect()` resumes it once the UI is showing.
 
-### Analytics & crash reporting
-Sentry (`@sentry/react-native`) and Amplitude are initialized at the top of `App.js`; the app is wrapped with `Sentry.wrap(App)`. Both DSN/key are checked-in client identifiers, not secrets.
+### Upload
+
+`services/RecordingUploadService.ts` sends finished recordings as GPX to the Cloudflare Worker in `cloudflare-workers/snowtrails-upload/`, which stores them in R2. The endpoint and API key are constants in that file. The key ships in the app, so it is public: the Worker has to be safe against someone who has it. Old app versions stay in use, so the Worker must keep accepting their requests. Its README has the API.
+
+### Trail data is made at build time
+
+`data/json/*.json` is generated from `data/Trails.gpx`. Do **not** edit the JSON by hand. Edit the GPX with the tool in `web-editor/`, then run `python data/generate_trail_code.py`. New trails need a network connection to look up elevations.
+
+### Releases
+
+Merging to `master` deploys to production through `.github/workflows/eas-deploy.yml`. If native code changed, it builds and submits to TestFlight and Google Play's internal track. Otherwise it sends the JavaScript straight to users as an over-the-air update.
+
+Sentry and Amplitude start in `App.tsx`. Their keys are client identifiers, not secrets.
 
 ## Conventions
 
-- Function components + hooks; `App.js` is the only class component left and exists for the intro-slider lifecycle.
-- Map constants (zoom, bounds, colors) belong in `utils/mapConfig.js` or `utils/constants.js`, not inline literals.
+- Function components and hooks. React Compiler is on, so don't add `useMemo`, `useCallback` or `memo` for speed.
+- Colours go in `src/theme.ts` and map settings in `src/utils/mapConfig.ts`, not inline.
+- Tests sit next to the code they test. SQLite tests run against a real database (`src/test/sqlite.ts`).

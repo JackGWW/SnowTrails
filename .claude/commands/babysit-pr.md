@@ -1,5 +1,5 @@
 ---
-allowed-tools: Read, Edit, Write, Glob, Grep, Bash(gh api:*), Bash(gh pr view:*), Bash(gh pr checks:*), Bash(gh run view:*), Bash(gh run watch:*), Bash(git diff:*), Bash(git log:*), Bash(git status:*), Bash(git branch:*), Bash(git fetch:*), Bash(git merge:*), Bash(git rev-parse:*), Bash(git add:*), Bash(git commit:*), Bash(git push:*), Bash(git rm:*), Bash(cd website && npm run check:*), Bash(cd app && yarn check:*), Bash(.claude/scripts/monitor-pr-checks.sh:*), Bash(ls:*), Bash(rm:*), Monitor
+allowed-tools: Read, Edit, Write, Glob, Grep, Bash(gh api:*), Bash(gh pr view:*), Bash(gh pr checks:*), Bash(gh run view:*), Bash(gh run watch:*), Bash(git diff:*), Bash(git log:*), Bash(git status:*), Bash(git branch:*), Bash(git fetch:*), Bash(git merge:*), Bash(git rev-parse:*), Bash(git add:*), Bash(git commit:*), Bash(git push:*), Bash(git rm:*), Bash(yarn check:*), Bash(ls:*), Bash(rm:*)
 description: Monitor a PR until CI/CD passes and code reviews are addressed — fix issues in a loop
 ---
 
@@ -13,7 +13,7 @@ If a PR number is provided, use it. Otherwise auto-detect from the current branc
 
 Per round, output exactly:
 
-1. The script's `DONE:` line (or `TIMEOUT:` if the monitor times out).
+1. A `DONE:` line saying which checks passed and failed.
 2. A list of `[fix] path:line — what` or `[skip] path:line — reason` lines for review items processed this round.
 3. The commit subject after `git push` (if a commit was made).
 
@@ -26,7 +26,7 @@ No round headers ("Round N starting…"), no narration of file reads/edits, no r
 You are babysitting a pull request to green. This is a loop:
 
 1. Wait for CI/CD checks to finish
-2. Collect Claude code review comments
+2. Collect code review comments
 3. Fix real issues from reviews and failing checks
 4. Push fixes
 5. Repeat until the PR is fully green with no outstanding review items
@@ -75,15 +75,15 @@ If `CONFLICTING`, try to auto-resolve:
 
 ### 2b. Wait for CI/CD checks to complete
 
-Launch the background CI monitor:
+Run this in the background, and continue when it exits:
 
+```bash
+gh pr checks <pr-number> --watch
 ```
-Monitor(description: "PR #<num> CI/CD checks (round <n>)", command: ".claude/scripts/monitor-pr-checks.sh <pr-number>", timeout_ms: 1800000, persistent: false)
-```
 
-The script emits a single `DONE: PR #<n> — ...` line when all checks reach a terminal state (or `TIMEOUT:` on stderr — re-run the monitor once if so). That line names the failed checks; trust it and pass them straight to Step 4a. Don't re-query `gh pr checks` for an overview — for failures, query it once with `--json name,state,link` to extract run IDs (per Step 4a), then call `gh run view --log-failed` only for the specific failures you need to inspect. Duplicate check names (e.g. `unit-integration` from old + new runs) are de-duped by the script.
+For each failed check, use `gh pr checks <pr-number> --json name,state,link` to find its run ID, then `gh run view <run-id> --log-failed`.
 
-**Stuck-CI fallback**: if the monitor returns `DONE:` but the resulting check count is suspiciously low (e.g. only Vercel checks landed and `claude-review` is missing despite no path filter excluding the diff), verify expected workflows actually ran for the new HEAD SHA:
+**Stuck-CI fallback**: if the Check workflow is missing from the results, verify that workflows ran for the new HEAD SHA (EAS Preview Build is skipped when a PR doesn't touch the app):
 
 ```bash
 gh api "repos/{owner}/{repo}/actions/runs?head_sha=$(git rev-parse HEAD)" --jq '.workflow_runs | length'
@@ -97,16 +97,15 @@ BLOCKED: PR #<n> CI did not trigger for <short-sha> — <pr-url>
 
 and stop.
 
-## Step 3: Collect Claude code review comments
+## Step 3: Collect code review comments
 
-Fetch all Claude bot review comments on the PR:
+Codex reviews every PR as `chatgpt-codex-connector[bot]`, usually a few minutes after a push. Fetch its reviews:
 
 ```bash
-gh api "repos/{owner}/{repo}/issues/{pr_number}/comments" \
-  --jq '[.[] | select(.user.login == "claude[bot]" or .user.login == "claude-code[bot]")]'
+gh pr view <pr-number> --json reviews
 ```
 
-Also fetch inline review comments from bots:
+Also fetch the inline comments:
 
 ```bash
 gh api "repos/{owner}/{repo}/pulls/{pr_number}/comments" \
@@ -115,19 +114,12 @@ gh api "repos/{owner}/{repo}/pulls/{pr_number}/comments" \
 
 Only process reviews posted **after** the most recent fix commit you've pushed in this session (or after the head commit if this is the first iteration). Track which reviews you've already processed by their `id` to avoid re-fixing the same items.
 
-Parse each review for actionable items. Claude reviews typically use:
-- Numbered lists with severity labels (HIGH, MEDIUM, LOW)
-- File/line references and GitHub code links
-- "Fix this" links with descriptions
-- Tables showing previous findings and their resolution status
-- "Minor observations (no action required)" sections — skip these
-
 Extract for each actionable item:
 1. Description of the issue
 2. File and line references
 3. Severity (HIGH/MEDIUM/LOW)
 
-**Deduplication**: Claude typically posts two reviews per push (Code Review + Security Review). Issues flagged in both should be deduplicated — fix once.
+Reply on every comment, saying what you changed or why it doesn't apply.
 
 ## Step 4: Evaluate and fix issues
 
@@ -141,12 +133,6 @@ For each failing check:
 3. Identify what failed (type error, lint error, test failure, build error, migration error)
 4. Read the relevant files and fix the issue
 5. Keep fixes minimal and targeted — only fix what the error points to
-
-**Common CI failures in this project:**
-- Missing columns in `website/src/types/database.ts` — update the generated types
-- Missing fields in `website/tests/fixtures/` — add defaults for new columns
-- `let` instead of `const` — ESLint `prefer-const` rule
-- pg_cron unavailable in CI — wrap `cron.schedule()` in `IF EXISTS` check
 
 ### 4b. Code review findings
 
@@ -165,10 +151,7 @@ For each review item:
 
 ## Step 5: Run local checks
 
-After applying all fixes, run the relevant check suites:
-
-- If website files were changed: `cd website && npm run check`
-- If app files were changed: `cd app && yarn check`
+After applying all fixes, run `yarn check`.
 
 If checks fail, fix the new failures before proceeding. Repeat until local checks pass.
 
@@ -209,7 +192,7 @@ Continue looping until:
 
 Maximum iterations: 5. If you hit the limit, report what's still failing and stop.
 
-Stay quiet between rounds — the per-round output (Step 2 `DONE:` line, fix/skip lines, commit subject) is enough.
+Stay quiet between rounds — the per-round output (`DONE:` line, fix/skip lines, commit subject) is enough.
 
 ## Step 8: Final summary
 
@@ -228,4 +211,4 @@ If the run hit max iterations or stopped on infrastructure failure, append a sec
 - Never modify files unrelated to the failing checks or review feedback
 - If a CI failure is in infrastructure (e.g., GitHub Actions config, external service timeout) rather than code, report it and stop — don't try to fix CI configuration
 - If the same check keeps failing after 2 fix attempts, report it and move on
-- Always run `git status` from the repo root or use absolute paths — running from a subdirectory (e.g., `website/`) causes `git add` with relative paths to fail
+- Always run `git status` from the repo root or use absolute paths — running from a subdirectory (e.g., `data/`) causes `git add` with relative paths to fail
