@@ -26,6 +26,8 @@ from datetime import datetime, timedelta, timezone
 
 import gpxpy
 
+from recording_dates import is_in_range, month
+
 RECORDINGS_DIR = Path(__file__).parent / 'recordings'
 
 # Non-snowshoe burst detection. Any sustained motion above _NON_SNOWSHOE_SPEED_MS
@@ -177,10 +179,7 @@ def load_recordings(since=None, until=None):
         # Only process files nested under YYYY/MM; skip generated output files
         if len(parts) < 2:
             continue
-        month_str = f'{parts[0]}/{parts[1]}'
-        if since and month_str < since:
-            continue
-        if until and month_str > until:
+        if not is_in_range(parts[0], parts[1], since, until):
             continue
 
         rec = parse_gpx(path)
@@ -350,8 +349,8 @@ def main():
     parser = argparse.ArgumentParser(
         description='Process SnowTrails snowshoe recordings (strips ski/lift/driving bursts).'
     )
-    parser.add_argument('--since', metavar='YYYY-MM', help='Include recordings from this month onwards')
-    parser.add_argument('--until', metavar='YYYY-MM', help='Include recordings up to this month')
+    parser.add_argument('--since', type=month, metavar='YYYY-MM', help='Include recordings from this month onwards')
+    parser.add_argument('--until', type=month, metavar='YYYY-MM', help='Include recordings up to this month')
     parser.add_argument('--min-distance', type=float, metavar='METERS', help='Minimum recording distance')
     parser.add_argument('--max-distance', type=float, metavar='METERS', help='Maximum recording distance')
     parser.add_argument('--min-points', type=int, default=10, metavar='N', help='Minimum track point count (default: 10)')
