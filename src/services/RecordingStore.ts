@@ -30,6 +30,7 @@ const MIGRATIONS = [
      timestamp INTEGER NOT NULL,
      PRIMARY KEY (recording_id, seq)
    ) WITHOUT ROWID;`,
+  `ALTER TABLE points ADD COLUMN raw_altitude REAL;`,
 ];
 
 /** Each call to SQLite is slow, and importing old recordings adds thousands of points at once. */
@@ -196,7 +197,7 @@ export class RecordingStore {
   private getPoints(recordingId: string): Promise<Coordinate[]> {
     return this.db.getAllAsync<Coordinate>(
       `SELECT latitude, longitude, altitude, accuracy, vertical_accuracy AS verticalAccuracy,
-              speed, heading, timestamp
+              speed, heading, timestamp, raw_altitude AS rawAltitude
        FROM points WHERE recording_id = ? ORDER BY seq`,
       recordingId
     );
@@ -207,8 +208,9 @@ export class RecordingStore {
       const batch = points.slice(start, start + POINTS_PER_INSERT);
       await this.db.runAsync(
         `INSERT OR REPLACE INTO points (recording_id, seq, latitude, longitude, altitude, accuracy,
-                                        vertical_accuracy, speed, heading, timestamp)
-         VALUES ${batch.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ')}`,
+                                        vertical_accuracy, speed, heading, timestamp,
+                                        raw_altitude)
+         VALUES ${batch.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ')}`,
         ...batch.flatMap((p, i) => [
           recordingId,
           firstIndex + start + i,
@@ -220,6 +222,7 @@ export class RecordingStore {
           p.speed,
           p.heading,
           p.timestamp,
+          p.rawAltitude,
         ])
       );
     }

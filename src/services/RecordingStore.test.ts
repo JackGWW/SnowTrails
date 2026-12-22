@@ -1,3 +1,4 @@
+import { openDatabaseAsync } from 'expo-sqlite';
 import { coordinateAt, START_TIME } from '../test/fixtures';
 import type { Recording, RecordingSession } from '../types';
 import { RecordingStore } from './RecordingStore';
@@ -41,6 +42,31 @@ test('data and schema survive reopening the database', async () => {
   await store.importRecording(saved('a', 1));
   const reopened = await RecordingStore.open(`store-test-${dbCount - 1}`);
   expect(await reopened.getRecording('a')).toEqual(saved('a', 1));
+});
+
+test('upgrades a database from before raw altitudes without losing recordings', async () => {
+  const db = await openDatabaseAsync('version-1');
+  await db.execAsync(`
+    CREATE TABLE recordings (
+      id TEXT PRIMARY KEY NOT NULL, status TEXT NOT NULL, name TEXT NOT NULL DEFAULT '',
+      started_at INTEGER NOT NULL, distance REAL NOT NULL, elevation_gain REAL NOT NULL,
+      accumulated_ms INTEGER NOT NULL, stretch_started_at INTEGER, last_activity_at INTEGER NOT NULL
+    );
+    CREATE TABLE points (
+      recording_id TEXT NOT NULL, seq INTEGER NOT NULL, latitude REAL NOT NULL,
+      longitude REAL NOT NULL, altitude REAL, accuracy REAL, vertical_accuracy REAL, speed REAL,
+      heading REAL, timestamp INTEGER NOT NULL, PRIMARY KEY (recording_id, seq)
+    ) WITHOUT ROWID;
+    INSERT INTO recordings VALUES ('a', 'saved', 'Hike a', 1, 1000, 50, 3600000, NULL, 1);
+    INSERT INTO points VALUES ('a', 0, 44.5, -80.35, 300, 5, 3, 1, NULL, ${START_TIME});
+    PRAGMA user_version = 1;`);
+
+  const store = await RecordingStore.open('version-1');
+  expect(await store.getRecording('a')).toEqual({ ...saved('a', 1), coordinates: [coordinateAt(0)] });
+
+  const point = { ...coordinateAt(10), rawAltitude: 264 };
+  await store.saveProgress({ ...session, id: 'b' }, [point], 0);
+  expect((await store.loadSession())?.coordinates).toEqual([point]);
 });
 
 test('finishing a session turns it into a saved recording', async () => {

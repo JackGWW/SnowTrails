@@ -6,6 +6,7 @@
 - `yarn ios` / `yarn android`: local native build and run.
 - `npx expo install <package>`: add a package at the version this Expo SDK supports. Then run `npx expo-doctor`.
 - `node --test` in `cloudflare-workers/snowtrails-upload/`: Worker tests.
+- `node evals/tracking/run.mjs`: scores distance and climb on real recordings. See `evals/tracking/README.md`.
 - `python -m unittest discover data`: data script tests. Set up with `pip install -r data/requirements.txt`.
 
 ## Architecture
@@ -19,11 +20,12 @@ TypeScript in strict mode. `App.tsx` shows the intro once, then two tabs:
 
 ### Recording
 
-Locations flow one way: `LocationTracker` → `Recorder` → `GPSFilter` → `RecordingStore`.
+Locations flow one way: `LocationTracker` → `Recorder` → `TrackProcessor` → `RecordingStore`.
 
 - **`services/Recorder.ts`** owns the recording in progress: start, pause, finish, and recovery after a crash. It is a plain class outside React, because the OS can start the app in the background with no UI to deliver locations. `services/recording.ts` creates the one instance, and `App.tsx` imports it at startup. Components read it with `useRecording`.
 - **`services/RecordingStore.ts`** keeps recordings in SQLite. Every point is written as it arrives, so a crash loses nothing. Changes to the tables need a migration, because people have recordings on their phones.
-- **`services/GPSFilter.ts`** rejects bad samples. Change GPS behaviour here, not where samples are used.
+- **`services/TrackProcessor.ts`** turns samples into route points, distance and climb. `GPSFilter` rejects bad samples and smooths positions. `ElevationTracker` takes height from bundled LiDAR (`TerrainModel`, `data/json/park_terrain.json`), or from the phone outside the park. Change GPS behaviour here, not where samples are used, and run the eval bench before and after. Keep these files free of React and Expo, because the bench runs them in Node.
+- A point's `altitude` is the corrected height. `rawAltitude` is the phone's reading, which is about 36 m lower on some platforms.
 - **`services/legacyRecordings.ts`** moves recordings from the AsyncStorage format used up to version 2.3.0. Keep it while people may still update from those versions.
 - Android needs the `RECEIVE_BOOT_COMPLETED` permission in `app.json`. Without it the app crashes at the first recorded location, because `expo-task-manager` schedules jobs that need it but doesn't declare it.
 - Android can't start location tracking from the background. `recorder.reconnect()` resumes it once the UI is showing.

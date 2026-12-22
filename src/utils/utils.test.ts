@@ -49,7 +49,7 @@ test.each([
 
 test('writes GPX with the start time, escaped device details and optional fields', () => {
   const gpx = generateGPX(
-    [coordinateAt(0), { ...coordinateAt(10), altitude: null, speed: -1 }],
+    [coordinateAt(0), { ...coordinateAt(10), altitude: null, rawAltitude: 264, speed: -1 }],
     { distance: 1500, elevationGain: 20, elapsedTime: 60, timestamp: START_TIME }
   );
   expect(gpx).toContain('<time>2026-01-10T15:00:00.000Z</time>');
@@ -57,6 +57,7 @@ test('writes GPX with the start time, escaped device details and optional fields
   expect(gpx).toContain('<st:device>iOS &lt;27&gt;</st:device>');
   expect(gpx.match(/<trkpt /g)).toHaveLength(2);
   expect(gpx.match(/<ele>/g)).toHaveLength(1);
+  expect(gpx.match(/<st:rawEle>264.0<\/st:rawEle>/g)).toHaveLength(1);
   expect(gpx).toContain('<st:speed>0.00</st:speed>');
 });
 

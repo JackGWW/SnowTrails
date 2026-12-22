@@ -61,6 +61,7 @@ test('moves recordings across and leaves other keys alone', async () => {
         latitude: 44.5,
         longitude: -80.35,
         altitude: 300,
+        rawAltitude: null,
         accuracy: 5,
         verticalAccuracy: 3,
         timestamp: START_TIME,

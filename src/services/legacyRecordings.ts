@@ -21,6 +21,7 @@ function parseCoordinate(value: unknown, fallbackTimestamp: number): Coordinate 
     latitude,
     longitude,
     altitude: numberOrNull(value.altitude),
+    rawAltitude: null,
     accuracy: numberOrNull(value.accuracy),
     verticalAccuracy: numberOrNull(value.verticalAccuracy),
     speed: numberOrNull(value.speed),

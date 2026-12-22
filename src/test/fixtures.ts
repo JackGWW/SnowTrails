@@ -19,5 +19,5 @@ export function sampleAt(metersNorth: number, timestamp: number): LocationSample
 }
 
 export function coordinateAt(metersNorth: number, timestamp = START_TIME): Coordinate {
-  return { ...sampleAt(metersNorth, timestamp), heading: null };
+  return { ...sampleAt(metersNorth, timestamp), heading: null, rawAltitude: null };
 }

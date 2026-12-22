@@ -75,6 +75,13 @@ export function generateGPX(coordinates: Coordinate[], metadata: RecordingMetada
     if (coord.accuracy != null) {
       gpx += `          <st:accuracy>${coord.accuracy.toFixed(1)}</st:accuracy>\n`;
     }
+    // The phone's own altitude reading; <ele> is the corrected height
+    if (coord.rawAltitude != null) {
+      gpx += `          <st:rawEle>${coord.rawAltitude.toFixed(1)}</st:rawEle>\n`;
+    }
+    if (coord.verticalAccuracy != null) {
+      gpx += `          <st:verticalAccuracy>${coord.verticalAccuracy.toFixed(1)}</st:verticalAccuracy>\n`;
+    }
     if (coord.speed != null) {
       // Speed cannot be negative - use 0.0 if speed is negative (unavailable)
       const speed = coord.speed < 0 ? 0.0 : coord.speed;
