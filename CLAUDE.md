@@ -51,7 +51,7 @@ Tapping the "Map key" sheet's title three times turns off the map bounds, for te
 
 ### Upload
 
-`services/RecordingUploadService.ts` sends finished recordings as GPX to the Cloudflare Worker in `cloudflare-workers/snowtrails-upload/`, which stores them in R2. The endpoint and API key are constants in that file. The key ships in the app, so it is public: the Worker has to be safe against someone who has it. Old app versions stay in use, so the Worker must keep accepting their requests. Its README has the API.
+`services/RecordingUploadService.ts` sends finished recordings as GPX to the Cloudflare Worker in `cloudflare-workers/snowtrails-upload/`, which stores them in R2. A route stays on the phone, in `expo-sqlite/kv-store`, until the Worker has accepted or refused it, and `usePendingUploads` tries again when the app is opened. The endpoint and API key are constants in that file. The key ships in the app, so it is public: the Worker has to be safe against someone who has it. Old app versions stay in use, so the Worker must keep accepting their requests. Its README has the API.
 
 ### Trail data is made at build time
 

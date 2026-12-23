@@ -1694,7 +1694,7 @@
       <st:id>blue-trail</st:id>
       <st:color>#2B63D9</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.53226373530924" lon="-80.38187247700989"></trkpt>
@@ -1906,7 +1906,7 @@
       <st:id>bruce-trail</st:id>
       <st:color>#33404D</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.51265133917332" lon="-80.3496606554836"></trkpt>
@@ -3736,7 +3736,7 @@
       <st:id>cross-country-loop</st:id>
       <st:color>#7A8794</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.51428153552115" lon="-80.35514292307198"></trkpt>
@@ -6639,7 +6639,7 @@
       <st:id>green-trail</st:id>
       <st:color>#2E8B57</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.530300023034215" lon="-80.38914000615478"></trkpt>
@@ -6771,7 +6771,7 @@
       <st:id>light-blue-trail</st:id>
       <st:color>#18A9C2</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.52851727604866" lon="-80.3832797985524"></trkpt>
@@ -9321,7 +9321,7 @@
       <st:id>purple-trail</st:id>
       <st:color>#7E3FC0</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.52632591128349" lon="-80.38538021966815"></trkpt>
@@ -9740,7 +9740,7 @@
       <st:id>red-trail</st:id>
       <st:color>#D13030</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.52703174769695" lon="-80.38317103137472"></trkpt>
@@ -14808,7 +14808,7 @@
       <st:id>yellow-trail</st:id>
       <st:color>#F2B90C</st:color>
       <st:style>solid</st:style>
-      <st:showDistance>false</st:showDistance>
+      <st:showDistance>true</st:showDistance>
     </extensions>
     <trkseg>
       <trkpt lat="44.53226423822343" lon="-80.38186979480088"></trkpt>

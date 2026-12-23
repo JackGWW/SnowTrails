@@ -76,6 +76,8 @@ export type TelemetryEvents = {
     /** Null if there was no response. */
     status: number | null;
     is_timeout: boolean;
+    /** The route is still on the phone. */
+    will_retry: boolean;
   };
 
   history_opened: { recording_count: number };

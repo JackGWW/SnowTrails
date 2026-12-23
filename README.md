@@ -45,7 +45,7 @@ The app uses PostHog, Sentry and Amplitude to understand how it is used and to f
 
 PostHog also records what is shown on screen while you use the app. This includes the map with your position on it, your recorded routes and the names of your recordings. It does not include what you type while you are typing it.
 
-When you save or delete a recording, its route is uploaded and stored anonymously, without your name, device ID or any other identifier. I use these routes to improve the accuracy of the trail map.
+When you save or delete a recording, its route is uploaded and stored anonymously, without your name, device ID or any other identifier. Without a connection, the route stays on your phone until it can be uploaded. I use these routes to improve the accuracy of the trail map.
 
 **Log Data**
 
