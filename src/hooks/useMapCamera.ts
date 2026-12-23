@@ -24,6 +24,14 @@ const STOP_FOLLOWING_DELAY_MS = 50;
 
 const toPosition = ({ latitude, longitude }: LatLng) => [longitude, latitude];
 
+/** Where the map opens, before the user has been found. */
+export const INITIAL_VIEW = {
+  centerCoordinate: toPosition(MAP_CONFIG.defaultCenter),
+  zoomLevel: MAP_CONFIG.defaultZoom,
+  heading: MAP_CONFIG.defaultHeading,
+  pitch: 0,
+};
+
 /** Owns the camera: whether it follows the user, its tilt, and moving it around. */
 export function useMapCamera(cameraRef: RefObject<Mapbox.Camera | null>) {
   const insets = useSafeAreaInsets();
@@ -34,6 +42,8 @@ export function useMapCamera(cameraRef: RefObject<Mapbox.Camera | null>) {
     view: Mapbox.MapState['properties'] | null;
   } | null>(null);
   const hasMovedMap = useRef(false);
+  /** Whether the map has been put to use, so that a late location must not move it. */
+  const isInUse = useRef(false);
   const [mode, setMode] = useState<LocationMode>('off');
   const [is3D, setIs3D] = useState(false);
 
@@ -44,10 +54,14 @@ export function useMapCamera(cameraRef: RefObject<Mapbox.Camera | null>) {
     is3D,
     isFollowing: mode !== 'off',
     stopFollowing,
-    followWithCompass: () => setMode('compass'),
+    followWithCompass() {
+      isInUse.current = true;
+      setMode('compass');
+    },
 
     /** Off, then follow, then alternates between compass and follow. */
     cycleMode(userPosition: LatLng | null) {
+      isInUse.current = true;
       const nextMode = mode === 'follow' ? 'compass' : 'follow';
       setMode(nextMode);
       track('location_mode_changed', { mode: nextMode });
@@ -69,14 +83,21 @@ export function useMapCamera(cameraRef: RefObject<Mapbox.Camera | null>) {
       });
     },
 
-    showInitialView(center: LatLng) {
+    /** Moves the opening view to the user, unless the map is already in use. */
+    showUser(position: LatLng, { isAnimated }: { isAnimated: boolean }) {
+      if (isInUse.current) return;
       cameraRef.current?.setCamera({
-        centerCoordinate: toPosition(center),
-        zoomLevel: MAP_CONFIG.defaultZoom,
-        pitch: 0,
-        heading: MAP_CONFIG.defaultHeading,
-        animationDuration: 0,
+        ...INITIAL_VIEW,
+        centerCoordinate: toPosition(position),
+        // Leaves the tilt alone, in case 3D was turned on in the meantime.
+        pitch: undefined,
+        animationDuration: isAnimated ? ANIMATION_MS : 0,
       });
+    },
+
+    /** Mapbox doesn't report every gesture on Android, such as a double tap. */
+    handleTouch() {
+      isInUse.current = true;
     },
 
     handleCameraChanged({ properties, gestures }: Mapbox.MapState) {
@@ -95,6 +116,7 @@ export function useMapCamera(cameraRef: RefObject<Mapbox.Camera | null>) {
     showRoute(coordinates: LatLng[], { panelHeight }: { panelHeight?: number } = {}) {
       const bounds = getBoundsFromCoordinates(coordinates, MIN_ROUTE_SPAN_METERS);
       if (!bounds) return;
+      isInUse.current = true;
       stopFollowing();
       setTimeout(() => {
         cameraRef.current?.fitBounds(
@@ -115,6 +137,7 @@ export function useMapCamera(cameraRef: RefObject<Mapbox.Camera | null>) {
 
     /** Remembers the current view so that restoreView can return to it. */
     saveView() {
+      isInUse.current = true;
       savedViewRef.current = { mode, view: viewRef.current };
     },
 

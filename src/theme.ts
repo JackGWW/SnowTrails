@@ -2,6 +2,9 @@
 export const colors = {
   blue: '#1467C8',
   bluePressed: '#0F55A8',
+  /** The splash screen's background in app.json. The loading screen carries on from it. */
+  splash: '#1254A8',
+  splashDeep: '#0B3A78',
   ink: '#13293D',
   /** Longer passages of text. */
   body: '#3B4F60',
@@ -37,3 +40,5 @@ export const shadows = {
 export const SHEET_RADIUS = 22;
 /** Space between the edge of the screen and what floats over the map. */
 export const SCREEN_MARGIN = 16;
+/** Between the status bar and what floats at the top of the screen. */
+export const TOP_MARGIN = 12;

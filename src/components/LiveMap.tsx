@@ -2,16 +2,17 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Mapbox from '@rnmapbox/maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Toast from 'react-native-toast-message';
 import {
+  INITIAL_VIEW,
   useMapCamera,
+  useMapOpening,
   useRecording,
   useRecordingHistory,
   useUserLocation,
 } from '../hooks';
 import { recorder } from '../services/recording';
 import { track } from '../services/telemetry';
-import { colors, SCREEN_MARGIN } from '../theme';
+import { colors, SCREEN_MARGIN, TOP_MARGIN } from '../theme';
 import type { Recording } from '../types';
 import { MAP_CONFIG, MAPBOX_ACCESS_TOKEN } from '../utils/mapConfig';
 import { getTrailCoordinates, type Trail } from '../utils/trails';
@@ -19,7 +20,6 @@ import {
   BenchMarker,
   HistoryRouteLayer,
   LiveRouteLayer,
-  LoadingOverlay,
   MapControlButtons,
   MapKey,
   OverlayPill,
@@ -27,7 +27,6 @@ import {
   showToast,
   StatusBarFade,
   SteepChevrons,
-  toastConfig,
   TrailCard,
   TrailsLayer,
 } from './map';
@@ -47,19 +46,25 @@ const WHOLE_WORLD = { ne: [180, 90], sw: [-180, -90] };
 /** While recording, the trail card makes way for the recording panel again after this long. */
 const CARD_WHILE_RECORDING_MS = 10000;
 
+/**
+ * Its sources list their tiles, instead of a url that Mapbox has to look them up from. Without a
+ * signal that lookup fails, and then nothing is drawn at all, not even our own trails.
+ */
 const MAP_STYLE = JSON.stringify(winterStyle);
-
-/** Between the status bar and what floats at the top of the map. */
-const TOP_MARGIN = 12;
 
 /** Behind the Record route button, or whichever panel has taken its place. */
 const LOGO_POSITION = { left: SCREEN_MARGIN + 16, bottom: SCREEN_MARGIN + 17 };
 
-export default function LiveMap() {
+interface Props {
+  /** Whether nothing covers the map any more. */
+  isUncovered: boolean;
+  /** Called once, when the map can be shown. */
+  onReady: () => void;
+}
+
+export default function LiveMap({ isUncovered, onReady }: Props) {
   const insets = useSafeAreaInsets();
   const cameraRef = useRef<Mapbox.Camera>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const mapLoad = useRef({ startedAt: 0, hasFailed: false });
   const [overlay, setOverlay] = useState<Recording | null>(null);
   const [selectedTrail, setSelectedTrail] = useState<Trail | null>(null);
   const [panelHeight, setPanelHeight] = useState(0);
@@ -67,12 +72,14 @@ export default function LiveMap() {
 
   const user = useUserLocation();
   const camera = useMapCamera(cameraRef);
+  const mapOpening = useMapOpening({
+    user,
+    camera,
+    isUncovered,
+    onOpen: onReady,
+  });
   const history = useRecordingHistory();
   const isRecordingActive = useRecording().session !== null;
-
-  useEffect(() => {
-    mapLoad.current.startedAt = performance.now();
-  }, []);
 
   useEffect(() => {
     void recorder.reconnect().then((isRestored) => {
@@ -95,22 +102,6 @@ export default function LiveMap() {
     const timer = setTimeout(() => setSelectedTrail(null), CARD_WHILE_RECORDING_MS);
     return () => clearTimeout(timer);
   }, [selectedTrail, isRecordingActive]);
-
-  const getMapLoadDuration = () => Math.round(performance.now() - mapLoad.current.startedAt);
-
-  /** Mapbox calls this for every tile it can't get, so without a connection it runs many times. */
-  const handleMapLoadingError = () => {
-    if (mapLoad.current.hasFailed) return;
-    mapLoad.current.hasFailed = true;
-    track('map_load_failed', { duration_ms: getMapLoadDuration() });
-  };
-
-  const handleMapLoaded = async () => {
-    setIsLoading(false);
-    track('map_loaded', { duration_ms: getMapLoadDuration() });
-    const located = await user.locate();
-    camera.showInitialView(located?.isInBounds ? located.position : MAP_CONFIG.defaultCenter);
-  };
 
   const handleUserLocation = (location: Mapbox.Location) => {
     if (!user.handleUpdate(location)) camera.stopFollowing();
@@ -175,9 +166,10 @@ export default function LiveMap() {
         style={styles.map}
         styleJSON={MAP_STYLE}
         ph-no-capture // Moving the map would count as a tap. Tapping a trail has its own event.
-        onDidFinishLoadingMap={handleMapLoaded}
-        onMapLoadingError={handleMapLoadingError}
+        onDidFinishLoadingMap={mapOpening.handleMapLoaded}
+        onMapLoadingError={mapOpening.handleMapLoadingError}
         onPress={() => setSelectedTrail(null)}
+        onTouchStart={camera.handleTouch}
         onCameraChanged={camera.handleCameraChanged}
         compassEnabled={false}
         scaleBarEnabled={false}
@@ -198,6 +190,7 @@ export default function LiveMap() {
 
         <Mapbox.Camera
           ref={cameraRef}
+          defaultSettings={INITIAL_VIEW}
           minZoomLevel={MAP_CONFIG.minZoom}
           maxZoomLevel={MAP_CONFIG.maxZoom}
           maxBounds={user.boundsDisabled ? WHOLE_WORLD : TRAIL_AREA}
@@ -211,12 +204,16 @@ export default function LiveMap() {
           followPitch={camera.is3D ? MAP_CONFIG.pitch3D : 0}
         />
 
-        <Mapbox.LocationPuck
-          pulsing={{ isEnabled: true }}
-          puckBearingEnabled
-          puckBearing="heading"
-        />
-        <Mapbox.UserLocation visible={false} onUpdate={handleUserLocation} />
+        {user.isPermitted && (
+          <>
+            <Mapbox.LocationPuck
+              pulsing={{ isEnabled: true }}
+              puckBearingEnabled
+              puckBearing="heading"
+            />
+            <Mapbox.UserLocation visible={false} onUpdate={handleUserLocation} />
+          </>
+        )}
 
         <TrailsLayer
           selectedId={selectedTrail?.id ?? null}
@@ -300,9 +297,6 @@ export default function LiveMap() {
         onClose={() => setIsKeyOpen(false)}
         onTripleTap={handleDisableBounds}
       />
-
-      {isLoading && <LoadingOverlay />}
-      <Toast config={toastConfig} topOffset={insets.top + TOP_MARGIN} />
     </View>
   );
 }
