@@ -41,7 +41,11 @@ If you choose to use my service, then you agree to the collection and use of inf
 
 For a better experience while using SnowTrails, I may require you to provide your Device ID. The information will be retained on your device and is not collected by me in any way.
 
-The app does not use third party services that collect personally identifiable information.
+The app uses PostHog, Sentry and Amplitude to understand how it is used and to find and fix problems. They receive events (such as starting a recording or tapping a trail), error reports, technical logs, details of your device, and a random identifier that is not linked to your name or email.
+
+PostHog also records what is shown on screen while you use the app. This includes the map with your position on it, your recorded routes and the names of your recordings. It does not include what you type while you are typing it.
+
+When you save or delete a recording, its route is uploaded and stored anonymously, without your name, device ID or any other identifier. I use these routes to improve the accuracy of the trail map.
 
 **Log Data**
 

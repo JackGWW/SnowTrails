@@ -43,6 +43,7 @@ function OverlayPill({ name, onPress, onClear, topOffset }: Props) {
     >
       <Pressable
         onPress={onPress}
+        ph-label="Overlay name"
         accessibilityRole="button"
         style={({ pressed }) => [
           styles.content,

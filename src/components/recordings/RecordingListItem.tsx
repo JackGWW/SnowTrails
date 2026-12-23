@@ -112,6 +112,7 @@ function RecordingListItem({ recording, onPress, onDelete }: Props) {
           <View style={styles.card}>
             <Pressable
               onPress={onPress}
+              ph-label="Recording in history"
               accessibilityRole="button"
               onPressIn={() => setIsPressed(true)}
               onPressOut={() => setIsPressed(false)}

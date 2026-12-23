@@ -69,7 +69,9 @@
           "enableFullScreenImage_legacy": true
         }
       ],
-      "expo-sqlite"
+      "expo-sqlite",
+      "expo-localization",
+      "./plugins/withPostHogUpload"
     ],
     "extra": {
       "eas": {

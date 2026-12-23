@@ -9,6 +9,8 @@ import {
   useTapGesture,
 } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+import { track } from '../services/telemetry';
 import { clampOffset, getFitScale } from '../utils/zoom';
 
 const MAP_WIDTH = 799;
@@ -16,6 +18,9 @@ const MAP_HEIGHT = 507;
 const INITIAL_SCALE = 1.3;
 const DOUBLE_TAP_SCALE = 3;
 const MAX_SCALE = 8;
+
+const trackZoom = (gesture: 'pinch' | 'double-tap', zoom: number) =>
+  track('trail_map_zoomed', { gesture, zoom: Math.round(zoom * 10) / 10 });
 
 /** The printed trail map, with pinch, pan and double-tap to zoom. */
 export default function StaticMap() {
@@ -69,6 +74,10 @@ export default function StaticMap() {
       const target = Math.min(MAX_SCALE, Math.max(minScale, startScale.get() * event.scale));
       zoomAround(event.focalX, event.focalY, target, false);
     },
+    onDeactivate: () => {
+      'worklet';
+      scheduleOnRN(trackZoom, 'pinch', scale.get());
+    },
   });
 
   const doubleTap = useTapGesture({
@@ -76,7 +85,9 @@ export default function StaticMap() {
     onActivate: (event) => {
       'worklet';
       const isZoomedIn = scale.get() > INITIAL_SCALE * 1.5;
-      zoomAround(event.x, event.y, isZoomedIn ? INITIAL_SCALE : DOUBLE_TAP_SCALE, true);
+      const target = isZoomedIn ? INITIAL_SCALE : DOUBLE_TAP_SCALE;
+      zoomAround(event.x, event.y, target, true);
+      scheduleOnRN(trackZoom, 'double-tap', target);
     },
   });
 
@@ -90,6 +101,7 @@ export default function StaticMap() {
     <GestureDetector gesture={gesture}>
       <View
         style={styles.container}
+        ph-no-capture // Panning and zooming would each count as a tap.
         onLayout={({ nativeEvent }) => setViewport(nativeEvent.layout)}
       >
         <Animated.View style={imageStyle}>

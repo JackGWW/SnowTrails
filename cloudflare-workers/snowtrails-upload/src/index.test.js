@@ -9,10 +9,18 @@ const FILENAME = `2026/01/${START}-a1b2c3d4.gpx`;
 let stored;
 let isAllowed;
 let env;
+let background;
+let reported;
 
 beforeEach(() => {
   stored = new Map();
   isAllowed = true;
+  background = [];
+  reported = [];
+  globalThis.fetch = async (url, { body }) => {
+    reported.push({ url, ...JSON.parse(body) });
+    return new Response('{}');
+  };
   env = {
     API_KEY: 'secret',
     UPLOAD_LIMITER: { limit: async () => ({ success: isAllowed }) },
@@ -38,7 +46,8 @@ function upload(changes = {}, headers = {}) {
       headers: { 'X-API-Key': 'secret', ...headers },
       body: JSON.stringify(body),
     }),
-    env
+    env,
+    { waitUntil: (promise) => background.push(promise) }
   );
 }
 
@@ -88,4 +97,54 @@ test('rejects uploads over the rate limit', async () => {
 test('fails closed if the API key has not been configured', async () => {
   delete env.API_KEY;
   assert.equal((await upload({}, { 'X-API-Key': 'undefined' })).status, 401);
+});
+
+test('tells PostHog about an upload, but not whose it was', async () => {
+  env.POSTHOG_KEY = 'phc_test';
+  await upload({}, { 'X-PostHog-Distinct-Id': 'user-1', 'X-PostHog-Session-Id': 'session-1' });
+  await Promise.all(background);
+  const [{ api_key, batch }] = reported;
+  assert.equal(api_key, 'phc_test');
+  assert.equal(batch.length, 1);
+  assert.equal(batch[0].event, 'upload_handled');
+  assert.match(batch[0].distinct_id, /^[0-9a-f-]{36}$/);
+  assert.doesNotMatch(JSON.stringify(batch), /user-1|session-1/);
+  assert.equal(batch[0].properties.status, 200);
+  assert.equal(batch[0].properties.app_version, '2.4.0');
+  assert.equal(batch[0].properties.size_kb, Math.round(Buffer.byteLength(GPX) / 1024));
+});
+
+test('reports a storage failure as an error', async () => {
+  env.POSTHOG_KEY = 'phc_test';
+  env.SNOWTRAILS_BUCKET.put = async () => {
+    throw new Error('R2 is down');
+  };
+  const response = await upload();
+  assert.equal(response.status, 500);
+  await Promise.all(background);
+  const [{ batch }] = reported;
+  assert.deepEqual(
+    batch.map(({ event }) => event),
+    ['upload_handled', '$exception']
+  );
+  assert.equal(batch[1].properties.$exception_list[0].value, 'R2 is down');
+});
+
+test('requests that are turned away at the door are not sent to PostHog', async () => {
+  env.POSTHOG_KEY = 'phc_test';
+  await upload({}, { 'X-API-Key': 'wrong' });
+  isAllowed = false;
+  await upload();
+  assert.equal(background.length, 0);
+});
+
+test('an upload still works when PostHog is down or has no key', async () => {
+  assert.equal((await upload()).status, 200);
+  env.POSTHOG_KEY = 'phc_test';
+  globalThis.fetch = async () => {
+    throw new Error('offline');
+  };
+  assert.equal((await upload()).status, 200);
+  await Promise.all(background);
+  assert.equal(stored.size, 2);
 });

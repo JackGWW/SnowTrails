@@ -64,9 +64,9 @@ export async function importLegacyRecordings(
   store: Pick<RecordingStore, 'importRecording'>,
   storage: LegacyStorage,
   onError: (error: unknown) => void
-): Promise<void> {
+): Promise<{ imported: number; failed: number }> {
   const keys = (await storage.getAllKeys()).filter((key) => key.startsWith(RECORDING_PREFIX));
-  let failures = 0;
+  let failed = 0;
 
   // One at a time: a long recording can be half a megabyte of JSON.
   for (const key of keys) {
@@ -75,10 +75,11 @@ export async function importLegacyRecordings(
       if (json) await store.importRecording(parseRecording(json));
       await storage.removeItem(key);
     } catch (error) {
-      failures += 1;
+      failed += 1;
       onError(error);
     }
   }
 
-  if (failures === 0) await storage.removeItem(LIST_KEY);
+  if (failed === 0) await storage.removeItem(LIST_KEY);
+  return { imported: keys.length - failed, failed };
 }

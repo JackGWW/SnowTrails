@@ -11,6 +11,7 @@ import {
   useUserLocation,
 } from '../hooks';
 import { recorder } from '../services/recording';
+import { track } from '../services/telemetry';
 import type { Recording } from '../types';
 import { MAP_CONFIG, MAPBOX_ACCESS_TOKEN } from '../utils/mapConfig';
 import {
@@ -46,6 +47,7 @@ export default function LiveMap() {
   const cameraRef = useRef<Mapbox.Camera>(null);
   const trailsRef = useRef<TrailsLayerHandle>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const mapLoad = useRef({ startedAt: 0, hasFailed: false });
   const [overlay, setOverlay] = useState<Recording | null>(null);
 
   const user = useUserLocation();
@@ -53,6 +55,10 @@ export default function LiveMap() {
   const history = useRecordingHistory();
   const isRecordingActive = useRecording().session !== null;
   const statsBar = useStatsBarAnimation(isRecordingActive);
+
+  useEffect(() => {
+    mapLoad.current.startedAt = performance.now();
+  }, []);
 
   useEffect(() => {
     void recorder.reconnect().then((isRestored) => {
@@ -70,8 +76,18 @@ export default function LiveMap() {
     });
   }, []);
 
+  const getMapLoadDuration = () => Math.round(performance.now() - mapLoad.current.startedAt);
+
+  /** Mapbox calls this for every tile it can't get, so without a connection it runs many times. */
+  const handleMapLoadingError = () => {
+    if (mapLoad.current.hasFailed) return;
+    mapLoad.current.hasFailed = true;
+    track('map_load_failed', { duration_ms: getMapLoadDuration() });
+  };
+
   const handleMapLoaded = async () => {
     setIsLoading(false);
+    track('map_loaded', { duration_ms: getMapLoadDuration() });
     const located = await user.locate();
     camera.showInitialView(located?.isInBounds ? located.position : MAP_CONFIG.defaultCenter);
   };
@@ -82,6 +98,7 @@ export default function LiveMap() {
 
   const handleCycleLocation = () => {
     if (!camera.isFollowing && !user.isInBounds) {
+      track('location_follow_refused');
       showToast(
         'info',
         'Outside map area',
@@ -95,11 +112,13 @@ export default function LiveMap() {
   const handleDisableBounds = () => {
     if (user.boundsDisabled) return;
     user.disableBounds();
+    track('bounds_disabled');
     showToast('success', 'Bounds disabled', 'Map area checks are now off for testing');
   };
 
   const openHistory = () => {
     camera.saveView();
+    track('history_opened', { recording_count: history.recordings.length });
     history.showList();
   };
 
@@ -123,7 +142,9 @@ export default function LiveMap() {
       <Mapbox.MapView
         style={styles.map}
         styleURL={MAP_CONFIG.styleURL}
+        ph-no-capture // Moving the map would count as a tap. Tapping a trail has its own event.
         onDidFinishLoadingMap={handleMapLoaded}
+        onMapLoadingError={handleMapLoadingError}
         onPress={() => trailsRef.current?.clearSelection()}
         onCameraChanged={camera.handleCameraChanged}
         compassEnabled={false}
@@ -220,6 +241,7 @@ export default function LiveMap() {
         onDelete={history.remove}
         onAddAsOverlay={(recording) => {
           setOverlay(recording);
+          track('overlay_shown');
           closeHistory();
         }}
       />

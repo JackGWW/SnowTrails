@@ -1,10 +1,10 @@
-import * as Sentry from '@sentry/react-native';
 import { Buffer } from 'buffer';
 import * as Application from 'expo-application';
 import * as Crypto from 'expo-crypto';
 import * as Device from 'expo-device';
 import { generateGPX } from '../utils/gpxConverter';
 import type { FinishedRoute } from './Recorder';
+import { reportError, track } from './telemetry';
 
 const ENDPOINT = 'https://snowtrails-upload.snowtrails.workers.dev/upload';
 // Ships in the app, so anyone can extract it. The Worker must not treat it as proof of identity.
@@ -18,7 +18,11 @@ function generateFilename(timestamp: number): string {
   return `${date.getFullYear()}/${month}/${timestamp}-${Crypto.randomUUID().slice(0, 8)}.gpx`;
 }
 
-/** Uploads a route in the background. Failures go to Sentry and are not shown to the user. */
+/**
+ * Uploads a route in the background, to improve the accuracy of the trail map. Failures are reported
+ * and not shown to the user. Uploads are anonymous, so don't send anything here that identifies the
+ * user, or report anything that identifies the stored file.
+ */
 export async function uploadRecording({
   coordinates,
   startedAt,
@@ -27,6 +31,9 @@ export async function uploadRecording({
   const filename = generateFilename(startedAt);
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const uploadStart = performance.now();
+  const getDuration = () => Math.round(performance.now() - uploadStart);
+  let status: number | null = null;
 
   try {
     const gpx = generateGPX(coordinates, { ...stats, timestamp: startedAt });
@@ -50,20 +57,18 @@ export async function uploadRecording({
       signal: controller.signal,
     });
 
+    status = response.status;
     if (!response.ok) {
       throw new Error(`Upload failed: ${response.status} ${await response.text()}`);
     }
-    Sentry.addBreadcrumb({
-      category: 'recording',
-      message: 'Recording uploaded',
-      level: 'info',
-      data: { filename, distance: stats.distance },
-    });
+    track('recording_uploaded', { duration_ms: getDuration(), size_kb: Math.round(gpx.length / 1024) });
   } catch (error) {
-    Sentry.captureException(error, {
-      tags: { component: 'RecordingUpload', filename },
-      extra: { distance: stats.distance, duration: stats.elapsedTime },
+    track('recording_upload_failed', {
+      duration_ms: getDuration(),
+      status,
+      is_timeout: controller.signal.aborted,
     });
+    reportError(error, { service: 'RecordingUpload', operation: 'upload' });
   } finally {
     clearTimeout(timeoutId);
   }

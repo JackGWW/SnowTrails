@@ -32,14 +32,21 @@ Cloudflare Worker that accepts GPX trail recordings from the SnowTrails mobile a
    # Paste your generated API key when prompted
    ```
 
-4. **Deploy Worker**
+4. **Set the PostHog key** (optional)
+
+   Use the same project key as the app. Without it, uploads are only logged in Cloudflare.
+   ```bash
+   wrangler secret put POSTHOG_KEY
+   ```
+
+5. **Deploy Worker**
    ```bash
    cd cloudflare-workers/snowtrails-upload
    npm install
    wrangler deploy
    ```
 
-5. **Update the app**
+6. **Update the app**
 
    Put the Worker's URL and the API key in `src/services/RecordingUploadService.ts`. Both ship inside
    the app, so treat the key as public.
@@ -133,6 +140,13 @@ the bucket from someone who has it:
 - There are no CORS headers, because only the app needs access
 
 ## Monitoring
+
+PostHog gets an `upload_handled` event for each upload, with its `status`, `reason` (if it failed),
+`duration_ms`, `size_kb`, `app_version` and `platform`. Storage failures also appear in its error
+tracking. Nothing says which user an upload came from, because recordings are anonymous.
+
+Requests with a wrong key or over the rate limit are left out, because anyone can send those and they
+would run up the bill. They are in Cloudflare's logs.
 
 View worker logs and analytics:
 ```bash

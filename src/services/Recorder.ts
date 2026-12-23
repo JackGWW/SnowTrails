@@ -1,5 +1,7 @@
 import type { Coordinate, LocationSample, RecordingSession, RecordingStats } from '../types';
+import { toRouteProperties } from '../utils/routeProperties';
 import type { RecordingStore } from './RecordingStore';
+import type { PauseReason, RecordingProperties, Track } from './telemetry';
 import type { TerrainLookup } from './TerrainModel';
 import { TrackProcessor } from './TrackProcessor';
 
@@ -41,6 +43,9 @@ export interface RecorderDependencies {
   };
   createId: () => string;
   reportError: (error: unknown, operation: string) => void;
+  track: Track;
+  /** From 0 to 1, or null if the phone won't say. */
+  getBatteryLevel?: () => Promise<number | null>;
   terrainHeightAt?: TerrainLookup;
   now?: () => number;
 }
@@ -50,6 +55,15 @@ const IDLE: RecorderState = {
   coordinates: [],
   currentPosition: null,
   wasRecovered: false,
+};
+
+/** How well the phone is delivering locations. */
+const NO_SAMPLES = {
+  count: 0,
+  accuracyTotal: 0,
+  accuracyCount: 0,
+  longestGapMs: 0,
+  lastTimestamp: null as number | null,
 };
 
 export function getElapsedSeconds(session: RecordingSession, now: number): number {
@@ -65,6 +79,8 @@ export class Recorder {
   private state = IDLE;
   private readonly subscribers = new Set<() => void>();
   private track: TrackProcessor;
+  private samples = NO_SAMPLES;
+  private batteryAtStart: Promise<number | null> = Promise.resolve(null);
 
   /** How many of `state.coordinates` are on disk. */
   private savedCount = 0;
@@ -148,11 +164,15 @@ export class Recorder {
       },
     });
     this.setState({ session, coordinates, currentPosition: null, wasRecovered: true });
+    this.deps.track('recording_recovered', {
+      status: session.status,
+      minutes_since_activity: Math.round((this.now() - session.lastActivityAt) / 60000),
+    });
 
     if (session.status === 'paused') {
       if (isTracking) await this.deps.tracker.stopTracking();
     } else if (this.now() - session.lastActivityAt > MAX_RECOVERY_GAP_MS) {
-      await this.pauseAt(session.lastActivityAt);
+      await this.pauseAt(session.lastActivityAt, 'stale');
     }
   }
 
@@ -170,7 +190,9 @@ export class Recorder {
       }
       const { session, wasRecovered } = this.state;
       if (wasRecovered && session?.status === 'recording') {
-        if (!(await this.deps.tracker.startTracking())) await this.pauseAt(session.lastActivityAt);
+        if (!(await this.deps.tracker.startTracking())) {
+          await this.pauseAt(session.lastActivityAt, 'tracking-failed');
+        }
       }
       return true;
     });
@@ -184,6 +206,8 @@ export class Recorder {
 
       const now = this.now();
       this.track = new TrackProcessor({ terrainHeightAt: this.deps.terrainHeightAt });
+      this.samples = NO_SAMPLES;
+      this.batteryAtStart = this.readBattery();
       this.savedCount = 0;
       this.reportedSaveFailure = false;
       // From here on, restoring would replace this recording with an older one.
@@ -201,16 +225,18 @@ export class Recorder {
           lastActivityAt: now,
         },
       });
+      this.deps.track('recording_started');
       await this.save();
       return 'started';
     });
   }
 
   pause(): Promise<void> {
-    return this.exclusive(() => this.pauseAt(this.now()));
+    return this.exclusive(() => this.pauseAt(this.now(), 'user'));
   }
 
-  private async pauseAt(time: number): Promise<void> {
+  /** Leave out the reason when pausing is only a step in finishing the recording. */
+  private async pauseAt(time: number, reason?: PauseReason): Promise<void> {
     const { session } = this.state;
     if (session?.status !== 'recording') return;
 
@@ -221,6 +247,7 @@ export class Recorder {
       stretchStartedAt: null,
       lastActivityAt: time,
     });
+    if (reason) this.deps.track('recording_paused', { reason });
     await Promise.all([this.save(), this.deps.tracker.stopTracking()]);
   }
 
@@ -232,8 +259,10 @@ export class Recorder {
 
       // Continue from the last recorded point, so that moving while paused isn't seen as a GPS jump.
       this.track.resume(this.state.coordinates.at(-1));
+      this.samples = { ...this.samples, lastTimestamp: null };
       const now = this.now();
       this.updateSession({ status: 'recording', stretchStartedAt: now, lastActivityAt: now });
+      this.deps.track('recording_resumed');
       await this.save();
       return true;
     });
@@ -249,6 +278,7 @@ export class Recorder {
     let { distance, elevationGain } = session;
 
     for (const sample of samples) {
+      this.countSample(sample);
       const result = this.track.process(sample);
       currentPosition = result.displayCoordinate ?? currentPosition;
       if (result.recordedCoordinate) added.push(result.recordedCoordinate);
@@ -283,6 +313,7 @@ export class Recorder {
         await this.writeProgress();
         await (await this.deps.openStore()).finishSession(session.id, name);
       });
+      this.reportEnd('recording_saved', session);
       return this.clear();
     });
   }
@@ -297,6 +328,7 @@ export class Recorder {
       await this.inOrder(async () => {
         await (await this.deps.openStore()).deleteRecording(session.id);
       });
+      this.reportEnd('recording_discarded', session);
       return this.clear();
     });
   }
@@ -308,11 +340,58 @@ export class Recorder {
     return {
       coordinates,
       startedAt: session.startedAt,
-      stats: {
-        distance: session.distance,
-        elevationGain: session.elevationGain,
-        elapsedTime: getElapsedSeconds(session, this.now()),
-      },
+      stats: this.getStats(session),
+    };
+  }
+
+  private getStats(session: RecordingSession): RecordingStats {
+    return {
+      distance: session.distance,
+      elevationGain: session.elevationGain,
+      elapsedTime: getElapsedSeconds(session, this.now()),
+    };
+  }
+
+  private countSample({ accuracy, timestamp }: LocationSample) {
+    const { count, accuracyTotal, accuracyCount, longestGapMs, lastTimestamp } = this.samples;
+    this.samples = {
+      count: count + 1,
+      accuracyTotal: accuracyTotal + (accuracy ?? 0),
+      accuracyCount: accuracyCount + (accuracy === null ? 0 : 1),
+      longestGapMs: Math.max(longestGapMs, timestamp - (lastTimestamp ?? timestamp)),
+      lastTimestamp: timestamp,
+    };
+  }
+
+  /** Never rejects. */
+  private async readBattery(): Promise<number | null> {
+    try {
+      return (await this.deps.getBatteryLevel?.()) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Doesn't wait for the battery level, because the user is waiting for their recording. */
+  private reportEnd(event: 'recording_saved' | 'recording_discarded', session: RecordingSession) {
+    const properties = this.describe(session);
+    void Promise.all([this.batteryAtStart, this.readBattery()]).then(([before, after]) => {
+      const used = before === null || after === null ? null : Math.round((before - after) * 100);
+      this.deps.track(event, { ...properties, battery_used_percent: used });
+    });
+  }
+
+  private describe(
+    session: RecordingSession
+  ): Omit<RecordingProperties, 'battery_used_percent'> {
+    const { count, accuracyTotal, accuracyCount, longestGapMs } = this.samples;
+    return {
+      ...toRouteProperties(this.getStats(session)),
+      point_count: this.state.coordinates.length,
+      sample_count: count,
+      average_accuracy_m: accuracyCount > 0 ? Math.round(accuracyTotal / accuracyCount) : null,
+      longest_gap_s: Math.round(longestGapMs / 1000),
+      was_recovered: this.state.wasRecovered,
     };
   }
 

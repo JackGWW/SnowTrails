@@ -93,8 +93,9 @@ test('keeps a recording it cannot read, and still imports the rest', async () =>
     [keyFor('a')]: JSON.stringify(legacyRecording('a')),
   });
   const onError = jest.fn();
-  await importLegacyRecordings(store, storage, onError);
+  const counts = await importLegacyRecordings(store, storage, onError);
 
+  expect(counts).toEqual({ imported: 1, failed: 1 });
   expect(onError).toHaveBeenCalledTimes(1);
   expect((await store.listRecordings()).map((r) => r.id)).toEqual(['a']);
   expect([...storage.data.keys()]).toEqual([LIST_KEY, keyFor('bad')]);

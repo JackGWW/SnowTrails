@@ -1,7 +1,7 @@
 import * as Location from 'expo-location';
-import * as Sentry from '@sentry/react-native';
 import * as TaskManager from 'expo-task-manager';
 import type { LocationSample } from '../types';
+import { log, reportError } from './telemetry';
 
 const LOCATION_TASK_NAME = 'snowtrails-location-tracking';
 
@@ -36,7 +36,11 @@ if (!TaskManager.isTaskDefined(LOCATION_TASK_NAME)) {
     LOCATION_TASK_NAME,
     async ({ data, error }) => {
       if (error) {
-        Sentry.captureMessage(`Location tracking error: ${error.message}`);
+        reportError(new Error(`Location tracking error: ${error.message}`), {
+          service: 'LocationTracker',
+          operation: 'update',
+          code: error.code,
+        });
         return;
       }
       const samples = (data?.locations ?? []).map(toSample);
@@ -75,9 +79,10 @@ export async function startTracking(): Promise<boolean> {
       pausesUpdatesAutomatically: false,
       activityType: Location.ActivityType.Fitness,
     });
+    log('info', 'Location updates started');
     return true;
   } catch (error) {
-    Sentry.captureException(error, { tags: { service: 'LocationTracker', operation: 'start' } });
+    reportError(error, { service: 'LocationTracker', operation: 'start' });
     return false;
   }
 }
@@ -86,8 +91,9 @@ export async function stopTracking(): Promise<void> {
   try {
     if (await isTrackingActive()) {
       await Location.stopLocationUpdatesAsync(LOCATION_TASK_NAME);
+      log('info', 'Location updates stopped');
     }
   } catch (error) {
-    Sentry.captureException(error, { tags: { service: 'LocationTracker', operation: 'stop' } });
+    reportError(error, { service: 'LocationTracker', operation: 'stop' });
   }
 }

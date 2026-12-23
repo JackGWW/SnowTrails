@@ -3,6 +3,11 @@ main = "src/index.js"
 compatibility_date = "2025-01-15"
 
 # Add the API key with: wrangler secret put API_KEY
+# Add the PostHog project key with: wrangler secret put POSTHOG_KEY
+
+# Keeps logs in the Cloudflare dashboard.
+[observability]
+enabled = true
 
 [[r2_buckets]]
 binding = "SNOWTRAILS_BUCKET"
