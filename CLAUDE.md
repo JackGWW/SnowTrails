@@ -36,7 +36,7 @@ Locations flow one way: `LocationTracker` → `Recorder` → `TrackProcessor` �
 
 ### Trail data is made at build time
 
-`data/json/*.json` is generated from `data/Trails.gpx`. Do **not** edit the JSON by hand. Edit the GPX with the tool in `web-editor/`, then run `python data/generate_trail_code.py`. New trails need a network connection to look up elevations.
+`data/json/*.json` is generated from `data/Trails.gpx`. Do **not** edit the JSON by hand. Edit the GPX with the tool in `web-editor/`, then run `python data/generate_trail_code.py`. Distances and climbs come from the bundled LiDAR (`data/json/park_terrain.json`), so there is no cache to refresh.
 
 ### Releases
 

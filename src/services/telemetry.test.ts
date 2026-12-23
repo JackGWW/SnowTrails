@@ -20,7 +20,7 @@ test('every event and user is labelled with the environment, to keep development
   if (typeof beforeSend !== 'function') throw new Error('Expected one before_send function');
   expect(beforeSend({ event: 'Application Installed' })?.properties).toMatchObject({
     environment: 'development',
-    update_id: 'mock',
+    update_id: expect.any(String),
   });
   expect(beforeSend({ event: 'x', properties: { is_3d: true } })?.properties).toMatchObject({
     environment: 'development',

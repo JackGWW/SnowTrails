@@ -2,14 +2,19 @@
 
 import argparse
 import json
-import tempfile
 import unittest
 from pathlib import Path
 
 from recording_dates import is_in_range, month
-from trail_stats import Elevations, describe, trail_stats
+from trail_stats import Elevations, densify, describe, total_climb, trail_stats
 
 POINTS = [(44.5, -80.35), (44.51, -80.35), (44.52, -80.35)]
+KNOWN_HEIGHTS = {
+    (44.5139, -80.3459): 401.308,
+    (44.5203, -80.3467): 280.043,
+    (44.531, -80.3893): 248.391,
+    (44.5253, -80.3674): 400.218,
+}
 
 
 class RecordingDates(unittest.TestCase):
@@ -39,21 +44,38 @@ class TrailStats(unittest.TestCase):
         self.assertEqual(describe({"distance": 768.4, "gain": 17, "descent": 5}), "768m  -  17m↑ 5m↓")
         self.assertEqual(describe({"distance": 1234, "gain": 0, "descent": 5}), "1.23km  -  0m↑ 5m↓")
 
-    def test_fetches_a_whole_trail_when_any_point_is_new(self):
-        with tempfile.TemporaryDirectory() as folder:
-            cache = Path(folder) / "cache.json"
-            cache.write_text(json.dumps({"44.5,-80.35": 999}))
-            requested = []
+    def test_ignores_small_rises_and_dips(self):
+        self.assertEqual(total_climb([100, 101, 100, 101, 100]), 0)
+        self.assertEqual(total_climb([100, 110, 109, 120]), 20)
+        self.assertEqual(total_climb([100, 110, 105, 120]), 25)
 
-            def fetch(lat, lon):
-                requested.append((lat, lon))
-                return 200
+    def test_densify_fills_long_gaps_and_keeps_every_point(self):
+        dense = densify(POINTS, spacing=100)
+        self.assertEqual((dense[0], dense[-1]), (POINTS[0], POINTS[-1]))
+        self.assertIn(POINTS[1], dense)
+        flat = [0] * len(dense)
+        self.assertAlmostEqual(trail_stats(dense, flat)["distance"], 2223, delta=2)
+        self.assertGreater(len(dense), 22)
 
-            self.assertEqual(Elevations(cache, fetch).for_points(POINTS), [200, 200, 200])
-            self.assertEqual(requested, POINTS)
 
-            # Everything is cached now, so a new run doesn't fetch anything.
-            self.assertEqual(Elevations(cache, None).for_points(POINTS), [200, 200, 200])
+class Terrain(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.elevations = Elevations()
+
+    def test_reads_known_heights(self):
+        # The same lookups as the app's TerrainModel (src/services/TerrainModel.ts).
+        for (lat, lon), height in KNOWN_HEIGHTS.items():
+            self.assertAlmostEqual(self.elevations.at(lat, lon), height, places=2)
+
+    def test_rejects_points_outside_the_grid(self):
+        with self.assertRaises(ValueError):
+            self.elevations.for_points([(44.0, -80.35)])
+
+    def test_every_trail_is_inside_the_grid(self):
+        trails = json.loads((Path(__file__).parent / "json" / "all_trails.json").read_text())
+        for trail in trails["features"]:
+            self.elevations.for_points([(lat, lon) for lon, lat in trail["geometry"]["coordinates"]])
 
 
 if __name__ == "__main__":
