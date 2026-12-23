@@ -49,7 +49,15 @@
           "url": "https://sentry.io/"
         }
       ],
-      "expo-font",
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/NationalPark-Bold.ttf",
+            "./assets/fonts/NationalPark-ExtraBold.ttf"
+          ]
+        }
+      ],
       [
         "expo-location",
         {
@@ -63,10 +71,9 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/splash.png",
-          "resizeMode": "contain",
-          "backgroundColor": "#1877F2",
-          "enableFullScreenImage_legacy": true
+          "image": "./assets/splashLogo.png",
+          "imageWidth": 180,
+          "backgroundColor": "#1254A8"
         }
       ],
       "expo-sqlite",

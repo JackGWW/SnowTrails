@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Alert, Animated } from 'react-native';
+import { Alert } from 'react-native';
 import { recorder } from '../../services/recording';
 import { uploadRecording } from '../../services/RecordingUploadService';
 import { sampleAt } from '../../test/fixtures';
@@ -28,12 +28,7 @@ jest.mock('../../services/LocationTracker', () => ({
   stopTracking: async () => {},
 }));
 jest.mock('../../services/RecordingUploadService', () => ({ uploadRecording: jest.fn() }));
-jest.mock('../map', () => ({
-  RecordingControls: jest.requireActual('../map/RecordingControls').default,
-  RecordingStatsBar: jest.requireActual('../map/RecordingStatsBar').default,
-  StatsSummary: jest.requireActual('../map/StatsSummary').default,
-  showToast: jest.fn(),
-}));
+jest.mock('../map', () => ({ showToast: jest.fn() }));
 
 /** Presses a button and waits for what it started. */
 const press = (name: string) =>
@@ -44,14 +39,12 @@ const press = (name: string) =>
 
 async function renderPanel() {
   const onSaved = jest.fn();
-  const still = new Animated.Value(0).interpolate({ inputRange: [0, 1], outputRange: [0, 1] });
   await render(
     <RecordingPanel
       canStart
-      controlsHidden={false}
-      barTranslateY={still}
-      buttonsTranslateY={still}
-      onBarLayout={() => {}}
+      isHidden={false}
+      onHeightChange={() => {}}
+      onOpenHistory={() => {}}
       onStarted={() => {}}
       onSaved={onSaved}
     />
@@ -62,35 +55,35 @@ async function renderPanel() {
 
 test('a failed save keeps the route, so it can be saved again', async () => {
   const onSaved = await renderPanel();
-  await press('Record');
+  await press('Record route');
   await act(async () => {
     for (let i = 0; i < 5; i++) {
       await recorder.handleLocations([sampleAt(i * 5, Date.now() + i * 5000)]);
     }
   });
-  await press('Pause recording');
-  await press('Save recording');
+  await press('Pause');
+  await press('Finish');
   await fireEvent.changeText(screen.getByDisplayValue(/Snowshoe$/), '  River loop ');
 
   jest.spyOn(recorder, 'finish').mockRejectedValueOnce(new Error('disk full'));
-  await press('Save Recording');
+  await press('Save recording');
   expect(screen.getByText(/Your route is still here/)).toBeTruthy();
   expect(onSaved).not.toHaveBeenCalled();
   expect(uploadRecording).not.toHaveBeenCalled();
   expect(recorder.getState().session?.status).toBe('paused');
 
-  await press('Save Recording');
+  await press('Save recording');
   expect(recorder.finish).toHaveBeenLastCalledWith('River loop');
   expect(onSaved).toHaveBeenCalledTimes(1);
   expect(uploadRecording).toHaveBeenCalledTimes(1);
   expect(recorder.getState().session).toBeNull();
-  expect(screen.getByRole('button', { name: 'Record' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Record route' })).toBeTruthy();
 });
 
 test('a failed delete says so and keeps the recording', async () => {
   await renderPanel();
-  await press('Record');
-  await press('Pause recording');
+  await press('Record route');
+  await press('Pause');
 
   jest.spyOn(recorder, 'discard').mockRejectedValueOnce(new Error('locked'));
   const alert = jest.spyOn(Alert, 'alert');

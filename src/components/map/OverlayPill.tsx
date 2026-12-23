@@ -1,7 +1,9 @@
-import { useEffect } from 'react';
-import { View, Text, Pressable, StyleSheet, Animated, useAnimatedValue } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@react-native-vector-icons/ionicons/static';
-import { colors } from '../../theme';
+import Animated, { FadeInUp } from 'react-native-reanimated';
+import { colors, SCREEN_MARGIN, shadows } from '../../theme';
+
+const HEIGHT = 44;
 
 interface Props {
   name: string;
@@ -10,126 +12,88 @@ interface Props {
   topOffset: number;
 }
 
-/** Shows which past recording is laid over the map. Slides in when it appears. */
-function OverlayPill({ name, onPress, onClear, topOffset }: Props) {
-  const animation = useAnimatedValue(0);
-
-  useEffect(() => {
-    Animated.spring(animation, {
-      toValue: 1,
-      useNativeDriver: true,
-      tension: 100,
-      friction: 12,
-    }).start();
-  }, [animation]);
-
+/** Shows which past recording is laid over the map. Blue, like the route, because it is the user's own. */
+export default function OverlayPill({ name, onPress, onClear, topOffset }: Props) {
   return (
     <Animated.View
-      style={[
-        styles.container,
-        { top: topOffset },
-        {
-          opacity: animation,
-          transform: [
-            {
-              translateY: animation.interpolate({
-                inputRange: [0, 1],
-                outputRange: [-20, 0],
-              }),
-            },
-          ],
-        },
-      ]}
+      style={[styles.position, { top: topOffset }]}
+      pointerEvents="box-none"
+      entering={FadeInUp.duration(220)}
     >
-      <Pressable
-        onPress={onPress}
-        ph-label="Overlay name"
-        accessibilityRole="button"
-        style={({ pressed }) => [
-          styles.content,
-          pressed && styles.contentPressed,
-        ]}
-      >
-        {({ pressed }) => (
-          <>
-            <View style={[styles.dot, pressed && styles.dotPressed]} />
-            <Text style={[styles.text, pressed && styles.textPressed]} numberOfLines={1}>
-              {name}
-            </Text>
-          </>
-        )}
-      </Pressable>
-      <Pressable
-        onPress={onClear}
-        accessibilityRole="button"
-        accessibilityLabel="Remove overlay"
-        style={({ pressed }) => [
-          styles.closeButton,
-          pressed && styles.closeButtonPressed,
-        ]}
-        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-      >
-        {({ pressed }) => (
-          <Ionicons name="close" size={16} color={pressed ? colors.overlay : colors.muted} />
-        )}
-      </Pressable>
+      <View style={styles.pill}>
+        <Pressable
+          onPress={onPress}
+          ph-label="Overlay name"
+          accessibilityRole="button"
+          accessibilityHint="Shows this route on the map"
+          style={({ pressed }) => [styles.name, pressed && styles.pressed]}
+        >
+          <View style={styles.dashes}>
+            <View style={styles.dash} />
+            <View style={styles.dash} />
+          </View>
+          <Text style={styles.text} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+            {name}
+          </Text>
+        </Pressable>
+        <Pressable
+          onPress={onClear}
+          accessibilityRole="button"
+          accessibilityLabel="Remove past route"
+          style={({ pressed }) => [styles.close, pressed && styles.pressed]}
+        >
+          <Ionicons name="close" size={20} color={colors.white} />
+        </Pressable>
+      </View>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  position: {
     position: 'absolute',
-    alignSelf: 'center',
+    left: SCREEN_MARGIN,
+    right: SCREEN_MARGIN,
+    alignItems: 'center',
+  },
+  pill: {
+    maxWidth: 300,
+    height: HEIGHT,
+    flexDirection: 'row',
+    borderRadius: HEIGHT / 2,
+    overflow: 'hidden',
+    backgroundColor: colors.blue,
+    boxShadow: shadows.floating,
+  },
+  name: {
+    flexShrink: 1,
+    paddingLeft: 18,
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 10,
+  },
+  pressed: {
+    backgroundColor: colors.bluePressed,
+  },
+  /** Matches how the route is drawn on the map. */
+  dashes: {
+    flexDirection: 'row',
+    gap: 4,
+  },
+  dash: {
+    width: 9,
+    height: 4,
     backgroundColor: colors.white,
-    paddingVertical: 6,
-    paddingLeft: 10,
-    paddingRight: 6,
-    borderRadius: 16,
-    shadowColor: colors.black,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  content: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  contentPressed: {
-    opacity: 0.7,
-    transform: [{ scale: 0.97 }],
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.overlay,
-    marginRight: 8,
-  },
-  dotPressed: {
-    backgroundColor: '#3A7BC8',
   },
   text: {
+    flexShrink: 1,
     fontSize: 14,
     fontWeight: '600',
-    color: colors.ink,
-    marginRight: 6,
+    color: colors.white,
   },
-  textPressed: {
-    color: colors.overlay,
-  },
-  closeButton: {
-    padding: 4,
-    borderRadius: 10,
-  },
-  closeButtonPressed: {
-    backgroundColor: 'rgba(74, 144, 217, 0.1)',
-    transform: [{ scale: 0.9 }],
+  close: {
+    width: 46,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
-
-export default OverlayPill;
-

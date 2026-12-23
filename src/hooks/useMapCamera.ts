@@ -1,12 +1,24 @@
 import { useRef, useState, type RefObject } from 'react';
+import { useWindowDimensions } from 'react-native';
 import type Mapbox from '@rnmapbox/maps';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { track } from '../services/telemetry';
 import type { LatLng, LocationMode } from '../types';
 import { getBoundsFromCoordinates } from '../utils/geo';
 import { MAP_CONFIG } from '../utils/mapConfig';
 
 const ANIMATION_MS = 500;
-const ROUTE_PADDING = 80;
+const ROUTE_SIDE_PADDING = 44;
+/** Room above a route, below the status bar. */
+const TOP_SPACE = 36;
+/** Room for a details panel below a route, but never so much that small screens zoom far out. */
+const PANEL_SPACE = 340;
+const PANEL_SCREEN_FRACTION = 0.52;
+/** Room for a past route's name above it. */
+const NAME_SPACE = 52;
+/** Room between a route and the panel below it, for Mapbox's logo. */
+const LOGO_SPACE = 36;
+const MIN_ROUTE_SPAN_METERS = 400;
 /** Lets the camera stop following the user before it is moved somewhere else. */
 const STOP_FOLLOWING_DELAY_MS = 50;
 
@@ -14,6 +26,8 @@ const toPosition = ({ latitude, longitude }: LatLng) => [longitude, latitude];
 
 /** Owns the camera: whether it follows the user, its tilt, and moving it around. */
 export function useMapCamera(cameraRef: RefObject<Mapbox.Camera | null>) {
+  const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const viewRef = useRef<Mapbox.MapState['properties'] | null>(null);
   const savedViewRef = useRef<{
     mode: LocationMode;
@@ -74,15 +88,26 @@ export function useMapCamera(cameraRef: RefObject<Mapbox.Camera | null>) {
       track('live_map_moved');
     },
 
-    showRoute(coordinates: LatLng[]) {
-      const bounds = getBoundsFromCoordinates(coordinates);
+    /**
+     * Fits a route on the screen. Pass `panelHeight` for a past route shown above the panel that is
+     * open now. Without it, there is room for a details panel that is about to open.
+     */
+    showRoute(coordinates: LatLng[], { panelHeight }: { panelHeight?: number } = {}) {
+      const bounds = getBoundsFromCoordinates(coordinates, MIN_ROUTE_SPAN_METERS);
       if (!bounds) return;
       stopFollowing();
       setTimeout(() => {
         cameraRef.current?.fitBounds(
           bounds.northEast,
           bounds.southWest,
-          ROUTE_PADDING,
+          [
+            insets.top + TOP_SPACE + (panelHeight === undefined ? 0 : NAME_SPACE),
+            ROUTE_SIDE_PADDING,
+            panelHeight === undefined
+              ? Math.min(PANEL_SPACE, windowHeight * PANEL_SCREEN_FRACTION)
+              : panelHeight + LOGO_SPACE,
+            ROUTE_SIDE_PADDING,
+          ],
           ANIMATION_MS
         );
       }, STOP_FOLLOWING_DELAY_MS);

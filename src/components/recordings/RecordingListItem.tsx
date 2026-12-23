@@ -2,7 +2,8 @@ import { useRef, useState } from 'react';
 import { StyleSheet, View, Text, Pressable, Animated, Dimensions, useAnimatedValue } from 'react-native';
 import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Ionicons from '@react-native-vector-icons/ionicons/static';
-import { colors } from '../../theme';
+import { useRoutePreview } from '../../hooks';
+import { colors, fonts } from '../../theme';
 import type { RecordingSummary } from '../../types';
 import {
   formatDistance,
@@ -10,6 +11,7 @@ import {
   formatRecordingDate,
   formatTime,
 } from '../../utils/formatters';
+import { RouteThumbnail } from '../ui';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const SLIDE_DURATION = 250;
@@ -23,12 +25,12 @@ interface Props {
 
 function RecordingListItem({ recording, onPress, onDelete }: Props) {
   const swipeableRef = useRef<SwipeableMethods>(null);
-  const [isPressed, setIsPressed] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const slideAnim = useAnimatedValue(0);
   const opacityAnim = useAnimatedValue(1);
   const heightAnim = useAnimatedValue(1);
   const { stats } = recording;
+  const route = useRoutePreview(recording.id);
 
   const animateOut = (onGone: () => void) => {
     setIsDeleting(true);
@@ -66,21 +68,15 @@ function RecordingListItem({ recording, onPress, onDelete }: Props) {
   };
 
   const renderRightActions = () => (
-    <View style={styles.deleteActionWrapper}>
-      <Pressable
-        style={styles.deleteAction}
-        onPress={handleDelete}
-        accessibilityRole="button"
-        accessibilityLabel="Delete recording"
-        android_ripple={{ color: '#CC2F26' }}
-      >
-        {({ pressed }) => (
-          <View style={[styles.deleteActionContent, pressed && styles.deleteActionPressed]}>
-            <Ionicons name="trash-outline" size={22} color={colors.white} />
-          </View>
-        )}
-      </Pressable>
-    </View>
+    <Pressable
+      style={({ pressed }) => [styles.deleteAction, pressed && styles.deleteActionPressed]}
+      onPress={handleDelete}
+      accessibilityRole="button"
+      accessibilityLabel="Delete recording"
+    >
+      <Ionicons name="trash-outline" size={22} color={colors.white} />
+      <Text style={styles.deleteText}>Delete</Text>
+    </Pressable>
   );
 
   return (
@@ -94,12 +90,12 @@ function RecordingListItem({ recording, onPress, onDelete }: Props) {
       ]}
     >
       <Animated.View
-        style={{
-          maxHeight: heightAnim.interpolate({
-            inputRange: [0, 1],
-            outputRange: [0, 200], // Max expected height for a list item
-          }),
-        }}
+        // Only while it goes away, because with large text a row can be taller than this.
+        style={
+          isDeleting && {
+            maxHeight: heightAnim.interpolate({ inputRange: [0, 1], outputRange: [0, 200] }),
+          }
+        }
       >
       <Swipeable
         ref={swipeableRef}
@@ -107,137 +103,88 @@ function RecordingListItem({ recording, onPress, onDelete }: Props) {
         overshootRight={false}
         enabled={!isDeleting}
       >
-        {/* Padding wrapper gives shadow room to render within Swipeable's clipped area */}
-        <View style={styles.shadowPadding}>
-          <View style={styles.card}>
-            <Pressable
-              onPress={onPress}
-              ph-label="Recording in history"
-              accessibilityRole="button"
-              onPressIn={() => setIsPressed(true)}
-              onPressOut={() => setIsPressed(false)}
-              android_ripple={{
-                color: colors.border,
-                borderless: false,
-              }}
-              style={({ pressed }) => [
-                styles.cardContent,
-                (pressed || isPressed) && styles.cardContentPressed,
-              ]}
-              disabled={isDeleting}
-            >
-              <View style={styles.textContainer}>
-                <Text style={styles.title} numberOfLines={1}>
-                  {recording.name}
-                </Text>
-                <Text style={styles.subtitle}>{formatRecordingDate(recording.date)}</Text>
-                <View style={styles.statsRow}>
-                  <Text style={styles.statText}>
-                    {formatDistance(stats.distance)} km
-                  </Text>
-                  <Text style={styles.statDivider}>•</Text>
-                  <Text style={styles.statText}>
-                    {formatTime(stats.elapsedTime)}
-                  </Text>
-                  <Text style={styles.statDivider}>•</Text>
-                  <Text style={styles.statText}>
-                    {formatElevation(stats.elevationGain)} m
-                  </Text>
-                </View>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={colors.faint} />
-            </Pressable>
+        <Pressable
+          onPress={onPress}
+          ph-label="Recording in history"
+          accessibilityRole="button"
+          disabled={isDeleting}
+          style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+        >
+          <RouteThumbnail route={route} size={68} />
+          <View style={styles.text}>
+            <Text style={styles.name} numberOfLines={1}>
+              {recording.name}
+            </Text>
+            <Text style={styles.date} numberOfLines={1}>
+              {formatRecordingDate(recording.date)}
+            </Text>
+            <View style={styles.stats}>
+              <Text style={styles.stat}>{formatDistance(stats.distance)} km</Text>
+              <Text style={styles.stat}>{formatTime(stats.elapsedTime)}</Text>
+              <Text style={styles.stat}>{formatElevation(stats.elevationGain)} m climb</Text>
+            </View>
           </View>
-        </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+        </Pressable>
       </Swipeable>
       </Animated.View>
     </Animated.View>
   );
 }
 
-const SHADOW_SPACE = 8; // Space for shadow to render without clipping
-
 const styles = StyleSheet.create({
   animatedContainer: {
     overflow: 'hidden',
   },
-  shadowPadding: {
-    // Padding gives shadow room to render within Swipeable's clipped area
-    paddingHorizontal: SHADOW_SPACE,
-    paddingVertical: SHADOW_SPACE,
-  },
-  card: {
+  row: {
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
     backgroundColor: colors.white,
-    borderRadius: 16,
-    // Shadow styles
-    shadowColor: colors.black,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
   },
-  cardContent: {
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderRadius: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    overflow: 'hidden', // For Android ripple clipping
+  rowPressed: {
+    backgroundColor: colors.frost,
   },
-  cardContentPressed: {
-    backgroundColor: colors.fill,
-  },
-  textContainer: {
+  text: {
     flex: 1,
-    marginRight: 12,
   },
-  title: {
-    fontSize: 16,
-    fontWeight: '700',
+  name: {
+    fontFamily: fonts.bold,
+    fontSize: 18,
     color: colors.ink,
   },
-  subtitle: {
-    marginTop: 4,
-    fontSize: 13,
-    color: colors.muted,
+  date: {
+    marginTop: 1,
+    fontSize: 14,
+    color: colors.slate,
   },
-  statsRow: {
-    marginTop: 8,
+  stats: {
+    marginTop: 5,
     flexDirection: 'row',
-    alignItems: 'center',
     flexWrap: 'wrap',
+    columnGap: 14,
   },
-  statText: {
-    fontSize: 13,
+  stat: {
+    fontFamily: fonts.bold,
+    fontSize: 15,
     color: colors.ink,
-    fontWeight: '600',
-  },
-  statDivider: {
-    marginHorizontal: 6,
-    fontSize: 12,
-    color: colors.faint,
-  },
-  deleteActionWrapper: {
-    // Matches the vertical padding of shadowPadding so delete button aligns with card
-    paddingVertical: SHADOW_SPACE,
-    paddingLeft: 4,
-    paddingRight: SHADOW_SPACE,
   },
   deleteAction: {
-    width: 68,
-    flex: 1,
-    backgroundColor: colors.red,
-    borderRadius: 16,
-    overflow: 'hidden',
-  },
-  deleteActionContent: {
-    flex: 1,
+    width: 88,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 2,
+    backgroundColor: colors.red,
   },
   deleteActionPressed: {
-    backgroundColor: 'rgba(0, 0, 0, 0.1)',
+    opacity: 0.8,
+  },
+  deleteText: {
+    fontFamily: fonts.bold,
+    fontSize: 14,
+    color: colors.white,
   },
 });
 

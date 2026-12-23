@@ -1,5 +1,6 @@
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
+import { colors } from '../theme';
 import type { LocationSample } from '../types';
 import { log, reportError } from './telemetry';
 
@@ -74,7 +75,7 @@ export async function startTracking(): Promise<boolean> {
       foregroundService: {
         notificationTitle: 'Recording Snowshoe Route',
         notificationBody: 'SnowTrails is recording your route',
-        notificationColor: '#2E3A52',
+        notificationColor: colors.ink,
       },
       pausesUpdatesAutomatically: false,
       activityType: Location.ActivityType.Fitness,

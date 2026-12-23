@@ -7,27 +7,31 @@ import {
   useMapCamera,
   useRecording,
   useRecordingHistory,
-  useStatsBarAnimation,
   useUserLocation,
 } from '../hooks';
 import { recorder } from '../services/recording';
 import { track } from '../services/telemetry';
+import { colors, SCREEN_MARGIN } from '../theme';
 import type { Recording } from '../types';
 import { MAP_CONFIG, MAPBOX_ACCESS_TOKEN } from '../utils/mapConfig';
+import { getTrailCoordinates, type Trail } from '../utils/trails';
 import {
+  BenchMarker,
   HistoryRouteLayer,
-  Legend,
   LiveRouteLayer,
   LoadingOverlay,
   MapControlButtons,
+  MapKey,
   OverlayPill,
   OverlayRouteLayer,
   showToast,
+  StatusBarFade,
+  SteepChevrons,
   toastConfig,
+  TrailCard,
   TrailsLayer,
-  type TrailsLayerHandle,
 } from './map';
-import AllTrailMarkers from './markers/AllTrailMarkers';
+import winterStyle from './map/winterStyle.json';
 import HistoryBottomSheet from './recordings/HistoryBottomSheet';
 import RecordingPanel from './recordings/RecordingPanel';
 
@@ -40,21 +44,28 @@ const TRAIL_AREA = {
 };
 const WHOLE_WORLD = { ne: [180, 90], sw: [-180, -90] };
 
-const OVERLAY_TOP = 12;
+/** While recording, the trail card makes way for the recording panel again after this long. */
+const CARD_WHILE_RECORDING_MS = 10000;
+
+const MAP_STYLE = JSON.stringify(winterStyle);
+
+/** Between the status bar and what floats at the top of the map. */
+const TOP_MARGIN = 12;
 
 export default function LiveMap() {
   const insets = useSafeAreaInsets();
   const cameraRef = useRef<Mapbox.Camera>(null);
-  const trailsRef = useRef<TrailsLayerHandle>(null);
   const [isLoading, setIsLoading] = useState(true);
   const mapLoad = useRef({ startedAt: 0, hasFailed: false });
   const [overlay, setOverlay] = useState<Recording | null>(null);
+  const [selectedTrail, setSelectedTrail] = useState<Trail | null>(null);
+  const [panelHeight, setPanelHeight] = useState(0);
+  const [isKeyOpen, setIsKeyOpen] = useState(false);
 
   const user = useUserLocation();
   const camera = useMapCamera(cameraRef);
   const history = useRecordingHistory();
   const isRecordingActive = useRecording().session !== null;
-  const statsBar = useStatsBarAnimation(isRecordingActive);
 
   useEffect(() => {
     mapLoad.current.startedAt = performance.now();
@@ -71,10 +82,16 @@ export default function LiveMap() {
       showToast(
         'info',
         'Recording recovered',
-        session.status === 'recording' ? 'Still recording your route' : 'Resume or save it below'
+        session.status === 'recording' ? 'Still recording your route' : 'Resume or finish it below'
       );
     });
   }, []);
+
+  useEffect(() => {
+    if (!selectedTrail || !isRecordingActive) return;
+    const timer = setTimeout(() => setSelectedTrail(null), CARD_WHILE_RECORDING_MS);
+    return () => clearTimeout(timer);
+  }, [selectedTrail, isRecordingActive]);
 
   const getMapLoadDuration = () => Math.round(performance.now() - mapLoad.current.startedAt);
 
@@ -116,7 +133,17 @@ export default function LiveMap() {
     showToast('success', 'Bounds disabled', 'Map area checks are now off for testing');
   };
 
+  const handleSelectTrail = (trail: Trail) => {
+    // The history sheet is where the trail's card would go.
+    if (history.viewMode !== 'hidden') return;
+    setSelectedTrail(trail);
+    track('trail_viewed', { trail_id: trail.id, trail_name: trail.trailName });
+    // Someone following their own position is on or near the trail, and would lose their place.
+    if (!camera.isFollowing) camera.showRoute(getTrailCoordinates(trail.id));
+  };
+
   const openHistory = () => {
+    setSelectedTrail(null);
     camera.saveView();
     track('history_opened', { recording_count: history.recordings.length });
     history.showList();
@@ -137,20 +164,23 @@ export default function LiveMap() {
     openHistory();
   };
 
+  const isShowingDetails = selectedTrail !== null || history.isViewingRoute;
+
   return (
     <View style={styles.container}>
       <Mapbox.MapView
         style={styles.map}
-        styleURL={MAP_CONFIG.styleURL}
+        styleJSON={MAP_STYLE}
         ph-no-capture // Moving the map would count as a tap. Tapping a trail has its own event.
         onDidFinishLoadingMap={handleMapLoaded}
         onMapLoadingError={handleMapLoadingError}
-        onPress={() => trailsRef.current?.clearSelection()}
+        onPress={() => setSelectedTrail(null)}
         onCameraChanged={camera.handleCameraChanged}
         compassEnabled={false}
         scaleBarEnabled={false}
-        attributionEnabled={false}
-        logoEnabled={false}
+        // Mapbox's terms require its logo and credit to be visible.
+        logoPosition={{ left: SCREEN_MARGIN, bottom: panelHeight + 10 }}
+        attributionPosition={{ left: SCREEN_MARGIN + 88, bottom: panelHeight + 8 }}
       >
         <Mapbox.RasterDemSource
           id="mapbox-dem"
@@ -186,8 +216,16 @@ export default function LiveMap() {
         />
         <Mapbox.UserLocation visible={false} onUpdate={handleUserLocation} />
 
-        <TrailsLayer ref={trailsRef} />
-        <AllTrailMarkers />
+        <TrailsLayer
+          selectedId={selectedTrail?.id ?? null}
+          isDimmed={history.isViewingRoute}
+          onSelect={handleSelectTrail}
+        />
+        <SteepChevrons
+          selectedId={selectedTrail?.id ?? null}
+          isDimmed={history.isViewingRoute}
+        />
+        <BenchMarker />
 
         {overlay && <OverlayRouteLayer coordinates={overlay.coordinates} />}
         {history.selected ? (
@@ -197,15 +235,15 @@ export default function LiveMap() {
         )}
       </Mapbox.MapView>
 
-      <Legend onTripleTap={handleDisableBounds} topOffset={OVERLAY_TOP + insets.top} />
+      <StatusBarFade />
 
-      {overlay && (
+      {overlay && !isShowingDetails && (
         <OverlayPill
           key={overlay.id}
           name={overlay.name}
-          onPress={() => camera.showRoute(overlay.coordinates)}
+          onPress={() => camera.showRoute(overlay.coordinates, { panelHeight })}
           onClear={() => setOverlay(null)}
-          topOffset={OVERLAY_TOP + insets.top}
+          topOffset={insets.top + TOP_MARGIN}
         />
       )}
 
@@ -215,20 +253,28 @@ export default function LiveMap() {
           locationMode={camera.mode}
           onToggle3D={camera.toggle3D}
           onCycleLocation={handleCycleLocation}
-          onOpenHistory={openHistory}
-          translateY={statsBar.buttonsTranslateY}
+          onOpenHistory={isRecordingActive ? openHistory : undefined}
+          onOpenKey={() => setIsKeyOpen(true)}
+          bottomOffset={panelHeight}
         />
       )}
 
       <RecordingPanel
         canStart={user.isInBounds}
-        controlsHidden={history.isViewingRoute}
-        barTranslateY={statsBar.barTranslateY}
-        buttonsTranslateY={statsBar.buttonsTranslateY}
-        onBarLayout={statsBar.handleBarLayout}
+        isHidden={isShowingDetails}
+        onHeightChange={setPanelHeight}
+        onOpenHistory={openHistory}
         onStarted={camera.followWithCompass}
         onSaved={handleSaved}
       />
+
+      {selectedTrail && (
+        <TrailCard
+          trail={selectedTrail}
+          onClose={() => setSelectedTrail(null)}
+          onHeightChange={setPanelHeight}
+        />
+      )}
 
       <HistoryBottomSheet
         viewMode={history.viewMode}
@@ -244,10 +290,17 @@ export default function LiveMap() {
           track('overlay_shown');
           closeHistory();
         }}
+        onDetailHeightChange={setPanelHeight}
+      />
+
+      <MapKey
+        isOpen={isKeyOpen}
+        onClose={() => setIsKeyOpen(false)}
+        onTripleTap={handleDisableBounds}
       />
 
       {isLoading && <LoadingOverlay />}
-      <Toast config={toastConfig} bottomOffset={22} />
+      <Toast config={toastConfig} topOffset={insets.top + TOP_MARGIN} />
     </View>
   );
 }
@@ -255,7 +308,7 @@ export default function LiveMap() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F7F7F7',
+    backgroundColor: colors.frost,
   },
   map: {
     flex: 1,

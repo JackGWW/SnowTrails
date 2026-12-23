@@ -1,0 +1,89 @@
+import allTrailsJson from '../../data/json/all_trails.json';
+import type { LatLng } from '../types';
+import { toRadians } from './geo';
+
+export interface SteepSection {
+  /** Where it is along the trail going up the hill, from 0 to 1. */
+  start: number;
+  end: number;
+  /** Metres. */
+  length: number;
+  /** Percent, at its steepest. */
+  grade: number;
+  isVerySteep: boolean;
+  /** Whether the ground falls from start to end, where the trail dips on its way up. */
+  isDrop: boolean;
+}
+
+/** One trail from data/json/all_trails.json. */
+export interface Trail {
+  id: string;
+  trailName: string;
+  color: string;
+  isDotted: boolean;
+  /** Worked out from the ground heights by data/steepness.py. Always empty for ski trails. */
+  steepSections: SteepSection[];
+  /** Null for trails whose length isn't shown. Measured going up the hill. */
+  details: {
+    /** Metres. */
+    length: number;
+    climb: number;
+    descent: number;
+  } | null;
+  /** Heights in metres, evenly spaced going up the hill. Null for ski trails. */
+  profile: number[] | null;
+}
+
+export type TrailCollection = GeoJSON.FeatureCollection<GeoJSON.LineString, Trail>;
+
+export const allTrails = allTrailsJson as TrailCollection;
+
+const trailsById = new Map(allTrails.features.map((feature) => [feature.properties.id, feature]));
+
+export const getTrail = (id: string): Trail | null => trailsById.get(id)?.properties ?? null;
+
+export function getTrailCoordinates(id: string): LatLng[] {
+  const positions = trailsById.get(id)?.geometry.coordinates ?? [];
+  return positions.map(([longitude, latitude]) => ({ longitude: longitude!, latitude: latitude! }));
+}
+
+/** Squared distance from a point to a line, in degrees of latitude. Good enough to compare with. */
+function squaredDistanceTo(id: string, point: LatLng): number {
+  const lonScale = Math.cos(toRadians(point.latitude));
+  const line = getTrailCoordinates(id).map(({ latitude, longitude }) => ({
+    x: (longitude - point.longitude) * lonScale,
+    y: latitude - point.latitude,
+  }));
+  let nearest = Infinity;
+  for (let i = 0; i < line.length - 1; i++) {
+    const a = line[i]!;
+    const b = line[i + 1]!;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const lengthSquared = dx * dx + dy * dy;
+    const t =
+      lengthSquared > 0
+        ? Math.min(1, Math.max(0, -(a.x * dx + a.y * dy) / lengthSquared))
+        : 0;
+    nearest = Math.min(nearest, (a.x + t * dx) ** 2 + (a.y + t * dy) ** 2);
+  }
+  return nearest;
+}
+
+/** Which of several trails near a tap was meant. */
+export function getNearestTrail(ids: string[], point: LatLng): Trail | null {
+  let nearest: { id: string; distance: number } | null = null;
+  for (const id of new Set(ids)) {
+    const distance = squaredDistanceTo(id, point);
+    if (!nearest || distance < nearest.distance) nearest = { id, distance };
+  }
+  return nearest && getTrail(nearest.id);
+}
+
+/** For example "Steep for 180 m, up to 36%". */
+export function describeSteepness(sections: SteepSection[]): string {
+  if (sections.length === 0) return 'No steep sections';
+  const length = sections.reduce((total, section) => total + section.length, 0);
+  const grade = Math.max(...sections.map((section) => section.grade));
+  return `Steep for ${length} m, up to ${grade}%`;
+}

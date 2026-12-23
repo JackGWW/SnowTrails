@@ -109,8 +109,33 @@ def trail_stats(points, elevations):
     }
 
 
-def describe(stats):
-    """Format stats for the trail's callout in the app, for example "1.2km  -  40m↑ 12m↓"."""
-    length = stats["distance"]
-    length_text = f"{round(length / 1000, 2)}km" if length > 1000 else f"{round(length)}m"
-    return f"{length_text}  -  {round(stats['gain'])}m↑ {round(stats['descent'])}m↓"
+def resample(points, values, count):
+    """Return `count` (point, value) pairs spaced evenly along the ground, ends included."""
+    distances = [0]
+    for start, end in zip(points, points[1:]):
+        distances.append(distances[-1] + distance.distance(start, end).m)
+
+    def lerp(a, b, t):
+        return a + (b - a) * t
+
+    samples = []
+    i = 0
+    for n in range(count):
+        target = distances[-1] * n / (count - 1)
+        while i < len(points) - 2 and distances[i + 1] < target:
+            i += 1
+        step = distances[i + 1] - distances[i]
+        t = min(1, (target - distances[i]) / step) if step else 0
+        point = tuple(lerp(a, b, t) for a, b in zip(points[i], points[i + 1]))
+        samples.append((point, lerp(values[i], values[i + 1], t)))
+    return samples
+
+
+def smooth(points, reach):
+    """Average each point with up to `reach` neighbours on each side. The ends stay in place."""
+    smoothed = []
+    for i in range(len(points)):
+        k = min(reach, i, len(points) - 1 - i)
+        window = points[i - k : i + k + 1]
+        smoothed.append(tuple(sum(axis) / len(window) for axis in zip(*window)))
+    return smoothed
