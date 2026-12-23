@@ -1,3 +1,4 @@
+import winterStyle from '../components/map/winterStyle.json';
 import { coordinateAt, START_TIME } from '../test/fixtures';
 import { isLightColor, mixColors } from './color';
 import {
@@ -197,4 +198,11 @@ test('mixes colours', () => {
   expect(mixColors('#1254A8', '#0B3A78', 0)).toBe('#1254a8');
   expect(mixColors('#000000', '#FF8000', 0.5)).toBe('#804000');
   expect(mixColors('#1254A8', '#0B3A78', 1)).toBe('#0b3a78');
+});
+
+test('the map style draws the trails without a signal, because no source has to be looked up', () => {
+  for (const source of Object.values(winterStyle.sources)) {
+    expect(source).not.toHaveProperty('url');
+    expect(source.tiles).toHaveLength(1);
+  }
 });

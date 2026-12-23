@@ -60,7 +60,7 @@ test('opens as soon as the map has loaded, and only once', async () => {
   expect(map.onOpen).not.toHaveBeenCalled();
 
   await map.load();
-  expect(map.onOpen).toHaveBeenCalledWith({ isLoaded: true });
+  expect(map.onOpen).toHaveBeenCalledTimes(1);
 
   await map.load();
   await wait(10000);
@@ -74,7 +74,7 @@ test('opens anyway if the map never loads', async () => {
   expect(map.onOpen).not.toHaveBeenCalled();
 
   await wait(200);
-  expect(map.onOpen).toHaveBeenCalledWith({ isLoaded: false });
+  expect(map.onOpen).toHaveBeenCalledTimes(1);
   expect(track).toHaveBeenCalledWith('map_load_timed_out', {
     duration_ms: expect.any(Number),
     has_failed: false,
@@ -89,7 +89,7 @@ test('waits less once a download has failed, however many do', async () => {
   expect(map.onOpen).not.toHaveBeenCalled();
 
   await wait(600);
-  expect(map.onOpen).toHaveBeenCalledWith({ isLoaded: false });
+  expect(map.onOpen).toHaveBeenCalledTimes(1);
 });
 
 test('a late failure does not extend the wait', async () => {
@@ -148,7 +148,7 @@ test('does not count time in the background', async () => {
   await wait(7900);
   expect(map.onOpen).not.toHaveBeenCalled();
   await wait(200);
-  expect(map.onOpen).toHaveBeenCalledWith({ isLoaded: false });
+  expect(map.onOpen).toHaveBeenCalledTimes(1);
   expect(track).toHaveBeenCalledWith('map_load_timed_out', {
     duration_ms: 13000,
     has_failed: false,

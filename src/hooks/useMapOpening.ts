@@ -4,7 +4,7 @@ import { track } from '../services/telemetry';
 import type { useMapCamera } from './useMapCamera';
 import type { useUserLocation } from './useUserLocation';
 
-/** Shows the map after this long, loaded or not: trails and the user's location work without it. */
+/** Shows the map after this long, loaded or not: the rest of the app works without it. */
 const LONGEST_WAIT_MS = 8000;
 /** After a part of the map couldn't be downloaded, the rest is unlikely to come soon. */
 const WAIT_AFTER_ERROR_MS = 2500;
@@ -15,7 +15,7 @@ interface Options {
   /** Whether nothing covers the map any more, so that system dialogs can come up. */
   isUncovered: boolean;
   /** Called once, when the map can be shown. */
-  onOpen: (result: { isLoaded: boolean }) => void;
+  onOpen: () => void;
 }
 
 /** Decides when the map is ready to be seen, and moves it to the user. */
@@ -44,7 +44,7 @@ export function useMapOpening({ user, camera, isUncovered, onOpen }: Options) {
     if (isOpen.current) return;
     isOpen.current = true;
     clearTimeout(timer.current);
-    onOpen({ isLoaded: hasLoaded.current });
+    onOpen();
   };
 
   const openWithin = (ms: number) => {

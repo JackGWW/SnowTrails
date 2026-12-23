@@ -46,6 +46,10 @@ const WHOLE_WORLD = { ne: [180, 90], sw: [-180, -90] };
 /** While recording, the trail card makes way for the recording panel again after this long. */
 const CARD_WHILE_RECORDING_MS = 10000;
 
+/**
+ * Its sources list their tiles, instead of a url that Mapbox has to look them up from. Without a
+ * signal that lookup fails, and then nothing is drawn at all, not even our own trails.
+ */
 const MAP_STYLE = JSON.stringify(winterStyle);
 
 /** Behind the Record route button, or whichever panel has taken its place. */
@@ -72,11 +76,7 @@ export default function LiveMap({ isUncovered, onReady }: Props) {
     user,
     camera,
     isUncovered,
-    onOpen({ isLoaded }) {
-      onReady();
-      if (isLoaded) return;
-      showToast('info', 'The map is still loading', 'Trails and your location work without a signal');
-    },
+    onOpen: onReady,
   });
   const history = useRecordingHistory();
   const isRecordingActive = useRecording().session !== null;
