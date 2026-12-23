@@ -71,20 +71,26 @@ test('deletes the map of an older version only once the new one is there', async
 });
 
 describe('a finished download', () => {
-  async function finish({ stored }: { stored: number }) {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  /** Reports 100%, while this much of the map is really stored. */
+  async function finish(stored: number) {
     havePacks();
+    haveStored(stored);
     await saveOfflineMap();
-    manager.getPack.mockResolvedValue({ status: async () => ({ percentage: stored }) } as never);
     const [, onProgress, onError] = manager.createPack.mock.calls[0]!;
     for (const percentage of [50, 100, 100]) {
       onProgress({} as never, { percentage, completedResourceSize: 2048 } as never);
     }
-    await new Promise(setImmediate);
+    await jest.advanceTimersByTimeAsync(0);
     return { onError };
   }
+  const haveStored = (percentage: number) =>
+    manager.getPack.mockResolvedValue({ status: async () => ({ percentage }) } as never);
 
   test('is used from then on, and reported once', async () => {
-    const { onError } = await finish({ stored: 100 });
+    const { onError } = await finish(100);
     expect(isMapSaved()).toBe(true);
     expect(track).toHaveBeenCalledTimes(1);
     expect(track).toHaveBeenCalledWith(
@@ -96,8 +102,24 @@ describe('a finished download', () => {
     expect(log).toHaveBeenCalledWith('warn', expect.any(String), { reason: 'No connection' });
   });
 
-  test('is not used if it turns out to need more', async () => {
-    await finish({ stored: 60 });
+  test('is used only once it is complete, if it turns out to need more', async () => {
+    await finish(60);
+    expect(isMapSaved()).toBe(false);
+
+    manager.getPack.mockRejectedValueOnce(new Error('Busy'));
+    await jest.advanceTimersByTimeAsync(5000);
+    expect(isMapSaved()).toBe(false);
+
+    haveStored(100);
+    await jest.advanceTimersByTimeAsync(5000);
+    expect(isMapSaved()).toBe(true);
+    expect(track).toHaveBeenCalledTimes(1);
+  });
+
+  test('is not waited for forever', async () => {
+    await finish(60);
+    await jest.advanceTimersByTimeAsync(10 * 60 * 1000);
+    expect(jest.getTimerCount()).toBe(0);
     expect(isMapSaved()).toBe(false);
     expect(track).not.toHaveBeenCalled();
   });

@@ -6,6 +6,9 @@ import { log, reportError, track } from './telemetry';
 const { offlineManager } = Mapbox;
 
 const SAVED_KEY = 'saved-map';
+/** Five minutes in all. After that, the next launch finds out. */
+const STORED_CHECKS = 60;
+const STORED_CHECK_MS = 5000;
 
 /** Whether the whole map is on the phone. Known at once, because the first map that is shown needs it. */
 export function isMapSaved(): boolean {
@@ -20,6 +23,22 @@ type Pack = Awaited<ReturnType<typeof offlineManager.getPacks>>[number];
 
 const isComplete = async (pack: Pack | undefined) =>
   pack !== undefined && (await pack.status()).percentage === 100;
+
+/**
+ * Mapbox can find out during the download that it needs more, but the library stops reporting once
+ * it has been at 100%. So this looks at what is stored, until that is complete.
+ */
+async function waitUntilStored(): Promise<boolean> {
+  for (let check = 0; check < STORED_CHECKS; check++) {
+    if (check > 0) await new Promise((resolve) => setTimeout(resolve, STORED_CHECK_MS));
+    try {
+      if (await isComplete(await offlineManager.getPack(OFFLINE_MAP.name))) return true;
+    } catch {
+      // Try again.
+    }
+  }
+  return false;
+}
 
 const report = (error: unknown) => reportError(error, { service: 'offline-map', operation: 'save' });
 
@@ -44,8 +63,7 @@ export async function saveOfflineMap(): Promise<void> {
     if (current) await offlineManager.deletePack(current.name);
 
     const finish = async (sizeInBytes: number) => {
-      // Mapbox can find out during the download that it needs more.
-      if (!(await isComplete(await offlineManager.getPack(OFFLINE_MAP.name)))) return;
+      if (!(await waitUntilStored())) return;
       Storage.setItemSync(SAVED_KEY, OFFLINE_MAP.name);
       track('offline_map_saved', {
         duration_ms: Math.round(performance.now() - startedAt),
