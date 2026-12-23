@@ -2,7 +2,6 @@ export { default as BenchMarker } from './BenchMarker';
 export { default as MapControlButtons } from './MapControlButtons';
 export { default as MapKey } from './MapKey';
 export { default as OverlayPill } from './OverlayPill';
-export { default as LoadingOverlay } from './LoadingOverlay';
 export { default as StatusBarFade } from './StatusBarFade';
 export { default as SteepChevrons } from './SteepChevrons';
 export { default as TrailCard } from './TrailCard';

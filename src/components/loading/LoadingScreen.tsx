@@ -1,0 +1,144 @@
+import { useEffect, useEffectEvent, useState } from 'react';
+import { Dimensions, StyleSheet, View } from 'react-native';
+import { Image } from 'expo-image';
+import * as SplashScreen from 'expo-splash-screen';
+import Animated, {
+  Easing,
+  ReduceMotion,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
+import { colors } from '../../theme';
+import ContourLayers, { OPENING_MS, PULSE_MS, SPREAD_MS } from './ContourLayers';
+
+/** The same as the splash screen's in app.json, so that one turns into the other. */
+const LOGO_SIZE = 180;
+/** In case the logo never reports that it is ready, which would leave the splash screen up. */
+const LOGO_TIMEOUT_MS = 1000;
+const FADE_IN_MS = 220;
+const SPLASH_OUT_MS = 280;
+
+const linear = (duration: number) => ({ duration, easing: Easing.linear });
+
+interface Props {
+  /** Fades in over the intro, instead of taking over from the splash screen. */
+  isOverIntro: boolean;
+  /** The intro can no longer be seen, so the map can take its place without anyone noticing. */
+  onIntroCovered: () => void;
+  /** Whether the map can be shown. The loading screen then opens up and takes itself away. */
+  isDone: boolean;
+}
+
+/** Continues from the splash screen, and covers the app until the map has loaded. */
+export default function LoadingScreen({ isOverIntro, onIntroCovered, isDone }: Props) {
+  const isStill = useReducedMotion();
+  const [screen] = useState(() => Dimensions.get('screen'));
+  const [isLogoReady, setIsLogoReady] = useState(false);
+  const [isGone, setIsGone] = useState(false);
+
+  const fadeIn = useSharedValue(isOverIntro ? 0 : 1);
+  const splash = useSharedValue(1);
+  const spread = useSharedValue(0);
+  const pulse = useSharedValue(0);
+  const opening = useSharedValue(0);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setIsLogoReady(true), LOGO_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!isLogoReady) return;
+    // It looks the same as the first frame here, so a fade would only hide the start.
+    SplashScreen.setOptions({ duration: 0, fade: false });
+    void SplashScreen.hideAsync();
+  }, [isLogoReady]);
+
+  const handleIntroCovered = useEffectEvent(onIntroCovered);
+  useEffect(() => {
+    if (!isLogoReady || !isOverIntro) return;
+    fadeIn.set(withTiming(1, { duration: FADE_IN_MS, reduceMotion: ReduceMotion.Never }));
+    const timer = setTimeout(handleIntroCovered, FADE_IN_MS);
+    return () => clearTimeout(timer);
+  }, [isLogoReady, isOverIntro, fadeIn]);
+
+  // Starting the map holds up the screen for a moment, so nothing moves until it is on its way.
+  const hasStarted = isLogoReady && !isOverIntro;
+  useEffect(() => {
+    if (!hasStarted) return;
+    splash.set(withTiming(0, { duration: SPLASH_OUT_MS, reduceMotion: ReduceMotion.Never }));
+    if (isStill) {
+      spread.set(SPREAD_MS);
+      return;
+    }
+    spread.set(withTiming(SPREAD_MS, linear(SPREAD_MS)));
+    pulse.set(withDelay(SPREAD_MS / 2, withRepeat(withTiming(PULSE_MS, linear(PULSE_MS)), -1)));
+  }, [hasStarted, isStill, splash, spread, pulse]);
+
+  useEffect(() => {
+    if (!isDone || !hasStarted) return;
+    opening.set(
+      withTiming(OPENING_MS, { ...linear(OPENING_MS), reduceMotion: ReduceMotion.Never })
+    );
+    const timer = setTimeout(() => setIsGone(true), OPENING_MS);
+    return () => clearTimeout(timer);
+  }, [isDone, hasStarted, opening]);
+
+  const containerStyle = useAnimatedStyle(() => ({ opacity: fadeIn.get() }));
+  const splashStyle = useAnimatedStyle(() => ({ opacity: splash.get() }));
+
+  if (isGone) return null;
+
+  return (
+    <Animated.View
+      style={[styles.container, containerStyle]}
+      pointerEvents={isDone ? 'none' : 'auto'}
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel="Loading map"
+      accessibilityViewIsModal={!isDone}
+      testID="loading-screen"
+    >
+      <View style={styles.middle}>
+        <ContourLayers screen={screen} clocks={{ spread, pulse, opening }} isStill={isStill} />
+      </View>
+      {/* The same as the splash screen. It gives way to the hill early, on any load, so that it is
+          never in front of the map or the user's own position. */}
+      <Animated.View style={[styles.splash, splashStyle]}>
+        <Image
+          source={require('../../../assets/splashLogo.png')}
+          style={styles.logo}
+          contentFit="contain"
+          onLoad={() => setIsLogoReady(true)}
+          onError={() => setIsLogoReady(true)}
+        />
+      </Animated.View>
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    ...StyleSheet.absoluteFill,
+    overflow: 'hidden',
+  },
+  middle: {
+    position: 'absolute',
+    left: '50%',
+    top: '50%',
+  },
+  splash: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: colors.splash,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logo: {
+    width: LOGO_SIZE,
+    height: LOGO_SIZE,
+  },
+});

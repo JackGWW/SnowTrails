@@ -43,6 +43,8 @@ export type TelemetryEvents = {
 
   map_loaded: { duration_ms: number };
   map_load_failed: { duration_ms: number };
+  /** The map was shown before it had loaded. It can still load after this. */
+  map_load_timed_out: { duration_ms: number; has_failed: boolean };
   location_permission_checked: { is_granted: boolean; can_ask_again: boolean };
   location_found: { duration_ms: number; is_on_map: boolean };
   location_mode_changed: { mode: LocationMode };

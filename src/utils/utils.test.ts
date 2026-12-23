@@ -1,5 +1,5 @@
 import { coordinateAt, START_TIME } from '../test/fixtures';
-import { isLightColor } from './color';
+import { isLightColor, mixColors } from './color';
 import {
   formatDistance,
   formatDuration,
@@ -191,4 +191,10 @@ test('has a hill to show every steep section on', () => {
       expect(Math.sign(endHeight! - startHeight!) || (isDrop ? -1 : 1)).toBe(isDrop ? -1 : 1);
     }
   }
+});
+
+test('mixes colours', () => {
+  expect(mixColors('#1254A8', '#0B3A78', 0)).toBe('#1254a8');
+  expect(mixColors('#000000', '#FF8000', 0.5)).toBe('#804000');
+  expect(mixColors('#1254A8', '#0B3A78', 1)).toBe('#0b3a78');
 });

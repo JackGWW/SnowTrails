@@ -29,6 +29,15 @@ export function useUserLocation() {
     /** Takes an update from the map. Returns whether the user is in bounds. */
     handleUpdate: ({ coords }: Mapbox.Location) => setPosition(coords),
 
+    /** Whether the user can be located without asking them first. */
+    async hasPermission(): Promise<boolean> {
+      try {
+        return (await Location.getForegroundPermissionsAsync()).granted;
+      } catch {
+        return false;
+      }
+    },
+
     /** Asks for permission and finds the user. Returns null if either fails. */
     async locate(): Promise<{ position: LatLng; isInBounds: boolean } | null> {
       try {

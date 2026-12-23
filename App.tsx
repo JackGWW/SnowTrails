@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AppState, StyleSheet } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Ionicons from '@react-native-vector-icons/ionicons/static';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -10,17 +10,25 @@ import { StatusBar } from 'expo-status-bar';
 import { PostHogProvider } from 'posthog-react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
-import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  initialWindowMetrics,
+  SafeAreaProvider,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
+import { Screen, ScreenContainer } from 'react-native-screens';
+import Toast from 'react-native-toast-message';
 // Comes first, so that errors while the rest of the app loads are reported.
 import { posthog, reportError, startedAt, track, trackScreen } from './src/services/telemetry';
 // Starts the recorder, which has to be listening before anything is on screen.
 import './src/services/recording';
 import IntroSlider from './src/components/intro/IntroSlider';
 import LiveMap from './src/components/LiveMap';
+import LoadingScreen from './src/components/loading/LoadingScreen';
+import { toastConfig } from './src/components/map';
 import StaticMap from './src/components/StaticMap';
-import { colors } from './src/theme';
+import { colors, TOP_MARGIN } from './src/theme';
 
-// Hidden once we know whether to show the intro, so that it doesn't flash up every time.
+// Hidden by the intro or the loading screen, whichever comes first, once it is there to be seen.
 void SplashScreen.preventAutoHideAsync();
 
 const INTRO_SEEN_KEY = 'first_time';
@@ -39,7 +47,7 @@ const AUTOCAPTURE = {
 
 const SCREEN_NAMES: Record<string, string> = { GPS: 'Live Map', Map: 'Trail Map' };
 
-function TabNavigator() {
+function TabNavigator({ onMapReady }: { onMapReady: () => void }) {
   const insets = useSafeAreaInsets();
 
   return (
@@ -72,9 +80,10 @@ function TabNavigator() {
     >
       <Tab.Screen
         name='GPS'
-        component={LiveMap}
         options={{ tabBarLabel: 'Live map' }}
-      />
+      >
+        {() => <LiveMap onReady={onMapReady} />}
+      </Tab.Screen>
       <Tab.Screen
         name='Map'
         component={StaticMap}
@@ -94,7 +103,8 @@ function TouchTracking({ children }: { children: ReactNode }) {
   );
 }
 
-function Navigation() {
+/** The app itself. `isCovered` keeps screen readers out of it while it is behind something else. */
+function Navigation({ isCovered, onMapReady }: { isCovered: boolean; onMapReady: () => void }) {
   const navigationRef = useNavigationContainerRef<TabParams>();
   const currentRoute = useRef<string>(undefined);
 
@@ -106,25 +116,43 @@ function Navigation() {
   };
 
   return (
-    <NavigationContainer
-      ref={navigationRef}
-      onReady={handleRouteChange}
-      onStateChange={handleRouteChange}
+    <View
+      style={styles.root}
+      accessibilityElementsHidden={isCovered}
+      importantForAccessibility={isCovered ? 'no-hide-descendants' : 'auto'}
     >
-      <TabNavigator />
-    </NavigationContainer>
+      {/* On iOS the tabs take the status bar over from StatusBar, unless a screen around them has it. */}
+      <ScreenContainer style={styles.root}>
+        <Screen
+          style={StyleSheet.absoluteFill}
+          activityState={2}
+          statusBarStyle={isCovered ? 'light' : 'dark'}
+        >
+          <NavigationContainer
+            ref={navigationRef}
+            onReady={handleRouteChange}
+            onStateChange={handleRouteChange}
+          >
+            <TabNavigator onMapReady={onMapReady} />
+          </NavigationContainer>
+        </Screen>
+      </ScreenContainer>
+    </View>
   );
 }
 
-function App() {
-  const [isIntroVisible, setIsIntroVisible] = useState<boolean | null>(null);
+/** Shows the intro the first time, and then the map behind the loading screen. */
+function Screens() {
+  const insets = useSafeAreaInsets();
+  const [stage, setStage] = useState<'starting' | 'intro' | 'leaving-intro' | 'map'>('starting');
+  const [isMapReady, setIsMapReady] = useState(false);
 
   useEffect(() => {
     void AsyncStorage.getItem(INTRO_SEEN_KEY)
       .then((seen) => !seen)
       .catch(() => true)
       .then((isFirstLaunch) => {
-        setIsIntroVisible(isFirstLaunch);
+        setStage(isFirstLaunch ? 'intro' : 'map');
         if (isFirstLaunch) trackScreen('Intro');
         track('app_ready', {
           duration_ms: Math.round(performance.now() - startedAt),
@@ -135,14 +163,15 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (isIntroVisible !== null) void SplashScreen.hideAsync();
-  }, [isIntroVisible]);
+    if (stage === 'intro') void SplashScreen.hideAsync();
+  }, [stage]);
 
-  if (isIntroVisible === null) return null;
+  if (stage === 'starting') return null;
 
   const handleIntroDone = () => {
+    if (stage !== 'intro') return;
     track('intro_completed');
-    setIsIntroVisible(false);
+    setStage('leaving-intro');
     // If this fails, the intro is simply shown again next time.
     AsyncStorage.setItem(INTRO_SEEN_KEY, 'true').catch((error) =>
       reportError(error, { service: 'intro', operation: 'save-seen' })
@@ -150,12 +179,33 @@ function App() {
   };
 
   return (
+    <View style={styles.root}>
+      <StatusBar style={isMapReady ? 'dark' : 'light'} />
+      {stage === 'map' ? (
+        <Navigation isCovered={!isMapReady} onMapReady={() => setIsMapReady(true)} />
+      ) : (
+        <IntroSlider onDone={handleIntroDone} />
+      )}
+      {stage !== 'intro' && (
+        <LoadingScreen
+          isOverIntro={stage === 'leaving-intro'}
+          onIntroCovered={() => setStage('map')}
+          isDone={isMapReady}
+        />
+      )}
+      <Toast config={toastConfig} topOffset={insets.top + TOP_MARGIN} />
+    </View>
+  );
+}
+
+function App() {
+  return (
     <GestureHandlerRootView style={styles.root}>
-      <SafeAreaProvider>
+      {/* With its first measurements given, there is something to show from the first frame. */}
+      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <KeyboardProvider>
-          <StatusBar style={isIntroVisible ? 'light' : 'dark'} />
           <TouchTracking>
-            {isIntroVisible ? <IntroSlider onDone={handleIntroDone} /> : <Navigation />}
+            <Screens />
           </TouchTracking>
         </KeyboardProvider>
       </SafeAreaProvider>
