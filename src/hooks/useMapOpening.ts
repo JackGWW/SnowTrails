@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
+import { AppState } from 'react-native';
 import { track } from '../services/telemetry';
 import type { useMapCamera } from './useMapCamera';
 import type { useUserLocation } from './useUserLocation';
@@ -9,21 +10,26 @@ const LONGEST_WAIT_MS = 8000;
 const WAIT_AFTER_ERROR_MS = 2500;
 
 interface Options {
-  user: Pick<ReturnType<typeof useUserLocation>, 'hasPermission' | 'locate'>;
+  user: Pick<ReturnType<typeof useUserLocation>, 'canLocateQuietly' | 'locate'>;
   camera: Pick<ReturnType<typeof useMapCamera>, 'showUser'>;
+  /** Whether nothing covers the map any more, so that system dialogs can come up. */
+  isUncovered: boolean;
   /** Called once, when the map can be shown. */
   onOpen: (result: { isLoaded: boolean }) => void;
 }
 
 /** Decides when the map is ready to be seen, and moves it to the user. */
-export function useMapOpening({ user, camera, onOpen }: Options) {
+export function useMapOpening({ user, camera, isUncovered, onOpen }: Options) {
   const startedAt = useRef(0);
+  const opensAt = useRef(0);
+  const pausedAt = useRef<number | null>(null);
   const hasLoaded = useRef(false);
   const hasFailed = useRef(false);
   const isOpen = useRef(false);
   const isLocating = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
+  /** Without the time that the app was in the background. */
   const getDuration = () => Math.round(performance.now() - startedAt.current);
 
   const locate = async () => {
@@ -39,28 +45,54 @@ export function useMapOpening({ user, camera, onOpen }: Options) {
     isOpen.current = true;
     clearTimeout(timer.current);
     onOpen({ isLoaded: hasLoaded.current });
-    void locate();
   };
 
   const openWithin = (ms: number) => {
     clearTimeout(timer.current);
+    opensAt.current = performance.now() + ms;
     timer.current = setTimeout(() => {
       track('map_load_timed_out', { duration_ms: getDuration(), has_failed: hasFailed.current });
       open();
     }, ms);
   };
 
-  const start = () => {
+  /** Mapbox loads nothing in the background, so that time doesn't count. */
+  const handleAppState = useEffectEvent((state: string | null | undefined) => {
+    if (isOpen.current) return;
+    if (state === 'background') {
+      pausedAt.current ??= performance.now();
+      clearTimeout(timer.current);
+    } else if (state === 'active' && pausedAt.current !== null) {
+      startedAt.current += performance.now() - pausedAt.current;
+      pausedAt.current = null;
+      openWithin(hasFailed.current ? WAIT_AFTER_ERROR_MS : LONGEST_WAIT_MS);
+    }
+  });
+
+  const handleStart = useEffectEvent(() => {
     startedAt.current = performance.now();
     openWithin(LONGEST_WAIT_MS);
-    // Saves time if we may. Asking for permission waits until there is a map to see.
-    void user.hasPermission().then((isGranted) => {
-      if (isGranted) void locate();
+    // The app can also be started in the background, to go on with a recording.
+    handleAppState(AppState.currentState);
+    void user.canLocateQuietly().then((isQuiet) => {
+      if (isQuiet) void locate();
     });
-    return () => clearTimeout(timer.current);
-  };
-  const startRef = useRef(start);
-  useEffect(() => startRef.current(), []);
+  });
+
+  useEffect(() => {
+    handleStart();
+    const subscription = AppState.addEventListener('change', (state) => handleAppState(state));
+    return () => {
+      subscription.remove();
+      clearTimeout(timer.current);
+    };
+  }, []);
+
+  // Android pauses the app behind a system dialog, which would freeze the loading screen.
+  const handleUncovered = useEffectEvent(() => void locate());
+  useEffect(() => {
+    if (isUncovered) handleUncovered();
+  }, [isUncovered]);
 
   return {
     handleMapLoaded() {
@@ -75,8 +107,8 @@ export function useMapOpening({ user, camera, onOpen }: Options) {
       if (hasFailed.current) return;
       hasFailed.current = true;
       track('map_load_failed', { duration_ms: getDuration() });
-      if (isOpen.current) return;
-      openWithin(Math.min(WAIT_AFTER_ERROR_MS, LONGEST_WAIT_MS - getDuration()));
+      if (isOpen.current || pausedAt.current !== null) return;
+      openWithin(Math.min(WAIT_AFTER_ERROR_MS, opensAt.current - performance.now()));
     },
   };
 }

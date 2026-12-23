@@ -29,22 +29,31 @@ interface Props {
   isOverIntro: boolean;
   /** The intro can no longer be seen, so the map can take its place without anyone noticing. */
   onIntroCovered: () => void;
-  /** Whether the map can be shown. The loading screen then opens up and takes itself away. */
+  /** Whether the map can be shown. The loading screen then opens up. */
   isDone: boolean;
+  /** Nothing can be seen of the loading screen any more, so it has to be taken away. */
+  onGone: () => void;
 }
 
 /** Continues from the splash screen, and covers the app until the map has loaded. */
-export default function LoadingScreen({ isOverIntro, onIntroCovered, isDone }: Props) {
+export default function LoadingScreen({ isOverIntro, onIntroCovered, isDone, onGone }: Props) {
   const isStill = useReducedMotion();
-  const [screen] = useState(() => Dimensions.get('screen'));
+  const [screen, setScreen] = useState(() => Dimensions.get('screen'));
   const [isLogoReady, setIsLogoReady] = useState(false);
-  const [isGone, setIsGone] = useState(false);
 
   const fadeIn = useSharedValue(isOverIntro ? 0 : 1);
   const splash = useSharedValue(1);
   const spread = useSharedValue(0);
   const pulse = useSharedValue(0);
   const opening = useSharedValue(0);
+
+  // A phone can be unfolded in the meantime, or a tablet turned.
+  useEffect(() => {
+    const subscription = Dimensions.addEventListener('change', () =>
+      setScreen(Dimensions.get('screen'))
+    );
+    return () => subscription.remove();
+  }, []);
 
   useEffect(() => {
     const timer = setTimeout(() => setIsLogoReady(true), LOGO_TIMEOUT_MS);
@@ -79,19 +88,18 @@ export default function LoadingScreen({ isOverIntro, onIntroCovered, isDone }: P
     pulse.set(withDelay(SPREAD_MS / 2, withRepeat(withTiming(PULSE_MS, linear(PULSE_MS)), -1)));
   }, [hasStarted, isStill, splash, spread, pulse]);
 
+  const handleGone = useEffectEvent(onGone);
   useEffect(() => {
     if (!isDone || !hasStarted) return;
     opening.set(
       withTiming(OPENING_MS, { ...linear(OPENING_MS), reduceMotion: ReduceMotion.Never })
     );
-    const timer = setTimeout(() => setIsGone(true), OPENING_MS);
+    const timer = setTimeout(handleGone, OPENING_MS);
     return () => clearTimeout(timer);
   }, [isDone, hasStarted, opening]);
 
   const containerStyle = useAnimatedStyle(() => ({ opacity: fadeIn.get() }));
   const splashStyle = useAnimatedStyle(() => ({ opacity: splash.get() }));
-
-  if (isGone) return null;
 
   return (
     <Animated.View
@@ -113,6 +121,7 @@ export default function LoadingScreen({ isOverIntro, onIntroCovered, isDone }: P
           source={require('../../../assets/splashLogo.png')}
           style={styles.logo}
           contentFit="contain"
+          testID="loading-logo"
           onLoad={() => setIsLogoReady(true)}
           onError={() => setIsLogoReady(true)}
         />

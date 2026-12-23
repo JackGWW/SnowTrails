@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import LoadingScreen from './LoadingScreen';
 
@@ -8,8 +8,15 @@ jest.mock('expo-splash-screen', () => ({ setOptions: jest.fn(), hideAsync: jest.
 
 const wait = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
 const onIntroCovered = jest.fn();
+const onGone = jest.fn();
 const build = (props: { isDone?: boolean; isOverIntro?: boolean } = {}) => (
-  <LoadingScreen isDone={false} isOverIntro={false} onIntroCovered={onIntroCovered} {...props} />
+  <LoadingScreen
+    isDone={false}
+    isOverIntro={false}
+    onIntroCovered={onIntroCovered}
+    onGone={onGone}
+    {...props}
+  />
 );
 const loadingScreen = () => screen.queryByTestId('loading-screen');
 
@@ -19,15 +26,22 @@ beforeEach(() => {
 });
 afterEach(() => jest.useRealTimers());
 
-test('opens up and goes away once the map is ready, without blocking it', async () => {
+test('opens up once the map is ready, without blocking it', async () => {
   await render(build());
   await wait(1000);
   expect(screen.getByLabelText('Loading map')).toBeOnTheScreen();
 
   await screen.rerender(build({ isDone: true }));
   expect(loadingScreen()).toHaveProp('pointerEvents', 'none');
+  expect(onGone).not.toHaveBeenCalled();
   await wait(600);
-  expect(loadingScreen()).toBeNull();
+  expect(onGone).toHaveBeenCalledTimes(1);
+});
+
+test('takes over from the splash screen as soon as its own logo is there', async () => {
+  await render(build());
+  await fireEvent(screen.getByTestId('loading-logo'), 'load', { nativeEvent: {} });
+  expect(SplashScreen.hideAsync).toHaveBeenCalledTimes(1);
 });
 
 test('hides the splash screen even if the logo never loads', async () => {
@@ -46,6 +60,7 @@ test('covers the intro before the map takes its place', async () => {
 
   await screen.rerender(build());
   await screen.rerender(build({ isDone: true }));
+  expect(onGone).not.toHaveBeenCalled();
   await wait(600);
-  expect(loadingScreen()).toBeNull();
+  expect(onGone).toHaveBeenCalledTimes(1);
 });

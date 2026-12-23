@@ -45,9 +45,15 @@ const AUTOCAPTURE = {
   propsToCapture: ['accessibilityLabel', 'testID', 'ph-label'],
 };
 
+interface MapOpeningProps {
+  /** Whether nothing covers the map any more. */
+  isUncovered: boolean;
+  onMapReady: () => void;
+}
+
 const SCREEN_NAMES: Record<string, string> = { GPS: 'Live Map', Map: 'Trail Map' };
 
-function TabNavigator({ onMapReady }: { onMapReady: () => void }) {
+function TabNavigator({ isUncovered, onMapReady }: MapOpeningProps) {
   const insets = useSafeAreaInsets();
 
   return (
@@ -82,7 +88,7 @@ function TabNavigator({ onMapReady }: { onMapReady: () => void }) {
         name='GPS'
         options={{ tabBarLabel: 'Live map' }}
       >
-        {() => <LiveMap onReady={onMapReady} />}
+        {() => <LiveMap isUncovered={isUncovered} onReady={onMapReady} />}
       </Tab.Screen>
       <Tab.Screen
         name='Map'
@@ -103,8 +109,8 @@ function TouchTracking({ children }: { children: ReactNode }) {
   );
 }
 
-/** The app itself. `isCovered` keeps screen readers out of it while it is behind something else. */
-function Navigation({ isCovered, onMapReady }: { isCovered: boolean; onMapReady: () => void }) {
+/** The app itself. `isHidden` keeps screen readers out of it until the map is ready. */
+function Navigation({ isHidden, ...props }: MapOpeningProps & { isHidden: boolean }) {
   const navigationRef = useNavigationContainerRef<TabParams>();
   const currentRoute = useRef<string>(undefined);
 
@@ -118,22 +124,22 @@ function Navigation({ isCovered, onMapReady }: { isCovered: boolean; onMapReady:
   return (
     <View
       style={styles.root}
-      accessibilityElementsHidden={isCovered}
-      importantForAccessibility={isCovered ? 'no-hide-descendants' : 'auto'}
+      accessibilityElementsHidden={isHidden}
+      importantForAccessibility={isHidden ? 'no-hide-descendants' : 'auto'}
     >
       {/* On iOS the tabs take the status bar over from StatusBar, unless a screen around them has it. */}
       <ScreenContainer style={styles.root}>
         <Screen
           style={StyleSheet.absoluteFill}
           activityState={2}
-          statusBarStyle={isCovered ? 'light' : 'dark'}
+          statusBarStyle={isHidden ? 'light' : 'dark'}
         >
           <NavigationContainer
             ref={navigationRef}
             onReady={handleRouteChange}
             onStateChange={handleRouteChange}
           >
-            <TabNavigator onMapReady={onMapReady} />
+            <TabNavigator {...props} />
           </NavigationContainer>
         </Screen>
       </ScreenContainer>
@@ -141,18 +147,19 @@ function Navigation({ isCovered, onMapReady }: { isCovered: boolean; onMapReady:
   );
 }
 
-/** Shows the intro the first time, and then the map behind the loading screen. */
+/** From the splash screen to the map, in this order. The intro is only there the first time. */
+type Stage = 'starting' | 'intro' | 'leaving-intro' | 'loading' | 'opening' | 'open';
+
 function Screens() {
   const insets = useSafeAreaInsets();
-  const [stage, setStage] = useState<'starting' | 'intro' | 'leaving-intro' | 'map'>('starting');
-  const [isMapReady, setIsMapReady] = useState(false);
+  const [stage, setStage] = useState<Stage>('starting');
 
   useEffect(() => {
     void AsyncStorage.getItem(INTRO_SEEN_KEY)
       .then((seen) => !seen)
       .catch(() => true)
       .then((isFirstLaunch) => {
-        setStage(isFirstLaunch ? 'intro' : 'map');
+        setStage(isFirstLaunch ? 'intro' : 'loading');
         if (isFirstLaunch) trackScreen('Intro');
         track('app_ready', {
           duration_ms: Math.round(performance.now() - startedAt),
@@ -178,19 +185,26 @@ function Screens() {
     );
   };
 
+  const isMapReady = stage === 'opening' || stage === 'open';
+
   return (
     <View style={styles.root}>
       <StatusBar style={isMapReady ? 'dark' : 'light'} />
-      {stage === 'map' ? (
-        <Navigation isCovered={!isMapReady} onMapReady={() => setIsMapReady(true)} />
-      ) : (
+      {stage === 'intro' || stage === 'leaving-intro' ? (
         <IntroSlider onDone={handleIntroDone} />
+      ) : (
+        <Navigation
+          isHidden={!isMapReady}
+          isUncovered={stage === 'open'}
+          onMapReady={() => setStage('opening')}
+        />
       )}
-      {stage !== 'intro' && (
+      {stage !== 'intro' && stage !== 'open' && (
         <LoadingScreen
           isOverIntro={stage === 'leaving-intro'}
-          onIntroCovered={() => setStage('map')}
+          onIntroCovered={() => setStage('loading')}
           isDone={isMapReady}
+          onGone={() => setStage('open')}
         />
       )}
       <Toast config={toastConfig} topOffset={insets.top + TOP_MARGIN} />

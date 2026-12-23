@@ -52,11 +52,13 @@ const MAP_STYLE = JSON.stringify(winterStyle);
 const LOGO_POSITION = { left: SCREEN_MARGIN + 16, bottom: SCREEN_MARGIN + 17 };
 
 interface Props {
+  /** Whether nothing covers the map any more. */
+  isUncovered: boolean;
   /** Called once, when the map can be shown. */
   onReady: () => void;
 }
 
-export default function LiveMap({ onReady }: Props) {
+export default function LiveMap({ isUncovered, onReady }: Props) {
   const insets = useSafeAreaInsets();
   const cameraRef = useRef<Mapbox.Camera>(null);
   const [overlay, setOverlay] = useState<Recording | null>(null);
@@ -69,6 +71,7 @@ export default function LiveMap({ onReady }: Props) {
   const mapOpening = useMapOpening({
     user,
     camera,
+    isUncovered,
     onOpen({ isLoaded }) {
       onReady();
       if (isLoaded) return;
@@ -166,6 +169,7 @@ export default function LiveMap({ onReady }: Props) {
         onDidFinishLoadingMap={mapOpening.handleMapLoaded}
         onMapLoadingError={mapOpening.handleMapLoadingError}
         onPress={() => setSelectedTrail(null)}
+        onTouchStart={camera.handleTouch}
         onCameraChanged={camera.handleCameraChanged}
         compassEnabled={false}
         scaleBarEnabled={false}
@@ -200,12 +204,16 @@ export default function LiveMap({ onReady }: Props) {
           followPitch={camera.is3D ? MAP_CONFIG.pitch3D : 0}
         />
 
-        <Mapbox.LocationPuck
-          pulsing={{ isEnabled: true }}
-          puckBearingEnabled
-          puckBearing="heading"
-        />
-        <Mapbox.UserLocation visible={false} onUpdate={handleUserLocation} />
+        {user.isPermitted && (
+          <>
+            <Mapbox.LocationPuck
+              pulsing={{ isEnabled: true }}
+              puckBearingEnabled
+              puckBearing="heading"
+            />
+            <Mapbox.UserLocation visible={false} onUpdate={handleUserLocation} />
+          </>
+        )}
 
         <TrailsLayer
           selectedId={selectedTrail?.id ?? null}

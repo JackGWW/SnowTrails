@@ -95,10 +95,14 @@ export function useMapCamera(cameraRef: RefObject<Mapbox.Camera | null>) {
       });
     },
 
+    /** Mapbox doesn't report every gesture on Android, such as a double tap. */
+    handleTouch() {
+      isInUse.current = true;
+    },
+
     handleCameraChanged({ properties, gestures }: Mapbox.MapState) {
       viewRef.current = properties;
       if (!gestures.isGestureActive) return;
-      isInUse.current = true;
       stopFollowing();
       if (hasMovedMap.current) return;
       hasMovedMap.current = true;
