@@ -24,7 +24,9 @@ void SplashScreen.preventAutoHideAsync();
 
 const INTRO_SEEN_KEY = 'first_time';
 
-const Tab = createBottomTabNavigator<{ GPS: undefined; Map: undefined }>();
+type TabParams = { GPS: undefined; Map: undefined };
+
+const Tab = createBottomTabNavigator<TabParams>();
 
 /** Taps on buttons are captured, but not what is written on them: that can be a recording's name. */
 const AUTOCAPTURE = {
@@ -96,7 +98,7 @@ function TouchTracking({ children }: { children: ReactNode }) {
 }
 
 function Navigation() {
-  const navigationRef = useNavigationContainerRef();
+  const navigationRef = useNavigationContainerRef<TabParams>();
   const currentRoute = useRef<string>(undefined);
 
   const handleRouteChange = () => {

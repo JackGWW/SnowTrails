@@ -38,14 +38,14 @@ jest.mock('../map', () => ({
 /** Presses a button and waits for what it started. */
 const press = (name: string) =>
   act(async () => {
-    fireEvent.press(screen.getByRole('button', { name }));
+    await fireEvent.press(screen.getByRole('button', { name }));
     await new Promise(setImmediate);
   });
 
 async function renderPanel() {
   const onSaved = jest.fn();
   const still = new Animated.Value(0).interpolate({ inputRange: [0, 1], outputRange: [0, 1] });
-  render(
+  await render(
     <RecordingPanel
       canStart
       controlsHidden={false}
@@ -70,7 +70,7 @@ test('a failed save keeps the route, so it can be saved again', async () => {
   });
   await press('Pause recording');
   await press('Save recording');
-  fireEvent.changeText(screen.getByDisplayValue(/Snowshoe$/), '  River loop ');
+  await fireEvent.changeText(screen.getByDisplayValue(/Snowshoe$/), '  River loop ');
 
   jest.spyOn(recorder, 'finish').mockRejectedValueOnce(new Error('disk full'));
   await press('Save Recording');

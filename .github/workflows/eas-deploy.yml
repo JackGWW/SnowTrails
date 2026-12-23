@@ -35,6 +35,11 @@ jobs:
 
   deploy:
     needs: check
+    strategy:
+      # One platform failing, such as on expired signing credentials, must not hold back the other.
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(contains(fromJSON('["ios", "android"]'), inputs.platform) && format('["{0}"]', inputs.platform) || '["ios", "android"]') }}
     runs-on: ubuntu-latest
     env:
       HOG_PERSONAL_API_KEY: ${{ secrets.HOG_PERSONAL_API_KEY }}
@@ -68,7 +73,7 @@ jobs:
           profile: production
           branch: production
           environment: production
-          platform: ${{ inputs.platform || 'all' }}
+          platform: ${{ matrix.platform }}
           auto-submit-builds: true
 
       # Native builds upload their own source maps. An update has no native build, but leaves its

@@ -9,6 +9,8 @@
 - `node evals/tracking/run.mjs`: scores distance and climb on real recordings. See `evals/tracking/README.md`.
 - `python -m unittest discover data`: data script tests. Set up with `pip install -r data/requirements.txt`.
 
+In a worktree under `.claude/worktrees`, a package missing from `node_modules` is found in the main checkout's instead. Checks can then pass here and fail in CI, so after changing dependencies, also check a clone somewhere else.
+
 ## Architecture
 
 TypeScript in strict mode. `App.tsx` shows the intro once, then two tabs:
@@ -25,9 +27,8 @@ Locations flow one way: `LocationTracker` → `Recorder` → `TrackProcessor` �
 - **`services/Recorder.ts`** owns the recording in progress: start, pause, finish, and recovery after a crash. It is a plain class outside React, because the OS can start the app in the background with no UI to deliver locations. `services/recording.ts` creates the one instance, and `App.tsx` imports it at startup. Components read it with `useRecording`.
 - **`services/RecordingStore.ts`** keeps recordings in SQLite. Every point is written as it arrives, so a crash loses nothing. Changes to the tables need a migration, because people have recordings on their phones.
 - **`services/TrackProcessor.ts`** turns samples into route points, distance and climb. `GPSFilter` rejects bad samples and smooths positions. `ElevationTracker` takes height from bundled LiDAR (`TerrainModel`, `data/json/park_terrain.json`), or from the phone outside the park. Change GPS behaviour here, not where samples are used, and run the eval bench before and after. Keep these files free of React and Expo, because the bench runs them in Node.
-- A point's `altitude` is the corrected height. `rawAltitude` is the phone's reading, which is about 36 m lower on some platforms.
+- A point's `altitude` is the corrected height above sea level. `rawAltitude` is the phone's reading. Since version 2.3.0 it is measured from the GPS ellipsoid on both platforms, which is about 36 m lower here. Older iPhone recordings are from sea level.
 - **`services/legacyRecordings.ts`** moves recordings from the AsyncStorage format used up to version 2.3.0. Keep it while people may still update from those versions.
-- Android needs the `RECEIVE_BOOT_COMPLETED` permission in `app.json`. Without it the app crashes at the first recorded location, because `expo-task-manager` schedules jobs that need it but doesn't declare it.
 - Android can't start location tracking from the background. `recorder.reconnect()` resumes it once the UI is showing.
 
 ### Upload
@@ -41,6 +42,10 @@ Locations flow one way: `LocationTracker` → `Recorder` → `TrackProcessor` �
 ### Releases
 
 Merging to `master` deploys to production through `.github/workflows/eas-deploy.yml`. If native code changed, it builds and submits to TestFlight and Google Play's internal track. Otherwise it sends the JavaScript straight to users as an over-the-air update.
+
+- Each platform deploys on its own, so check both jobs.
+- Once a version is live on the App Store, Apple rejects more builds of it. Raise `version` in `app.json` before the next native change.
+- iOS builds need a valid provisioning profile. CI can't renew an expired one: run `eas credentials -p ios` and sign in to Apple.
 
 ### Telemetry
 

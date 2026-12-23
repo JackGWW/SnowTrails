@@ -27,6 +27,8 @@ Without recordings, the simulated sets still run.
 - The terrain method and the reference both use this LiDAR, so real-recording climb scores favour it. The
   independent checks are the simulated hikes, where position is wrong but truth is exact, and the "phone
   altitude only" row, which uses no terrain and still agrees with the reference.
+- Phone altitude in iPhone recordings up to 2.2.3 is from sea level. All others are from the GPS ellipsoid, about
+  36 m lower. Climb is not affected.
 - App recordings up to 2.2.3 were already thinned and smoothed by the old filter, so replaying them is not
   quite the same as replaying raw GPS. Newer uploads also carry `st:rawEle` and `st:verticalAccuracy`.
 - Walks off the surveyed trails are not scored.

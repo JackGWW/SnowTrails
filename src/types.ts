@@ -14,8 +14,8 @@ export interface LocationSample {
 /** A sample that has been through the GPS filter. Its `altitude` is the corrected height. */
 export interface Coordinate extends LocationSample {
   /**
-   * The phone's own altitude. Phones measure from sea level or from the GPS ellipsoid, depending on
-   * the platform, and those are about 36 m apart here. Null for points recorded before this existed.
+   * The phone's own altitude. It is measured from the GPS ellipsoid, so it reads about 36 m lower
+   * than height above sea level here. Null for points recorded before this existed.
    */
   rawAltitude: number | null;
   heading: number | null;
