@@ -72,7 +72,7 @@ export default function LiveMap({ isUncovered, onReady }: Props) {
     camera,
     isUncovered,
     onOpen() {
-      mapStyle.handleTrouble();
+      mapStyle.handleOpen();
       onReady();
     },
   });
@@ -166,10 +166,7 @@ export default function LiveMap({ isUncovered, onReady }: Props) {
         ph-no-capture // Moving the map would count as a tap. Tapping a trail has its own event.
         onDidFinishLoadingMap={mapOpening.handleMapLoaded}
         onDidFinishLoadingStyle={mapStyle.handleStyleLoaded}
-        onMapLoadingError={() => {
-          mapStyle.handleTrouble();
-          mapOpening.handleMapLoadingError();
-        }}
+        onMapLoadingError={mapOpening.handleMapLoadingError}
         onPress={() => setSelectedTrail(null)}
         onTouchStart={camera.handleTouch}
         onCameraChanged={camera.handleCameraChanged}

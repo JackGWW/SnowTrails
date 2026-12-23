@@ -7,7 +7,12 @@ import { log, reportError, track } from './telemetry';
 jest.mock('@rnmapbox/maps', () => ({
   __esModule: true,
   default: {
-    offlineManager: { getPacks: jest.fn(), deletePack: jest.fn(), createPack: jest.fn() },
+    offlineManager: {
+      getPacks: jest.fn(),
+      getPack: jest.fn(),
+      deletePack: jest.fn(),
+      createPack: jest.fn(),
+    },
   },
 }));
 jest.mock('expo-sqlite/kv-store', () => {
@@ -45,38 +50,57 @@ test('downloads the map once', async () => {
   expect(manager.deletePack).not.toHaveBeenCalled();
 });
 
-test.each([
-  ['an unfinished download', { name: OFFLINE_MAP.name, percentage: 40 }],
-  ['the map of an older version', { name: 'trails-0', percentage: 100 }],
-])('replaces %s', async (_, pack) => {
-  havePacks(pack);
+test('starts an unfinished download again', async () => {
+  havePacks({ name: OFFLINE_MAP.name, percentage: 40 });
   await saveOfflineMap();
   expect(isMapSaved()).toBe(false);
-  expect(manager.deletePack).toHaveBeenCalledWith(pack.name);
+  expect(manager.deletePack).toHaveBeenCalledWith(OFFLINE_MAP.name);
   expect(manager.createPack).toHaveBeenCalledTimes(1);
 });
 
-test('reports once that the map is saved, with its size', async () => {
-  havePacks();
+test('deletes the map of an older version only once the new one is there', async () => {
+  const old = { name: 'trails-0', percentage: 100 };
+  havePacks(old);
   await saveOfflineMap();
-  const [, onProgress, onError] = manager.createPack.mock.calls[0]!;
-  const progress = (percentage: number) =>
-    onProgress({} as never, { percentage, completedResourceSize: 2048 } as never);
+  expect(manager.createPack).toHaveBeenCalledTimes(1);
+  expect(manager.deletePack).not.toHaveBeenCalled();
 
-  progress(50);
-  expect(track).not.toHaveBeenCalled();
-  expect(isMapSaved()).toBe(false);
-  progress(100);
-  expect(isMapSaved()).toBe(true);
-  progress(100);
-  expect(track).toHaveBeenCalledTimes(1);
-  expect(track).toHaveBeenCalledWith(
-    'offline_map_saved',
-    expect.objectContaining({ size_kb: 2 })
-  );
+  havePacks(old, { name: OFFLINE_MAP.name, percentage: 100 });
+  await saveOfflineMap();
+  expect(manager.deletePack.mock.calls).toEqual([['trails-0']]);
+});
 
-  onError!({} as never, { name: OFFLINE_MAP.name, message: 'No connection' });
-  expect(log).toHaveBeenCalledWith('warn', expect.any(String), { reason: 'No connection' });
+describe('a finished download', () => {
+  async function finish({ stored }: { stored: number }) {
+    havePacks();
+    await saveOfflineMap();
+    manager.getPack.mockResolvedValue({ status: async () => ({ percentage: stored }) } as never);
+    const [, onProgress, onError] = manager.createPack.mock.calls[0]!;
+    for (const percentage of [50, 100, 100]) {
+      onProgress({} as never, { percentage, completedResourceSize: 2048 } as never);
+    }
+    await new Promise(setImmediate);
+    return { onError };
+  }
+
+  test('is used from then on, and reported once', async () => {
+    const { onError } = await finish({ stored: 100 });
+    expect(isMapSaved()).toBe(true);
+    expect(track).toHaveBeenCalledTimes(1);
+    expect(track).toHaveBeenCalledWith(
+      'offline_map_saved',
+      expect.objectContaining({ size_kb: 2 })
+    );
+
+    onError!({} as never, { name: OFFLINE_MAP.name, message: 'No connection' });
+    expect(log).toHaveBeenCalledWith('warn', expect.any(String), { reason: 'No connection' });
+  });
+
+  test('is not used if it turns out to need more', async () => {
+    await finish({ stored: 60 });
+    expect(isMapSaved()).toBe(false);
+    expect(track).not.toHaveBeenCalled();
+  });
 });
 
 test('a failure is reported and goes no further', async () => {

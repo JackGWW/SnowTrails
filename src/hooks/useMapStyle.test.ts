@@ -18,7 +18,7 @@ async function setUp({ isSaved }: { isSaved: boolean }) {
       getSources(result.current.styleJSON).every(({ url, tiles }) => !url && tiles) &&
       !('url' in result.current.terrain),
     loadStyle: () => act(async () => result.current.handleStyleLoaded()),
-    haveTrouble: () => act(async () => result.current.handleTrouble()),
+    open: () => act(async () => result.current.handleOpen()),
   };
 }
 
@@ -27,15 +27,15 @@ test('uses the saved map only if there is one', async () => {
   expect((await setUp({ isSaved: false })).isSelfContained()).toBe(true);
 });
 
-test('does without the saved map if it cannot be loaded', async () => {
+test('does without the saved map if it has not loaded when the map is shown', async () => {
   const map = await setUp({ isSaved: true });
-  await map.haveTrouble();
+  await map.open();
   expect(map.isSelfContained()).toBe(true);
 });
 
-test('keeps the saved map if only something around it is missing', async () => {
+test('keeps the saved map once it has loaded', async () => {
   const map = await setUp({ isSaved: true });
   await map.loadStyle();
-  await map.haveTrouble();
+  await map.open();
   expect(map.isUsingSavedMap()).toBe(true);
 });

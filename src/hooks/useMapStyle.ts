@@ -52,8 +52,11 @@ export function useMapStyle() {
       hasLoaded.current = true;
     },
 
-    /** Call this when a download fails, or takes too long. */
-    handleTrouble() {
+    /**
+     * Call this when the map is shown, loaded or not. A failed download is no reason to give up on
+     * the saved map: without a signal Mapbox reports those too, for things it has an older copy of.
+     */
+    handleOpen() {
       if (!hasLoaded.current) setIsSaved(false);
     },
   };
