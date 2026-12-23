@@ -2,7 +2,7 @@
   "expo": {
     "name": "SnowTrails",
     "slug": "SnowTrails",
-    "version": "2.3.0",
+    "version": "2.4.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "updates": {
@@ -37,8 +37,7 @@
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION",
         "FOREGROUND_SERVICE",
-        "FOREGROUND_SERVICE_LOCATION",
-        "RECEIVE_BOOT_COMPLETED"
+        "FOREGROUND_SERVICE_LOCATION"
       ]
     },
     "plugins": [

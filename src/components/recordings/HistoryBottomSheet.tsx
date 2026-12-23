@@ -11,15 +11,15 @@ import {
 } from 'react-native';
 import Ionicons from '@react-native-vector-icons/ionicons/static';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { GestureHandlerRootView, Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { GestureHandlerRootView, GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
-  runOnJS,
   interpolate,
   Easing,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { colors } from '../../theme';
 import type { HistoryViewMode, Recording, RecordingSummary } from '../../types';
 import { formatRecordingDate } from '../../utils/formatters';
@@ -92,7 +92,7 @@ function HistoryBottomSheet({
     if (viewMode === 'hidden') {
       progress.set(
         withTiming(1, TIMING_CONFIG, (finished) => {
-          if (finished) runOnJS(setDisplayMode)('hidden');
+          if (finished) scheduleOnRN(setDisplayMode, 'hidden');
         })
       );
       return;
@@ -105,28 +105,30 @@ function HistoryBottomSheet({
   }, [viewMode, DETAIL_HEIGHT, LIST_HEIGHT, progress, sheetHeight, contentProgress, dragY]);
 
   // Pan gesture for swipe-to-dismiss
-  const panGesture = Gesture.Pan()
-    .onUpdate((event) => {
+  const panGesture = usePanGesture({
+    onUpdate: (event) => {
+      'worklet';
       // Only allow dragging down (positive translationY)
       dragY.set(Math.max(0, event.translationY));
-    })
-    .onEnd((event) => {
-      const shouldDismiss = 
-        dragY.get() > DISMISS_THRESHOLD || 
-        event.velocityY > DISMISS_VELOCITY;
-      
+    },
+    onDeactivate: (event) => {
+      'worklet';
+      const shouldDismiss =
+        dragY.get() > DISMISS_THRESHOLD || event.velocityY > DISMISS_VELOCITY;
+
       if (shouldDismiss) {
         // Animate to dismissed position, then call onClose
         dragY.set(
           withTiming(sheetHeight.get(), { duration: 200 }, () => {
-            runOnJS(onClose)();
+            scheduleOnRN(onClose);
           })
         );
       } else {
         // Animate back to original position
         dragY.set(withTiming(0, { duration: 200 }));
       }
-    });
+    },
+  });
 
   // Animated style for sheet position and height
   const animatedStyle = useAnimatedStyle(() => {
