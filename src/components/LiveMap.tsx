@@ -52,6 +52,9 @@ const MAP_STYLE = JSON.stringify(winterStyle);
 /** Between the status bar and what floats at the top of the map. */
 const TOP_MARGIN = 12;
 
+/** Behind the Record route button, or whichever panel has taken its place. */
+const LOGO_POSITION = { left: SCREEN_MARGIN + 16, bottom: SCREEN_MARGIN + 17 };
+
 export default function LiveMap() {
   const insets = useSafeAreaInsets();
   const cameraRef = useRef<Mapbox.Camera>(null);
@@ -178,9 +181,8 @@ export default function LiveMap() {
         onCameraChanged={camera.handleCameraChanged}
         compassEnabled={false}
         scaleBarEnabled={false}
-        // Mapbox's terms require its logo and credit to be visible.
-        logoPosition={{ left: SCREEN_MARGIN, bottom: panelHeight + 10 }}
-        attributionPosition={{ left: SCREEN_MARGIN + 88, bottom: panelHeight + 8 }}
+        attributionEnabled={false}
+        logoPosition={LOGO_POSITION}
       >
         <Mapbox.RasterDemSource
           id="mapbox-dem"
