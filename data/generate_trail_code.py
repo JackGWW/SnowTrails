@@ -23,7 +23,7 @@ import json
 import os
 
 import gpxpy
-from trail_stats import Elevations, describe, trail_stats
+from trail_stats import Elevations, densify, describe, trail_stats
 
 GPX_FILEPATH = os.environ.get(
     "SNOWTRAILS_GPX", os.path.join(os.path.dirname(__file__), "Trails.gpx")
@@ -79,7 +79,7 @@ def parse_waypoint(wpt):
 def trail_description(trail, elevations):
     if not trail["showDistance"]:
         return ""
-    points = [(p.latitude, p.longitude) for p in trail["segment"].points]
+    points = densify([(p.latitude, p.longitude) for p in trail["segment"].points])
     return describe(trail_stats(points, elevations.for_points(points)))
 
 
