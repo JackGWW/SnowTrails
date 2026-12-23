@@ -1,7 +1,7 @@
-// This replaces `const { getDefaultConfig } = require('expo/metro-config');`
 const { getSentryExpoConfig } = require('@sentry/react-native/metro');
+const { unstableBeforeAssetSerializationDebugIdPlugin } = require('posthog-react-native/metro');
 
-// This replaces `const config = getDefaultConfig(__dirname);`
-const config = getSentryExpoConfig(__dirname);
-
-module.exports = config;
+// Sentry and PostHog each label the bundle with an id of their own, to find its source map by.
+module.exports = getSentryExpoConfig(__dirname, {
+  unstable_beforeAssetSerializationPlugins: [unstableBeforeAssetSerializationDebugIdPlugin],
+});

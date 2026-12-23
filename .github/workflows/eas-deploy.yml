@@ -36,6 +36,9 @@ jobs:
   deploy:
     needs: check
     runs-on: ubuntu-latest
+    env:
+      HOG_PERSONAL_API_KEY: ${{ secrets.HOG_PERSONAL_API_KEY }}
+      HOG_PROJECT_ID: ${{ vars.HOG_PROJECT_ID }}
     permissions:
       contents: read
     steps:
@@ -67,3 +70,15 @@ jobs:
           environment: production
           platform: ${{ inputs.platform || 'all' }}
           auto-submit-builds: true
+
+      # Native builds upload their own source maps. An update has no native build, but leaves its
+      # maps in dist.
+      - name: Upload the update's source maps to PostHog
+        run: |
+          if [ ! -d dist ]; then
+            echo "No update was published, so there is nothing to upload."
+          elif [ -z "$HOG_PERSONAL_API_KEY" ]; then
+            echo "::warning::HOG_PERSONAL_API_KEY is not set, so this update's errors will be unreadable in PostHog"
+          else
+            yarn hog error-tracking upload dist --kind hermes --skip-on-conflict
+          fi

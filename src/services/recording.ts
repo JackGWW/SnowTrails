@@ -3,17 +3,18 @@
  * in the background to deliver locations, the recorder is there to receive them.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Sentry from '@sentry/react-native';
+import * as Battery from 'expo-battery';
 import * as Crypto from 'expo-crypto';
 import parkTerrain from '../../data/json/park_terrain.json';
 import { importLegacyRecordings } from './legacyRecordings';
 import * as tracker from './LocationTracker';
 import { Recorder } from './Recorder';
 import { RecordingStore } from './RecordingStore';
+import { reportError, track } from './telemetry';
 import { createTerrainLookup } from './TerrainModel';
 
 export function reportRecordingError(error: unknown, operation: string) {
-  Sentry.captureException(error, { tags: { service: 'recording', operation } });
+  reportError(error, { service: 'recording', operation });
 }
 
 let storePromise: Promise<RecordingStore> | null = null;
@@ -32,6 +33,12 @@ export const recorder = new Recorder({
   tracker,
   createId: () => Crypto.randomUUID(),
   reportError: reportRecordingError,
+  track,
+  // Simulators, which have no battery, say -1.
+  getBatteryLevel: async () => {
+    const level = await Battery.getBatteryLevelAsync();
+    return level < 0 ? null : level;
+  },
   terrainHeightAt: createTerrainLookup(parkTerrain),
 });
 
@@ -39,9 +46,12 @@ tracker.subscribeToLocationUpdates(recorder.handleLocations);
 
 /** Settles when recordings from older versions are in the store. Never rejects. */
 export const legacyImport: Promise<void> = getRecordingStore()
-  .then((store) =>
-    importLegacyRecordings(store, AsyncStorage, (error) =>
+  .then(async (store) => {
+    const { imported, failed } = await importLegacyRecordings(store, AsyncStorage, (error) =>
       reportRecordingError(error, 'legacy-import')
-    )
-  )
+    );
+    if (imported + failed > 0) {
+      track('legacy_recordings_imported', { imported_count: imported, failed_count: failed });
+    }
+  })
   .catch((error) => reportRecordingError(error, 'legacy-import'));

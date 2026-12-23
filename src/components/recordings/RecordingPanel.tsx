@@ -3,6 +3,7 @@ import { Alert, Linking, type Animated, type LayoutChangeEvent } from 'react-nat
 import { useElapsedSeconds, useRecording } from '../../hooks/useRecording';
 import { recorder, reportRecordingError } from '../../services/recording';
 import { uploadRecording } from '../../services/RecordingUploadService';
+import { track } from '../../services/telemetry';
 import { generateRecordingName } from '../../utils/recordingNameGenerator';
 import { RecordingControls, RecordingStatsBar, showToast } from '../map';
 import SaveRecordingModal from './SaveRecordingModal';
@@ -42,19 +43,29 @@ export default function RecordingPanel({
 
   const handleStart = async () => {
     if (!canStart) {
+      track('recording_start_failed', { reason: 'outside-map' });
       showToast('info', 'Outside map area', 'Recording is only available within the trail area');
       return;
     }
     const result = await recorder.start();
     if (result === 'started') {
       onStarted();
-    } else if (result === 'permission-denied') {
+      return;
+    }
+    track('recording_start_failed', { reason: result });
+    if (result === 'permission-denied') {
       Alert.alert(
         'Location Permission Required',
         'Location access is required to record your snowshoe route.',
         [
           { text: 'Cancel', style: 'cancel' },
-          { text: 'Open Settings', onPress: () => void Linking.openSettings() },
+          {
+            text: 'Open Settings',
+            onPress: () => {
+              track('location_settings_opened');
+              void Linking.openSettings();
+            },
+          },
         ]
       );
     } else {
@@ -63,7 +74,9 @@ export default function RecordingPanel({
   };
 
   const handleResume = async () => {
-    if (!(await recorder.resume())) showToast('error', 'Failed to resume recording');
+    if (await recorder.resume()) return;
+    track('recording_resume_failed');
+    showToast('error', 'Failed to resume recording');
   };
 
   const handleDelete = () => {
@@ -83,6 +96,16 @@ export default function RecordingPanel({
         },
       },
     ]);
+  };
+
+  const openSaveForm = () => {
+    track('save_form_opened');
+    setIsSaveOpen(true);
+  };
+
+  const cancelSave = () => {
+    track('save_form_cancelled');
+    setIsSaveOpen(false);
   };
 
   const handleSave = async (name: string) => {
@@ -109,7 +132,7 @@ export default function RecordingPanel({
           onPause={() => void recorder.pause()}
           onResume={handleResume}
           onDelete={handleDelete}
-          onSave={() => setIsSaveOpen(true)}
+          onSave={openSaveForm}
           translateY={buttonsTranslateY}
         />
       )}
@@ -125,7 +148,7 @@ export default function RecordingPanel({
           defaultName={generateRecordingName(session.startedAt)}
           stats={stats}
           onSave={handleSave}
-          onCancel={() => setIsSaveOpen(false)}
+          onCancel={cancelSave}
           isSaving={isSaving}
           hasFailed={hasSaveFailed}
         />

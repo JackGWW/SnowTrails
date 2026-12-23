@@ -11,6 +11,7 @@ import {
 import Ionicons from '@react-native-vector-icons/ionicons/static';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardAvoidingView, useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
+import { PostHogMaskView } from 'posthog-react-native';
 import Animated, { useAnimatedStyle, interpolate } from 'react-native-reanimated';
 import { colors } from '../../theme';
 import type { RecordingStats } from '../../types';
@@ -65,6 +66,7 @@ function SaveRecordingModal({
           activeOpacity={1}
           onPress={onCancel}
           accessible={false}
+          ph-label="Save form backdrop"
         />
         <View style={styles.sheet}>
           <View style={styles.header}>
@@ -82,15 +84,18 @@ function SaveRecordingModal({
 
           <View style={styles.content}>
             <Text style={styles.label}>Recording name</Text>
-            <TextInput
-              style={styles.input}
-              value={name}
-              onChangeText={setName}
-              placeholder="Morning Recording"
-              placeholderTextColor={colors.muted}
-              autoCorrect={false}
-              returnKeyType="done"
-            />
+            {/* Hides what is typed from session replay. */}
+            <PostHogMaskView>
+              <TextInput
+                style={styles.input}
+                value={name}
+                onChangeText={setName}
+                placeholder="Morning Recording"
+                placeholderTextColor={colors.muted}
+                autoCorrect={false}
+                returnKeyType="done"
+              />
+            </PostHogMaskView>
 
             <View style={styles.statsCard}>
               <Text style={styles.statsTitle}>Summary</Text>
@@ -112,6 +117,7 @@ function SaveRecordingModal({
           <Animated.View style={[styles.actions, animatedActionsStyle]}>
             <TouchableOpacity
               style={styles.cancelButton}
+              ph-label="Cancel save"
               onPress={onCancel}
               disabled={isSaving}
               accessibilityRole="button"
@@ -120,6 +126,7 @@ function SaveRecordingModal({
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.saveButton, isSaving && styles.saveButtonDisabled]}
+              ph-label="Confirm save"
               onPress={handleSave}
               disabled={isSaving}
               accessibilityRole="button"

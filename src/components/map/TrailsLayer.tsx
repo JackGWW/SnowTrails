@@ -2,6 +2,7 @@ import { useEffect, useImperativeHandle, useRef, useState, type ComponentProps, 
 import { Animated, StyleSheet, Text, TouchableOpacity, useAnimatedValue, View } from 'react-native';
 import Mapbox from '@rnmapbox/maps';
 import allTrailsJson from '../../../data/json/all_trails.json';
+import { track } from '../../services/telemetry';
 import { colors } from '../../theme';
 
 type ShapeSourceProps = ComponentProps<typeof Mapbox.ShapeSource>;
@@ -71,6 +72,7 @@ function TrailsLayer({ ref }: { ref?: Ref<TrailsLayerHandle> }) {
   const handleTrailPress: ShapeSourceProps['onPress'] = ({ features, coordinates }) => {
     const properties = features[0]?.properties;
     if (!properties) return;
+    track('trail_viewed', { trail_id: properties.id, trail_name: properties.trailName });
 
     clearTimeout(hideTimer.current);
     opacity.stopAnimation();
@@ -155,6 +157,7 @@ function TrailsLayer({ ref }: { ref?: Ref<TrailsLayerHandle> }) {
             <TouchableOpacity
               style={[styles.callout, { borderLeftColor: selected.color }]}
               onPress={clearSelection}
+              ph-label="Trail callout"
               activeOpacity={0.9}
             >
               <Text style={styles.calloutTitle}>{selected.name}</Text>

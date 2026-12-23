@@ -13,8 +13,10 @@ function createPhone() {
     isTracking: false,
     permission: true,
     canTrack: true,
+    battery: 0.8 as number | null,
     trackingDelay: 0,
     errors: [] as string[],
+    events: [] as unknown[][],
     terrainHeightAt: undefined as TerrainLookup | undefined,
     store: null as unknown as RecordingStore,
     /** Starts the app. Anything held only in memory by an earlier launch is gone. */
@@ -34,6 +36,11 @@ function createPhone() {
         },
         createId: () => `id-${ids++}`,
         reportError: (_error, operation) => phone.errors.push(operation),
+        track: (...event) => phone.events.push(event),
+        getBatteryLevel: async () => {
+          if (phone.battery === null) throw new Error('No battery');
+          return phone.battery;
+        },
         terrainHeightAt: phone.terrainHeightAt,
         now: () => phone.now,
       });
@@ -50,6 +57,9 @@ function createPhone() {
   };
   return phone;
 }
+
+/** Lets events that wait for the battery level go out. */
+const settle = () => new Promise(setImmediate);
 
 const elapsed = (recorder: Recorder, now: number) => {
   const { session } = recorder.getState();
@@ -136,6 +146,7 @@ test('locations delivered before the recording is restored are not lost', async 
     },
     createId: () => 'unused',
     reportError: () => {},
+    track: () => {},
     now: () => phone.now,
   });
   await recorder.handleLocations([sampleAt(60, phone.now)]);
@@ -289,4 +300,86 @@ test('ignores locations while paused', async () => {
   const { coordinates } = recorder.getState();
   await phone.walk(recorder, 25, 100);
   expect(recorder.getState().coordinates).toBe(coordinates);
+});
+
+test('reports what happened to a recording, without where it was or its name', async () => {
+  const phone = createPhone();
+  const recorder = await phone.launch();
+  await recorder.start();
+  await phone.walk(recorder, 0, 100);
+  await recorder.pause();
+  phone.now += HOUR;
+  await recorder.resume();
+  await phone.walk(recorder, 105, 200);
+  phone.battery = 0.73;
+  const { stats, coordinates } = await recorder.finish('Secret spot');
+  await settle();
+
+  expect(phone.events).toEqual([
+    ['recording_started'],
+    ['recording_paused', { reason: 'user' }],
+    ['recording_resumed'],
+    [
+      'recording_saved',
+      {
+        distance_m: Math.round(stats.distance),
+        elevation_gain_m: Math.round(stats.elevationGain),
+        duration_s: 205,
+        point_count: coordinates.length,
+        sample_count: 41,
+        average_accuracy_m: 5,
+        // The hour spent paused is not a gap in GPS.
+        longest_gap_s: 5,
+        was_recovered: false,
+        battery_used_percent: 7,
+      },
+    ],
+  ]);
+});
+
+test('reports a recording that was cut off by the app closing', async () => {
+  const phone = createPhone();
+  const before = await phone.launch();
+  await before.start();
+  await phone.walk(before, 0, 50);
+  phone.events = [];
+  phone.now += HOUR;
+
+  const after = await phone.launch();
+  await after.discard();
+  await settle();
+  expect(phone.events).toEqual([
+    ['recording_recovered', { status: 'recording', minutes_since_activity: 60 }],
+    ['recording_paused', { reason: 'stale' }],
+    [
+      'recording_discarded',
+      expect.objectContaining({
+        was_recovered: true,
+        sample_count: 0,
+        battery_used_percent: null,
+      }),
+    ],
+  ]);
+});
+
+test('a recording is still reported when the battery level is unavailable', async () => {
+  const phone = createPhone();
+  phone.battery = null;
+  const recorder = await phone.launch();
+  await recorder.start();
+  await recorder.finish('Hike');
+  await settle();
+  expect(phone.events.at(-1)).toEqual([
+    'recording_saved',
+    expect.objectContaining({ battery_used_percent: null }),
+  ]);
+});
+
+test('a recording that could not be saved is not reported as saved', async () => {
+  const phone = createPhone();
+  const recorder = await phone.launch();
+  await recorder.start();
+  jest.spyOn(phone.store, 'finishSession').mockRejectedValueOnce(new Error('disk full'));
+  await expect(recorder.finish('Hike')).rejects.toThrow('disk full');
+  expect(phone.events).toEqual([['recording_started']]);
 });

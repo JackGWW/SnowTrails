@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { showToast } from '../components/map/ToastConfig';
 import { getRecordingStore, legacyImport, reportRecordingError } from '../services/recording';
+import { describeUser, track } from '../services/telemetry';
 import type { HistoryViewMode, Recording, RecordingSummary } from '../types';
+import { toRouteProperties } from '../utils/routeProperties';
 
 async function loadRecording(id: string): Promise<Recording> {
   const store = await getRecordingStore();
@@ -20,7 +22,9 @@ export function useRecordingHistory() {
   const reload = useCallback(async () => {
     try {
       const store = await getRecordingStore();
-      setRecordings(await store.listRecordings());
+      const saved = await store.listRecordings();
+      setRecordings(saved);
+      describeUser({ recording_count: saved.length });
     } catch (error) {
       reportRecordingError(error, 'list');
       showToast('error', 'Could not load your recordings');
@@ -57,6 +61,7 @@ export function useRecordingHistory() {
         const recording = await loadRecording(id);
         setSelected(recording);
         setViewMode('detail');
+        track('recording_opened', toRouteProperties(recording.stats));
         return recording;
       } catch (error) {
         reportRecordingError(error, 'open');
@@ -70,6 +75,7 @@ export function useRecordingHistory() {
       try {
         const store = await getRecordingStore();
         await store.deleteRecording(id);
+        track('recording_deleted');
       } catch (error) {
         reportRecordingError(error, 'delete');
         showToast('error', 'Failed to delete recording');

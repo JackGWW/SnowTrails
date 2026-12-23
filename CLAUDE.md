@@ -42,7 +42,19 @@ Locations flow one way: `LocationTracker` → `Recorder` → `TrackProcessor` �
 
 Merging to `master` deploys to production through `.github/workflows/eas-deploy.yml`. If native code changed, it builds and submits to TestFlight and Google Play's internal track. Otherwise it sends the JavaScript straight to users as an over-the-air update.
 
-Sentry and Amplitude start in `App.tsx`. Their keys are client identifiers, not secrets.
+### Telemetry
+
+`services/telemetry.ts` starts PostHog, Sentry and Amplitude, and is the only file that talks to them. `App.tsx` imports it first.
+
+- `describeUser` sets something lasting about the user, who is only known by a random id.
+- Name a button for tap tracking with `accessibilityLabel`, or `ph-label` if it has none. Text on buttons isn't captured, because it can be a recording's name.
+- `track` sends an event, `reportError` a caught error (to PostHog and Sentry) and `log` a diagnostic message. Add new events to `TelemetryEvents`. Never put coordinates or recording names in any of them.
+- `Recorder` reports through its `track` dependency, so that it stays testable without the SDKs.
+- Session replay records the whole screen, including the map. Wrap any new text input in `PostHogMaskView`.
+- Only Sentry listens for unhandled promise rejections, because Hermes allows one listener. It passes them on to PostHog.
+- The PostHog key comes from `EXPO_PUBLIC_POSTHOG_KEY`: `.env` locally (see `.env.example`), and EAS environment variables for builds and updates. Without it PostHog is off. The Sentry and Amplitude keys are in the code. All three are client identifiers, not secrets.
+- `HOG_PERSONAL_API_KEY` is a secret. With it, native builds (`plugins/withPostHogUpload.js`) and updates (`eas-deploy.yml`) upload source maps to PostHog. Without it they skip that.
+- Uploaded recordings are anonymous: they are collected to improve the accuracy of the trail map. Never send a user or session id with one, or put the stored filename in telemetry. The upload Worker reports to PostHog too, under a random id for each upload.
 
 ## Conventions
 

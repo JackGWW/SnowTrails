@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { track } from '../../services/telemetry';
 import { colors } from '../../theme';
 
 interface Slide {
@@ -66,6 +67,10 @@ export default function IntroSlider({ onDone }: { onDone: () => void }) {
     return () => clearTimeout(timer);
   }, [mustWait]);
 
+  useEffect(() => {
+    track('intro_slide_viewed', { slide: slide.key });
+  }, [slide.key]);
+
   const goNext = () => {
     if (isLast) onDone();
     else listRef.current?.scrollToOffset({ offset: (index + 1) * width });
@@ -106,7 +111,12 @@ export default function IntroSlider({ onDone }: { onDone: () => void }) {
           ))}
         </View>
         {!mustWait && (
-          <Pressable onPress={goNext} style={styles.button} accessibilityRole="button">
+          <Pressable
+            onPress={goNext}
+            style={styles.button}
+            accessibilityRole="button"
+            ph-label="Next intro slide"
+          >
             <Text style={styles.buttonText}>{slide.agreement ?? (isLast ? 'Done' : 'Next')}</Text>
           </Pressable>
         )}
