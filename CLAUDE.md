@@ -67,6 +67,7 @@ Merging to `master` deploys to production through `.github/workflows/eas-deploy.
 - Only Sentry listens for unhandled promise rejections, because Hermes allows one listener. It passes them on to PostHog.
 - The PostHog key comes from `EXPO_PUBLIC_POSTHOG_KEY`: `.env` locally (see `.env.example`), and EAS environment variables for builds and updates. Without it PostHog is off. The Sentry and Amplitude keys are in the code. All three are client identifiers, not secrets.
 - `HOG_PERSONAL_API_KEY` is a secret. With it, native builds (`plugins/withPostHogUpload.js`) and updates (`eas-deploy.yml`) upload source maps to PostHog. Without it they skip that.
+- In `app.json`, `withPostHogUpload` must come before Sentry's plugin. Expo applies them last to first, and iOS builds fail if Sentry's build step wraps PostHog's.
 - Uploaded recordings are anonymous: they are collected to improve the accuracy of the trail map. Never send a user or session id with one, or put the stored filename in telemetry. The upload Worker reports to PostHog too, under a random id for each upload.
 
 ## Conventions
