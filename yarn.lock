@@ -3103,15 +3103,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@react-native-vector-icons/common@npm:^13.0.1":
-  version: 13.0.1
-  resolution: "@react-native-vector-icons/common@npm:13.0.1"
+"@react-native-vector-icons/common@npm:^14.0.2":
+  version: 14.0.2
+  resolution: "@react-native-vector-icons/common@npm:14.0.2"
   dependencies:
     find-up: "npm:^8.0.0"
     picocolors: "npm:^1.1.1"
     plist: "npm:^3.1.0"
   peerDependencies:
-    "@react-native-vector-icons/get-image": ^13.0.0
+    "@react-native-vector-icons/get-image": ^14.0.1
     "@react-native/assets-registry": "*"
     expo-font: "*"
     react: "*"
@@ -3125,23 +3125,23 @@ __metadata:
       optional: true
   bin:
     rnvi-update-plist: lib/commonjs/scripts/updatePlist.js
-  checksum: 10c0/bc8e061f4fa3b184d65b75efdf0733762d630e444a0c0844bf3eee5ba5736ceb79a7e722586fc7b134e4661239de3084f6fc25727651024d5d4db85467efa333
+  checksum: 10c0/25414e5766aec5877b1ef04a406259851f23656a47561308b34ab1b97a3f89a1c3b3f407c938b9f121b2f1faafd8cacfe4f83bf3ffb2d4a9c51af968eee93bac
   languageName: node
   linkType: hard
 
-"@react-native-vector-icons/ionicons@npm:^13.1.2":
-  version: 13.1.2
-  resolution: "@react-native-vector-icons/ionicons@npm:13.1.2"
+"@react-native-vector-icons/ionicons@npm:^14.0.2":
+  version: 14.0.2
+  resolution: "@react-native-vector-icons/ionicons@npm:14.0.2"
   dependencies:
-    "@react-native-vector-icons/common": "npm:^13.0.1"
+    "@react-native-vector-icons/common": "npm:^14.0.2"
   peerDependencies:
-    "@expo/config-plugins": ">=10.0.0"
+    expo: "*"
     react: "*"
     react-native: "*"
   peerDependenciesMeta:
-    "@expo/config-plugins":
+    expo:
       optional: true
-  checksum: 10c0/3d421fdb00f4a819ffc74d35a862825c111fdcbec8b0e9255fcef4e98cc9dbd1aa7ef49494b453efe2e265fb352eed8140e5db5e7b3de01235d3ae40be67ca38
+  checksum: 10c0/2c394196bd54083966c316d523f5ed73edb5921bbbfe425ea1a7f096994fa4d70a17d68cdecb86c4924fbaa7510efe00d4df34756612c0d060169b75273fb382
   languageName: node
   linkType: hard
 
@@ -11111,7 +11111,7 @@ __metadata:
   dependencies:
     "@amplitude/analytics-react-native": "npm:^1.5.16"
     "@react-native-async-storage/async-storage": "npm:2.2.0"
-    "@react-native-vector-icons/ionicons": "npm:^13.1.2"
+    "@react-native-vector-icons/ionicons": "npm:^14.0.2"
     "@react-native/jest-preset": "npm:0.88.2"
     "@react-navigation/bottom-tabs": "npm:^6.6.1"
     "@react-navigation/native": "npm:^6.1.18"
