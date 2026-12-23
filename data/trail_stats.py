@@ -20,6 +20,11 @@ SAMPLE_SPACING_M = 5
 # evals use the same value for true climb (REF in evals/tracking/reference.mjs).
 MIN_CLIMB_M = 2
 
+# Trails that rise less than this from one end to the other have no clear top and bottom. Nor do
+# trails that first go well below where they start, or end well below their highest point.
+HILL_M = 15
+HILL_SHARE = 0.75
+
 
 class Elevations:
     """Ground heights in metres. The decoding matches src/services/TerrainModel.ts."""
@@ -107,6 +112,12 @@ def trail_stats(points, elevations):
         "gain": total_climb(elevations),
         "descent": total_climb(elevations[::-1]),
     }
+
+
+def is_hill(elevations):
+    """Whether a trail, going up the hill, has a clear top and bottom."""
+    rise = elevations[-1] - elevations[0]
+    return rise > HILL_M and rise >= HILL_SHARE * (max(elevations) - min(elevations))
 
 
 def resample(points, values, count):

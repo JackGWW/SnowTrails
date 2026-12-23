@@ -119,9 +119,9 @@ function RecordingListItem({ recording, onPress, onDelete }: Props) {
               {formatRecordingDate(recording.date)}
             </Text>
             <View style={styles.stats}>
-              <Text style={styles.stat}>{formatDistance(stats.distance)} km</Text>
+              <Text style={styles.stat}>{formatDistance(stats.distance)}km</Text>
               <Text style={styles.stat}>{formatTime(stats.elapsedTime)}</Text>
-              <Text style={styles.stat}>{formatElevation(stats.elevationGain)} m climb</Text>
+              <Text style={styles.stat}>{formatElevation(stats.elevationGain)}m climb</Text>
             </View>
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.faint} />

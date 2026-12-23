@@ -72,17 +72,23 @@ function getProfilePoints(
 export const getProfilePath = (...args: Parameters<typeof getProfilePoints>) =>
   toPath(getProfilePoints(...args));
 
-/** The point on that path at `position`, from 0 at the start to 1 at the end. */
-export function getProfilePoint(
-  position: number,
+/** The highest that path gets between two places across the chart, as a distance from the top. */
+export function getProfileTop(
+  left: number,
+  right: number,
   ...args: Parameters<typeof getProfilePoints>
-): Point {
+): number {
   const points = getProfilePoints(...args);
-  const index = position * (points.length - 1);
-  const [x1, y1] = points[Math.floor(index)]!;
-  const [x2, y2] = points[Math.ceil(index)]!;
-  const t = index % 1;
-  return [x1 + (x2 - x1) * t, y1 + (y2 - y1) * t];
+  const last = points.length - 1;
+  const width = points[last]![0];
+  const heightAt = (x: number) => {
+    const index = Math.min(1, Math.max(0, x / width)) * last;
+    const [, y1] = points[Math.floor(index)]!;
+    const [, y2] = points[Math.ceil(index)]!;
+    return y1 + (y2 - y1) * (index % 1);
+  };
+  const between = points.filter(([x]) => x > left && x < right).map(([, y]) => y);
+  return Math.min(heightAt(left), heightAt(right), ...between);
 }
 
 /** Heights evenly spaced along a route. Null if the phone didn't record enough of them. */

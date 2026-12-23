@@ -54,7 +54,7 @@ Tapping the "Map key" sheet's title three times turns off the map bounds, for te
 
 ### Trail data is made at build time
 
-`data/json/*.json` is generated from `data/Trails.gpx`. Do **not** edit the JSON by hand. Edit the GPX with the tool in `web-editor/`, then run `python data/generate_trail_code.py`. The steep sections and their chevrons come from `data/steepness.py`, not from the difficulty marks in the GPX, which the app doesn't use. Distances and climbs come from the bundled LiDAR (`data/json/park_terrain.json`), so there is no cache to refresh.
+`data/json/*.json` is generated from `data/Trails.gpx`. Do **not** edit the JSON by hand. Edit the GPX with the tool in `web-editor/`, then run `python data/generate_trail_code.py`. The steep sections and their chevrons come from `data/steepness.py`, not from the difficulty marks in the GPX, which the app doesn't use. The description on each trail's card is written by hand in `data/descriptions.json`. It has to say something the elevation chart doesn't: see `data/descriptions.py`. The script stops if a trail has none, or has changed enough that its text needs another look. Distances and climbs come from the bundled LiDAR (`data/json/park_terrain.json`), so there is no cache to refresh.
 
 ### Releases
 
