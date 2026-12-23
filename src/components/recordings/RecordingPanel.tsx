@@ -1,20 +1,21 @@
 import { useState } from 'react';
-import { Alert, Linking, type Animated, type LayoutChangeEvent } from 'react-native';
+import { Alert, Linking } from 'react-native';
 import { useElapsedSeconds, useRecording } from '../../hooks/useRecording';
 import { recorder, reportRecordingError } from '../../services/recording';
 import { uploadRecording } from '../../services/RecordingUploadService';
 import { track } from '../../services/telemetry';
 import { generateRecordingName } from '../../utils/recordingNameGenerator';
-import { RecordingControls, RecordingStatsBar, showToast } from '../map';
+import { showToast } from '../map';
+import RecordingControls from './RecordingControls';
 import SaveRecordingModal from './SaveRecordingModal';
 
 interface Props {
   /** Recording can only start on the trail map. */
   canStart: boolean;
-  controlsHidden: boolean;
-  barTranslateY: Animated.AnimatedInterpolation<number>;
-  buttonsTranslateY: Animated.AnimatedInterpolation<number>;
-  onBarLayout: (event: LayoutChangeEvent) => void;
+  /** Makes way for another panel. Recording carries on. */
+  isHidden: boolean;
+  onHeightChange: (height: number) => void;
+  onOpenHistory: () => void;
   onStarted: () => void;
   onSaved: () => void;
 }
@@ -22,14 +23,13 @@ interface Props {
 /** Everything for making a recording: the buttons, the live stats and the save form. */
 export default function RecordingPanel({
   canStart,
-  controlsHidden,
-  barTranslateY,
-  buttonsTranslateY,
-  onBarLayout,
+  isHidden,
+  onHeightChange,
+  onOpenHistory,
   onStarted,
   onSaved,
 }: Props) {
-  const { session } = useRecording();
+  const { session, coordinates } = useRecording();
   const elapsedTime = useElapsedSeconds(session);
   const [isSaveOpen, setIsSaveOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -100,6 +100,7 @@ export default function RecordingPanel({
 
   const openSaveForm = () => {
     track('save_form_opened');
+    setHasSaveFailed(false);
     setIsSaveOpen(true);
   };
 
@@ -125,28 +126,25 @@ export default function RecordingPanel({
 
   return (
     <>
-      {!controlsHidden && (
+      {!isHidden && (
         <RecordingControls
           status={session?.status ?? null}
+          stats={stats}
           onStart={handleStart}
           onPause={() => void recorder.pause()}
           onResume={handleResume}
+          onFinish={openSaveForm}
           onDelete={handleDelete}
-          onSave={openSaveForm}
-          translateY={buttonsTranslateY}
+          onOpenHistory={onOpenHistory}
+          onHeightChange={onHeightChange}
         />
       )}
-      <RecordingStatsBar
-        {...stats}
-        isHidden={session === null}
-        translateY={barTranslateY}
-        onLayout={onBarLayout}
-      />
       {session && (
         <SaveRecordingModal
           visible={isSaveOpen}
           defaultName={generateRecordingName(session.startedAt)}
           stats={stats}
+          route={coordinates}
           onSave={handleSave}
           onCancel={cancelSave}
           isSaving={isSaving}

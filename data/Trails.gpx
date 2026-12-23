@@ -424,7 +424,7 @@
     <name>Across Craigleith</name>
     <extensions>
       <st:id>across-craigleith</st:id>
-      <st:color>#212121</st:color>
+      <st:color>#33404D</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -528,7 +528,7 @@
     <name>Alpine Express</name>
     <extensions>
       <st:id>alpine-express</st:id>
-      <st:color>#388E3C</st:color>
+      <st:color>#2E8B57</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -871,7 +871,7 @@
     <name>Backbowl</name>
     <extensions>
       <st:id>backbowl</st:id>
-      <st:color>#FF9100</st:color>
+      <st:color>#EE7A12</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -1099,7 +1099,7 @@
     <name>Backstairs</name>
     <extensions>
       <st:id>backstairs</st:id>
-      <st:color>#212121</st:color>
+      <st:color>#33404D</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -1459,7 +1459,7 @@
     <name>Blue Bird</name>
     <extensions>
       <st:id>blue-bird</st:id>
-      <st:color>#2962FF</st:color>
+      <st:color>#2B63D9</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -1692,7 +1692,7 @@
     <name>Blue Trail</name>
     <extensions>
       <st:id>blue-trail</st:id>
-      <st:color>#2962FF</st:color>
+      <st:color>#2B63D9</st:color>
       <st:style>solid</st:style>
       <st:showDistance>false</st:showDistance>
     </extensions>
@@ -1904,7 +1904,7 @@
     <name>Bruce Trail</name>
     <extensions>
       <st:id>bruce-trail</st:id>
-      <st:color>#212121</st:color>
+      <st:color>#33404D</st:color>
       <st:style>solid</st:style>
       <st:showDistance>false</st:showDistance>
     </extensions>
@@ -3536,7 +3536,7 @@
     <name>Bruce Trail Connection</name>
     <extensions>
       <st:id>bruce-trail-connection</st:id>
-      <st:color>#212121</st:color>
+      <st:color>#33404D</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -3559,7 +3559,7 @@
     <name>Bruce Trail Loop</name>
     <extensions>
       <st:id>bruce-trail-loop</st:id>
-      <st:color>#212121</st:color>
+      <st:color>#33404D</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -3624,7 +3624,7 @@
     <name>Connector</name>
     <extensions>
       <st:id>connector</st:id>
-      <st:color>#388E3C</st:color>
+      <st:color>#2E8B57</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -3734,7 +3734,7 @@
     <name>Cross Country Loop</name>
     <extensions>
       <st:id>cross-country-loop</st:id>
-      <st:color>#696969</st:color>
+      <st:color>#7A8794</st:color>
       <st:style>solid</st:style>
       <st:showDistance>false</st:showDistance>
     </extensions>
@@ -3902,7 +3902,7 @@
     <name>Cross Country Ski Trail</name>
     <extensions>
       <st:id>cross-country-ski-trail</st:id>
-      <st:color>#696969</st:color>
+      <st:color>#7A8794</st:color>
       <st:style>dotted</st:style>
       <st:showDistance>false</st:showDistance>
     </extensions>
@@ -5071,7 +5071,7 @@
     <name>Crossover</name>
     <extensions>
       <st:id>crossover</st:id>
-      <st:color>#2962FF</st:color>
+      <st:color>#2B63D9</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -5496,7 +5496,7 @@
     <name>Deer Run</name>
     <extensions>
       <st:id>deer-run</st:id>
-      <st:color>#FF00FF</st:color>
+      <st:color>#D63FB0</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -5667,7 +5667,7 @@
     <name>Downward Dog</name>
     <extensions>
       <st:id>downward-dog</st:id>
-      <st:color>#FF9100</st:color>
+      <st:color>#EE7A12</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -5828,7 +5828,7 @@
     <name>Enchanted Forest</name>
     <extensions>
       <st:id>enchanted-forest</st:id>
-      <st:color>#FFEA00</st:color>
+      <st:color>#F2B90C</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -6107,7 +6107,7 @@
     <name>Farm Road</name>
     <extensions>
       <st:id>farm-road</st:id>
-      <st:color>#212121</st:color>
+      <st:color>#33404D</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -6312,7 +6312,7 @@
     <name>Feeling Lazy</name>
     <extensions>
       <st:id>feeling-lazy</st:id>
-      <st:color>#FF9100</st:color>
+      <st:color>#EE7A12</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -6386,7 +6386,7 @@
     <name>Forest Gump</name>
     <extensions>
       <st:id>forest-gump</st:id>
-      <st:color>#212121</st:color>
+      <st:color>#33404D</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -6521,7 +6521,7 @@
     <name>Forest Lane</name>
     <extensions>
       <st:id>forest-lane</st:id>
-      <st:color>#212121</st:color>
+      <st:color>#33404D</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -6622,7 +6622,7 @@
     <name>Georgian Trail</name>
     <extensions>
       <st:id>georgian-trail</st:id>
-      <st:color>#212121</st:color>
+      <st:color>#33404D</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -6637,7 +6637,7 @@
     <name>Green Trail</name>
     <extensions>
       <st:id>green-trail</st:id>
-      <st:color>#388E3C</st:color>
+      <st:color>#2E8B57</st:color>
       <st:style>solid</st:style>
       <st:showDistance>false</st:showDistance>
     </extensions>
@@ -6753,7 +6753,7 @@
     <name>Green Yellow Connector</name>
     <extensions>
       <st:id>green-yellow-connector</st:id>
-      <st:color>#989898</st:color>
+      <st:color>#8A96A1</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -6769,7 +6769,7 @@
     <name>Light Blue Trail</name>
     <extensions>
       <st:id>light-blue-trail</st:id>
-      <st:color>#0CE1F1</st:color>
+      <st:color>#18A9C2</st:color>
       <st:style>solid</st:style>
       <st:showDistance>false</st:showDistance>
     </extensions>
@@ -6976,7 +6976,7 @@
     <name>Link Shortcut</name>
     <extensions>
       <st:id>link-shortcut</st:id>
-      <st:color>#388E3C</st:color>
+      <st:color>#2E8B57</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -7005,7 +7005,7 @@
     <name>Loree Forest</name>
     <extensions>
       <st:id>loree-forest</st:id>
-      <st:color>#212121</st:color>
+      <st:color>#33404D</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -7070,7 +7070,7 @@
     <name>Loree Lookout Loop</name>
     <extensions>
       <st:id>loree-lookout-loop</st:id>
-      <st:color>#388E3C</st:color>
+      <st:color>#2E8B57</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -7112,7 +7112,7 @@
     <name>Lost Loop</name>
     <extensions>
       <st:id>lost-loop</st:id>
-      <st:color>#D50000</st:color>
+      <st:color>#D13030</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -7682,7 +7682,7 @@
     <name>Lover&apos;s Loop</name>
     <extensions>
       <st:id>lover-s-loop</st:id>
-      <st:color>#FFEA00</st:color>
+      <st:color>#F2B90C</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -7997,7 +7997,7 @@
     <name>Nipissing Ridge</name>
     <extensions>
       <st:id>nipissing-ridge</st:id>
-      <st:color>#212121</st:color>
+      <st:color>#33404D</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -8055,7 +8055,7 @@
     <name>Nipissing Ridge</name>
     <extensions>
       <st:id>nipissing-ridge-split</st:id>
-      <st:color>#212121</st:color>
+      <st:color>#33404D</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -8085,7 +8085,7 @@
     <name>Northside Trail</name>
     <extensions>
       <st:id>northside-trail</st:id>
-      <st:color>#D50000</st:color>
+      <st:color>#D13030</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -8569,7 +8569,7 @@
     <name>Orange Trail</name>
     <extensions>
       <st:id>orange-trail</st:id>
-      <st:color>#FF9100</st:color>
+      <st:color>#EE7A12</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -8966,7 +8966,7 @@
     <name>Over The Hill</name>
     <extensions>
       <st:id>over-the-hill</st:id>
-      <st:color>#388E3C</st:color>
+      <st:color>#2E8B57</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -9137,7 +9137,7 @@
     <name>Pink Trail</name>
     <extensions>
       <st:id>pink-trail</st:id>
-      <st:color>#FF00FF</st:color>
+      <st:color>#D63FB0</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -9319,7 +9319,7 @@
     <name>Purple Trail</name>
     <extensions>
       <st:id>purple-trail</st:id>
-      <st:color>#9400D3</st:color>
+      <st:color>#7E3FC0</st:color>
       <st:style>solid</st:style>
       <st:showDistance>false</st:showDistance>
     </extensions>
@@ -9504,7 +9504,7 @@
     <name>R2R</name>
     <extensions>
       <st:id>r2r</st:id>
-      <st:color>#FF00FF</st:color>
+      <st:color>#D63FB0</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -9738,7 +9738,7 @@
     <name>Red Trail</name>
     <extensions>
       <st:id>red-trail</st:id>
-      <st:color>#D50000</st:color>
+      <st:color>#D13030</st:color>
       <st:style>solid</st:style>
       <st:showDistance>false</st:showDistance>
     </extensions>
@@ -9923,7 +9923,7 @@
     <name>Ridge Run</name>
     <extensions>
       <st:id>ridge-run</st:id>
-      <st:color>#2962FF</st:color>
+      <st:color>#2B63D9</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -10259,7 +10259,7 @@
     <name>River Route</name>
     <extensions>
       <st:id>river-route</st:id>
-      <st:color>#FFEA00</st:color>
+      <st:color>#F2B90C</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -10691,7 +10691,7 @@
     <name>Robin&apos;s Run</name>
     <extensions>
       <st:id>robin-s-run</st:id>
-      <st:color>#FFEA00</st:color>
+      <st:color>#F2B90C</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -10814,7 +10814,7 @@
     <name>Shortcut</name>
     <extensions>
       <st:id>shortcut</st:id>
-      <st:color>#FFEA00</st:color>
+      <st:color>#F2B90C</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -10918,7 +10918,7 @@
     <name>Ski Across</name>
     <extensions>
       <st:id>ski-across</st:id>
-      <st:color>#212121</st:color>
+      <st:color>#33404D</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -11006,7 +11006,7 @@
     <name>South Ascent</name>
     <extensions>
       <st:id>south-ascent</st:id>
-      <st:color>#212121</st:color>
+      <st:color>#33404D</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -11446,7 +11446,7 @@
     <name>Stu&apos;s Line</name>
     <extensions>
       <st:id>stu-s-line</st:id>
-      <st:color>#989898</st:color>
+      <st:color>#8A96A1</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -11500,7 +11500,7 @@
     <name>Sweet Steeps</name>
     <extensions>
       <st:id>sweet-steeps</st:id>
-      <st:color>#FF9100</st:color>
+      <st:color>#EE7A12</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -11878,7 +11878,7 @@
     <name>The East Rut</name>
     <extensions>
       <st:id>the-east-rut</st:id>
-      <st:color>#989898</st:color>
+      <st:color>#8A96A1</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -11965,7 +11965,7 @@
     <name>The Glades</name>
     <extensions>
       <st:id>the-glades</st:id>
-      <st:color>#FF9100</st:color>
+      <st:color>#EE7A12</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -12188,7 +12188,7 @@
     <name>The Link</name>
     <extensions>
       <st:id>the-link</st:id>
-      <st:color>#388E3C</st:color>
+      <st:color>#2E8B57</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -12340,7 +12340,7 @@
     <name>The Spur</name>
     <extensions>
       <st:id>the-spur</st:id>
-      <st:color>#FF9100</st:color>
+      <st:color>#EE7A12</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -12398,7 +12398,7 @@
     <name>The Switchback</name>
     <extensions>
       <st:id>the-switchback</st:id>
-      <st:color>#FFEA00</st:color>
+      <st:color>#F2B90C</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -12776,7 +12776,7 @@
     <name>The West Rut</name>
     <extensions>
       <st:id>the-west-rut</st:id>
-      <st:color>#989898</st:color>
+      <st:color>#8A96A1</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -12880,7 +12880,7 @@
     <name>To Bench</name>
     <extensions>
       <st:id>to-bench</st:id>
-      <st:color>#212121</st:color>
+      <st:color>#33404D</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -12900,7 +12900,7 @@
     <name>To Bruce Trail</name>
     <extensions>
       <st:id>to-bruce-trail</st:id>
-      <st:color>#212121</st:color>
+      <st:color>#33404D</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -13256,7 +13256,7 @@
     <name>To Craigleith North Lodge</name>
     <extensions>
       <st:id>to-craigleith-north-lodge</st:id>
-      <st:color>#212121</st:color>
+      <st:color>#33404D</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -13339,7 +13339,7 @@
     <name>To Crossover</name>
     <extensions>
       <st:id>to-crossover</st:id>
-      <st:color>#2962FF</st:color>
+      <st:color>#2B63D9</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -13399,7 +13399,7 @@
     <name>To East Rut</name>
     <extensions>
       <st:id>to-east-rut</st:id>
-      <st:color>#989898</st:color>
+      <st:color>#8A96A1</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -13428,7 +13428,7 @@
     <name>To Green Trail</name>
     <extensions>
       <st:id>to-green-trail</st:id>
-      <st:color>#989898</st:color>
+      <st:color>#8A96A1</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -13494,7 +13494,7 @@
     <name>To Lookout Bench</name>
     <extensions>
       <st:id>to-lookout-bench</st:id>
-      <st:color>#212121</st:color>
+      <st:color>#33404D</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -13560,7 +13560,7 @@
     <name>To Red Trail</name>
     <extensions>
       <st:id>to-red-trail</st:id>
-      <st:color>#989898</st:color>
+      <st:color>#8A96A1</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -13615,7 +13615,7 @@
     <name>To River</name>
     <extensions>
       <st:id>to-river</st:id>
-      <st:color>#212121</st:color>
+      <st:color>#33404D</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -13841,7 +13841,7 @@
     <name>To South</name>
     <extensions>
       <st:id>to-south</st:id>
-      <st:color>#212121</st:color>
+      <st:color>#33404D</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -13917,7 +13917,7 @@
     <name>To Steeps</name>
     <extensions>
       <st:id>to-steeps</st:id>
-      <st:color>#212121</st:color>
+      <st:color>#33404D</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -13947,7 +13947,7 @@
     <name>To Sweet Steeps</name>
     <extensions>
       <st:id>to-sweet-steeps</st:id>
-      <st:color>#212121</st:color>
+      <st:color>#33404D</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -14044,7 +14044,7 @@
     <name>To Trailhead</name>
     <extensions>
       <st:id>to-trailhead</st:id>
-      <st:color>#212121</st:color>
+      <st:color>#33404D</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -14120,7 +14120,7 @@
     <name>Top Traverse</name>
     <extensions>
       <st:id>top-traverse</st:id>
-      <st:color>#212121</st:color>
+      <st:color>#33404D</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -14693,7 +14693,7 @@
     <name>Woodpecker</name>
     <extensions>
       <st:id>woodpecker</st:id>
-      <st:color>#FF9100</st:color>
+      <st:color>#EE7A12</st:color>
       <st:style>solid</st:style>
       <st:showDistance>true</st:showDistance>
     </extensions>
@@ -14806,7 +14806,7 @@
     <name>Yellow Trail</name>
     <extensions>
       <st:id>yellow-trail</st:id>
-      <st:color>#FFEA00</st:color>
+      <st:color>#F2B90C</st:color>
       <st:style>solid</st:style>
       <st:showDistance>false</st:showDistance>
     </extensions>

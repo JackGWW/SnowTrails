@@ -1,17 +1,39 @@
+/** Blue means "you": your location, your routes and the main action. Trails have their own colours. */
 export const colors = {
-  ink: '#2E3A52',
-  muted: '#8E8E93',
-  faint: '#C7C7CC',
-  border: '#E5E5EA',
-  fill: '#F1F2F6',
+  blue: '#1467C8',
+  bluePressed: '#0F55A8',
+  ink: '#13293D',
+  /** Longer passages of text. */
+  body: '#3B4F60',
+  /** Labels and other secondary text. */
+  slate: '#566878',
+  faint: '#8496A5',
+  outline: '#A9B8C5',
+  line: '#DCE5EC',
+  frost: '#EDF3F8',
+  frostPressed: '#DCE7F0',
+  woods: '#DDE9E6',
   white: '#FFFFFF',
-  black: '#000000',
-  blue: '#007AFF',
-  green: '#34C759',
-  orange: '#FF9500',
-  red: '#FF3B30',
-  /** The route being recorded or viewed. */
-  route: '#FF6B35',
-  /** A past route laid over the map. */
-  overlay: '#4A90D9',
+  red: '#CF2F2B',
+  green: '#2E8B57',
+  scrim: 'rgba(19, 41, 61, 0.34)',
+  /** Drawn around the finger tap in the introduction. */
+  tapRing: 'rgba(255, 255, 255, 0.45)',
 } as const;
+
+/** National Park, for titles, buttons and figures. Everything else uses the system font. */
+export const fonts = {
+  bold: 'NationalPark-Bold',
+  extraBold: 'NationalPark-ExtraBold',
+} as const;
+
+export const shadows = {
+  /** Buttons and other small things over the map. */
+  floating: '0 1px 2px rgba(19, 41, 61, 0.10), 0 6px 18px rgba(19, 41, 61, 0.14)',
+  callout: '0 8px 28px rgba(19, 41, 61, 0.28)',
+  sheet: '0 -4px 24px rgba(19, 41, 61, 0.14)',
+} as const;
+
+export const SHEET_RADIUS = 22;
+/** Space between the edge of the screen and what floats over the map. */
+export const SCREEN_MARGIN = 16;

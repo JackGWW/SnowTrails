@@ -7,6 +7,8 @@ const parser = new XMLParser({
   ignoreAttributes: false,
   attributeNamePrefix: '',
   parseAttributeValue: false,
+  // Otherwise "true" arrives as a boolean, and saving turns every showDistance around.
+  parseTagValue: false,
   trimValues: true,
 });
 

@@ -3,24 +3,12 @@ import Mapbox from '@rnmapbox/maps';
 import { useRecording } from '../../hooks/useRecording';
 import { colors } from '../../theme';
 import type { LatLng } from '../../types';
+import { TRAIL_LABELS_LAYER } from './TrailsLayer';
 
-type LineStyle = ComponentProps<typeof Mapbox.LineLayer>['style'];
+type LineStyle = NonNullable<ComponentProps<typeof Mapbox.LineLayer>['style']>;
 
-const solidStyle: LineStyle = {
-  lineColor: colors.route,
-  lineWidth: 4,
-  lineCap: 'round',
-  lineJoin: 'round',
-};
-
-const dashedStyle: LineStyle = {
-  lineColor: colors.overlay,
-  lineWidth: 3,
-  lineOpacity: 0.85,
-  lineCap: 'round',
-  lineJoin: 'round',
-  lineDasharray: [6, 4],
-};
+const solidStyle: LineStyle = { lineWidth: 6.5 };
+const dashedStyle: LineStyle = { lineWidth: 4, lineCap: 'butt', lineDasharray: [2.5, 1.5] };
 
 interface RouteLayerProps {
   id: string;
@@ -28,6 +16,7 @@ interface RouteLayerProps {
   style: LineStyle;
 }
 
+/** Wider than the trails, so that the user's own route stands out. */
 function RouteLayer({ id, coordinates, style }: RouteLayerProps) {
   if (coordinates.length < 2) return null;
 
@@ -43,7 +32,16 @@ function RouteLayer({ id, coordinates, style }: RouteLayerProps) {
         },
       }}
     >
-      <Mapbox.LineLayer id={`${id}-line`} style={style} />
+      <Mapbox.LineLayer
+        id={`${id}-casing`}
+        belowLayerID={TRAIL_LABELS_LAYER}
+        style={{ lineColor: colors.white, lineWidth: 11, lineCap: 'round', lineJoin: 'round' }}
+      />
+      <Mapbox.LineLayer
+        id={`${id}-line`}
+        belowLayerID={TRAIL_LABELS_LAYER}
+        style={{ lineColor: colors.blue, lineCap: 'round', lineJoin: 'round', ...style }}
+      />
     </Mapbox.ShapeSource>
   );
 }

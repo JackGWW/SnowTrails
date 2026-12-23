@@ -5,8 +5,8 @@ import { colors } from '../../theme';
 export default function LoadingOverlay() {
   return (
     <View style={styles.container} accessibilityRole="progressbar">
-      <ActivityIndicator size="large" color={colors.white} />
-      <Text style={styles.text}>Loading map...</Text>
+      <ActivityIndicator size="large" color={colors.blue} />
+      <Text style={styles.text}>Loading map</Text>
     </View>
   );
 }
@@ -17,10 +17,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 16,
-    backgroundColor: 'rgba(46, 58, 82, 0.75)',
+    backgroundColor: colors.frost,
   },
   text: {
-    color: colors.white,
+    color: colors.slate,
     fontSize: 16,
     fontWeight: '500',
   },

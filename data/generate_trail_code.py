@@ -1,5 +1,5 @@
 """Read Trails.gpx (v1 schema with the snowtrails st: namespace) and emit
-all_trails.json + all_markers.json for the mobile app.
+all_trails.json, steep_chevrons.json and trail_labels.json for the mobile app.
 
 Schema:
   <trk>
@@ -17,13 +17,17 @@ Schema:
     <sym>Circle|Square|Diamond</sym>
     <extensions><st:trailId>slug</st:trailId></extensions>
   </wpt>
+
+The waypoints are the paper map's difficulty marks. The app doesn't use them: it shows where trails
+are steep instead, which steepness.py works out from the ground heights.
 """
 
 import json
 import os
 
 import gpxpy
-from trail_stats import Elevations, densify, describe, trail_stats
+from steepness import chevrons, steep_sections
+from trail_stats import Elevations, densify, resample, smooth, trail_stats
 
 GPX_FILEPATH = os.environ.get(
     "SNOWTRAILS_GPX", os.path.join(os.path.dirname(__file__), "Trails.gpx")
@@ -31,6 +35,12 @@ GPX_FILEPATH = os.environ.get(
 JSON_OUTPUT_DIR = os.path.join(os.path.dirname(__file__), "json")
 
 ST_NS = "{https://snowtrails.app/gpx/v1}"
+
+PROFILE_POINTS = 60
+
+# Names follow a smoothed copy of each trail, because text can't bend around tight switchbacks.
+LABEL_SPACING_M = 15
+LABEL_SMOOTHING_POINTS = 8
 
 
 def get_ext(extensions, tag):
@@ -64,26 +74,44 @@ def parse_track(track):
     }
 
 
-def parse_waypoint(wpt):
-    trail_id = get_ext(wpt.extensions, "trailId")
-    if not trail_id:
-        raise ValueError(f"waypoint at ({wpt.latitude}, {wpt.longitude}) missing st:trailId")
+def lat_lons(trail):
+    return [(p.latitude, p.longitude) for p in trail["segment"].points]
+
+
+def add_ground(trail, elevations):
+    """Add points and heights along the ground, going uphill whichever way the trail was drawn."""
+    points = densify(lat_lons(trail))
+    heights = elevations.for_points(points)
+    if heights[-1] < heights[0]:
+        points.reverse()
+        heights.reverse()
+    # Ski trails are left out, because the marks are for people on snowshoes.
+    sections = [] if trail["isDotted"] else steep_sections(points, heights)
+    return {**trail, "points": points, "heights": heights, "steepSections": sections}
+
+
+def trail_details(trail):
+    """Length and climb, going up the hill."""
+    if not trail["showDistance"]:
+        return None
+    points, heights = trail["points"], trail["heights"]
+    stats = trail_stats(points, heights)
     return {
-        "trailId": trail_id,
-        "symbol": (wpt.symbol or "").strip(),
-        "latitude": wpt.latitude,
-        "longitude": wpt.longitude,
+        "length": round(stats["distance"]),
+        "climb": round(stats["gain"]),
+        "descent": round(stats["descent"]),
     }
 
 
-def trail_description(trail, elevations):
-    if not trail["showDistance"]:
-        return ""
-    points = densify([(p.latitude, p.longitude) for p in trail["segment"].points])
-    return describe(trail_stats(points, elevations.for_points(points)))
+def trail_profile(trail):
+    """Evenly spaced heights, going up the hill."""
+    if trail["isDotted"]:
+        return None
+    samples = resample(trail["points"], trail["heights"], PROFILE_POINTS)
+    return [round(height, 1) for _, height in samples]
 
 
-def trails_geojson(trails, elevations):
+def trails_geojson(trails):
     features = []
     for trail in trails:
         coords = [[p.longitude, p.latitude] for p in trail["segment"].points]
@@ -93,30 +121,65 @@ def trails_geojson(trails, elevations):
             "properties": {
                 "id": trail["id"],
                 "trailName": trail["name"],
-                "trailDescription": trail_description(trail, elevations),
                 "color": trail["color"],
                 "isDotted": trail["isDotted"],
+                "steepSections": [
+                    {
+                        "start": round(section["start"], 4),
+                        "end": round(section["end"], 4),
+                        "length": round(section["length"]),
+                        "grade": section["grade"],
+                        "isVerySteep": section["isVerySteep"],
+                        "isDrop": section["isDrop"],
+                    }
+                    for section in trail["steepSections"]
+                ],
+                "details": trail_details(trail),
+                "profile": trail_profile(trail),
             },
         })
     return {"type": "FeatureCollection", "features": features}
 
 
-def markers_geojson(waypoints, trails_by_id):
+def chevrons_geojson(trails):
+    """Marks along every steep section, each pointing uphill."""
     features = []
-    for w in waypoints:
-        trail = trails_by_id.get(w["trailId"])
-        if not trail:
-            print(f"  [WARN] marker references unknown trailId {w['trailId']!r} — skipping")
+    for trail in trails:
+        for section in trail["steepSections"]:
+            for (lat, lon), direction, rank in chevrons(section):
+                features.append({
+                    "type": "Feature",
+                    "geometry": {"type": "Point", "coordinates": [round(lon, 6), round(lat, 6)]},
+                    "properties": {
+                        "trailId": trail["id"],
+                        "bearing": round(direction),
+                        "rank": rank,
+                        "isVerySteep": section["isVerySteep"],
+                    },
+                })
+    return {"type": "FeatureCollection", "features": features}
+
+
+def labels_geojson(trails):
+    features = []
+    for trail in trails:
+        # Short links are named after where they go ("To River"), which only adds clutter.
+        if trail["isDotted"] or trail["name"].startswith("To "):
             continue
-        marker_id = str(w["latitude"] + w["longitude"]).split(".")[1][-6:]
+        points = lat_lons(trail)
+        length = trail_stats(points, [0] * len(points))["distance"]
+        count = max(2, round(length / LABEL_SPACING_M) + 1)
+        line = [point for point, _ in resample(points, [0] * len(points), count)]
         features.append({
             "type": "Feature",
-            "geometry": {"type": "Point", "coordinates": [w["longitude"], w["latitude"]]},
-            "properties": {
-                "id": marker_id,
-                "trailName": trail["name"],
-                "iconType": w["symbol"],
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [round(lon, 6), round(lat, 6)]
+                    for lat, lon in smooth(line, LABEL_SMOOTHING_POINTS)
+                ],
             },
+            "properties": {"id": trail["id"], "trailName": trail["name"]},
         })
     return {"type": "FeatureCollection", "features": features}
 
@@ -139,16 +202,17 @@ def main():
     trails = [parse_track(t) for t in gpx.tracks]
     for t in trails:
         print(f"  {t['name']} ({t['color']}) [{t['id']}]")
-    trails_by_id = {t["id"]: t for t in trails}
 
-    print("\n### PARSING MARKERS ###")
-    waypoints = [parse_waypoint(w) for w in gpx.waypoints]
-    for w in waypoints:
-        print(f"  {w['trailId']} - {w['symbol']}")
+    print("\n### MEASURING ###")
+    elevations = Elevations()
+    trails = [add_ground(t, elevations) for t in trails]
+    sections = [section for t in trails for section in t["steepSections"]]
+    print(f"  {len(sections)} steep sections, {sum(s['length'] for s in sections):.0f} m in total")
 
     print("\n### GENERATING GEOJSON ###")
-    write_json_file(trails_geojson(trails, Elevations()), "all_trails.json")
-    write_json_file(markers_geojson(waypoints, trails_by_id), "all_markers.json")
+    write_json_file(trails_geojson(trails), "all_trails.json")
+    write_json_file(chevrons_geojson(trails), "steep_chevrons.json")
+    write_json_file(labels_geojson(trails), "trail_labels.json")
     print("\nDone!")
 
 

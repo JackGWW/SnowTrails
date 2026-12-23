@@ -6,6 +6,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import * as Sentry from '@sentry/react-native';
 import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
 import { PostHogProvider } from 'posthog-react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
@@ -50,25 +51,21 @@ function TabNavigator() {
             <Ionicons name={focused ? icon : `${icon}-outline`} size={size} color={color} />
           );
         },
-        tabBarActiveTintColor: colors.ink,
-        tabBarInactiveTintColor: colors.muted,
+        tabBarActiveTintColor: colors.blue,
+        tabBarInactiveTintColor: colors.slate,
         tabBarStyle: {
           backgroundColor: colors.white,
           borderTopWidth: 1,
-          borderTopColor: colors.border,
-          paddingBottom: insets.bottom + 8,
-          paddingTop: 8,
+          borderTopColor: colors.line,
+          paddingBottom: insets.bottom + 3,
+          paddingTop: 3,
           height: 60 + insets.bottom,
-          shadowColor: colors.black,
-          shadowOffset: { width: 0, height: -2 },
-          shadowOpacity: 0.05,
-          shadowRadius: 8,
-          elevation: 8,
+          // The panels above it have a shadow of their own.
+          elevation: 0,
         },
         tabBarLabelStyle: {
-          fontSize: 11,
+          fontSize: 12,
           fontWeight: '600',
-          letterSpacing: 0.2,
         },
         headerShown: false,
       })}
@@ -76,12 +73,12 @@ function TabNavigator() {
       <Tab.Screen
         name='GPS'
         component={LiveMap}
-        options={{ tabBarLabel: 'Live Map' }}
+        options={{ tabBarLabel: 'Live map' }}
       />
       <Tab.Screen
         name='Map'
         component={StaticMap}
-        options={{ tabBarLabel: 'Trail Map' }}
+        options={{ tabBarLabel: 'Trail map' }}
       />
     </Tab.Navigator>
   );
@@ -156,6 +153,7 @@ function App() {
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
         <KeyboardProvider>
+          <StatusBar style={isIntroVisible ? 'light' : 'dark'} />
           <TouchTracking>
             {isIntroVisible ? <IntroSlider onDone={handleIntroDone} /> : <Navigation />}
           </TouchTracking>

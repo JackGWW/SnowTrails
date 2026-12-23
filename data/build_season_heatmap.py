@@ -27,7 +27,7 @@ MIN_STEP_M = 8.0  # drop trkpts closer than this within a single segment
 
 DATA_DIR = Path(__file__).resolve().parent
 TRAIL_JSON = DATA_DIR / "json" / "all_trails.json"
-MARKER_JSON = DATA_DIR / "json" / "all_markers.json"
+LABEL_JSON = DATA_DIR / "json" / "trail_labels.json"
 OUTPUT_DIR = DATA_DIR / "heatmap"
 DEFAULT_SEASON_GPX = DATA_DIR / "recordings" / "season_2025-2026.gpx"
 INITIAL_ZOOM = 13.5  # ~1 above the natural fitBounds zoom for the trail bbox
@@ -196,7 +196,7 @@ HTML_TEMPLATE = r"""<!doctype html>
   <script src="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.js"></script>
   <script>
     const TRAILS = __TRAILS_JSON__;
-    const MARKERS = __MARKERS_JSON__;
+    const LABELS = __LABELS_JSON__;
     const HEAT = __HEAT_JSON__;
     const STYLES = {
       satellite: 'mapbox://styles/mapbox/satellite-streets-v12',
@@ -219,8 +219,8 @@ HTML_TEMPLATE = r"""<!doctype html>
       if (!map.getSource('trails')) {
         map.addSource('trails', { type: 'geojson', data: TRAILS });
       }
-      if (!map.getSource('markers')) {
-        map.addSource('markers', { type: 'geojson', data: MARKERS });
+      if (!map.getSource('labels')) {
+        map.addSource('labels', { type: 'geojson', data: LABELS });
       }
       if (!map.getSource('heat')) {
         map.addSource('heat', { type: 'geojson', data: HEAT });
@@ -312,8 +312,9 @@ HTML_TEMPLATE = r"""<!doctype html>
         map.addLayer({
           id: 'trails-labels',
           type: 'symbol',
-          source: 'markers',
+          source: 'labels',
           layout: {
+            'symbol-placement': 'line-center',
             'text-field': ['get', 'trailName'],
             'text-font': ['Open Sans Bold', 'Arial Unicode MS Bold'],
             'text-size': ['interpolate', ['linear'], ['zoom'], 13, 10, 16, 13, 18, 16],
@@ -380,7 +381,7 @@ def render(
     season_label: str,
     stats: dict,
     trails: dict,
-    markers: dict,
+    labels: dict,
     heat: dict,
     center: list[float],
     weights: tuple[int, int, int],
@@ -398,7 +399,7 @@ def render(
         .replace("__W_MID__", str(w_mid))
         .replace("__W_HIGH__", str(w_high))
         .replace("__TRAILS_JSON__", json.dumps(trails, separators=(",", ":")))
-        .replace("__MARKERS_JSON__", json.dumps(markers, separators=(",", ":")))
+        .replace("__LABELS_JSON__", json.dumps(labels, separators=(",", ":")))
         .replace("__HEAT_JSON__", json.dumps(heat, separators=(",", ":")))
     )
 
@@ -432,7 +433,7 @@ def main() -> None:
 
     heat_geojson = grid_to_geojson(grid)
     trails_geojson = json.loads(TRAIL_JSON.read_text())
-    markers_geojson = json.loads(MARKER_JSON.read_text())
+    labels_geojson = json.loads(LABEL_JSON.read_text())
     center = trails_center(trails_geojson)
     print(f"  initial view: center {center} · zoom {INITIAL_ZOOM}")
 
@@ -442,7 +443,7 @@ def main() -> None:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     out_path = OUTPUT_DIR / f"season-{slug}.html"
     out_path.write_text(
-        render(season_label, stats, trails_geojson, markers_geojson, heat_geojson, center, weights)
+        render(season_label, stats, trails_geojson, labels_geojson, heat_geojson, center, weights)
     )
     print(f"Wrote {out_path.relative_to(DATA_DIR.parent)} ({out_path.stat().st_size / 1024:.0f} KB)")
 

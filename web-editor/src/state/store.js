@@ -2,19 +2,19 @@ import { create } from 'zustand';
 import { parseMaster, parseRecording, serializeMaster, slugify } from '../lib/gpx.js';
 import * as api from '../lib/api.js';
 
-// Curated palette — keep these in sync with the colors used by the mobile app's TrailsLayer.
+// The colours used in Trails.gpx. The app draws each trail in the colour it has there.
 export const PALETTE = [
-  '#388E3C', // green
-  '#2962FF', // blue
-  '#D50000', // red
-  '#FF9100', // orange
-  '#FFEA00', // yellow
-  '#FF00FF', // magenta
-  '#212121', // black
-  '#989898', // grey
-  '#696969', // dark grey
-  '#0CE1F1', // light blue
-  '#9400D3', // purple
+  '#2E8B57', // green
+  '#2B63D9', // blue
+  '#D13030', // red
+  '#EE7A12', // orange
+  '#F2B90C', // yellow
+  '#D63FB0', // magenta
+  '#33404D', // black
+  '#8A96A1', // grey
+  '#7A8794', // dark grey
+  '#18A9C2', // light blue
+  '#7E3FC0', // purple
 ];
 
 export const SYMBOLS = ['Circle', 'Square', 'Diamond'];

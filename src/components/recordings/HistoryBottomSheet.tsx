@@ -4,13 +4,10 @@ import {
   Text,
   StyleSheet,
   FlatList,
-  TouchableOpacity,
   Dimensions,
-  Pressable,
   Alert,
 } from 'react-native';
 import Ionicons from '@react-native-vector-icons/ionicons/static';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureHandlerRootView, GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   useSharedValue,
@@ -20,19 +17,20 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { colors } from '../../theme';
+import { colors, fonts, SHEET_RADIUS, shadows } from '../../theme';
 import type { HistoryViewMode, Recording, RecordingSummary } from '../../types';
 import { formatRecordingDate } from '../../utils/formatters';
-import { StatsSummary } from '../map';
+import { getHeights } from '../../utils/routeShape';
+import { Button, ElevationChart, IconButton, SheetHeader, StatsRow } from '../ui';
 import RecordingListItem from './RecordingListItem';
+import { toStats } from './recordingStats';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
-// Height constants based on component measurements
-const DETAIL_HEADER_HEIGHT = 52; // paddingTop (8) + iconButton height (36) + paddingBottom (8)
-const DETAIL_STATS_HEIGHT = 60; // Approximate height of compact stats
+// Used until the details have been measured.
+const ESTIMATED_DETAIL_HEIGHT = 300;
 const SHEET_PADDING_TOP = 8;
-const SHEET_PADDING_BOTTOM = 5; // The tab bar below the sheet already covers the safe area
+const LIST_SCREEN_FRACTION = 0.62;
 
 // Timing config for smooth animations without bounce
 const TIMING_CONFIG = {
@@ -54,6 +52,7 @@ interface Props {
   onBackToList: () => void;
   onDelete: (id: string) => void;
   onAddAsOverlay: (recording: Recording) => void;
+  onDetailHeightChange: (height: number) => void;
 }
 
 function HistoryBottomSheet({
@@ -66,15 +65,14 @@ function HistoryBottomSheet({
   onBackToList,
   onDelete,
   onAddAsOverlay,
+  onDetailHeightChange,
 }: Props) {
-  const insets = useSafeAreaInsets();
-  const [detailContentHeight, setDetailContentHeight] = useState(
-    DETAIL_HEADER_HEIGHT + DETAIL_STATS_HEIGHT
-  );
+  const [detailContentHeight, setDetailContentHeight] = useState(ESTIMATED_DETAIL_HEIGHT);
+  const heights = selectedRecording && getHeights(selectedRecording.coordinates);
 
   // Sheet heights
-  const LIST_HEIGHT = SCREEN_HEIGHT * 0.5;
-  const DETAIL_HEIGHT = SHEET_PADDING_TOP + detailContentHeight + SHEET_PADDING_BOTTOM;
+  const LIST_HEIGHT = SCREEN_HEIGHT * LIST_SCREEN_FRACTION;
+  const DETAIL_HEIGHT = SHEET_PADDING_TOP + detailContentHeight;
 
   // Keeps showing the last content while the sheet slides out, then becomes hidden.
   const [displayMode, setDisplayMode] = useState(viewMode);
@@ -205,21 +203,7 @@ function HistoryBottomSheet({
             <GestureDetector gesture={panGesture}>
               <View style={styles.header}>
                 <View style={styles.dragHandle} />
-                <View style={styles.headerContent}>
-                  <Pressable
-                    onPress={onClose}
-                    accessibilityRole="button"
-                    accessibilityLabel="Close"
-                    style={({ pressed }) => [
-                      styles.iconButton,
-                      pressed && styles.iconButtonPressed,
-                    ]}
-                  >
-                    <Ionicons name="close" size={24} color={colors.ink} />
-                  </Pressable>
-                  <Text style={styles.title}>Recording History</Text>
-                  <View style={styles.headerSpacer} />
-                </View>
+                <SheetHeader title="History" onClose={onClose} />
               </View>
             </GestureDetector>
 
@@ -233,24 +217,21 @@ function HistoryBottomSheet({
                   onDelete={handleDelete}
                 />
               )}
-              contentContainerStyle={[
-                styles.listContent,
-                recordings.length === 0 && styles.emptyList,
-              ]}
+              contentContainerStyle={recordings.length === 0 && styles.emptyList}
               style={styles.list}
-              showsVerticalScrollIndicator={true}
+              ItemSeparatorComponent={Separator}
               ListEmptyComponent={
                 <View style={styles.emptyState}>
-                  <Ionicons name="time-outline" size={36} color={colors.faint} />
+                  <Ionicons name="footsteps-outline" size={40} color={colors.faint} />
                   <Text style={styles.emptyTitle}>
                     {isImporting ? 'Loading your recordings' : 'No recordings yet'}
                   </Text>
                   <Text style={styles.emptyText}>
-                    {isImporting ? 'This can take a moment.' : 'Save a recording to see it here.'}
+                    {isImporting ? 'This can take a moment.' : 'Record a route and it will appear here.'}
                   </Text>
                 </View>
               }
-              ListFooterComponent={<View style={{ height: insets.bottom + 16 }} />}
+              ListFooterComponent={<View style={styles.footer} />}
             />
           </View>
         )}
@@ -267,47 +248,42 @@ function HistoryBottomSheet({
               if (height > 0 && Math.abs(height - detailContentHeight) > 1) {
                 setDetailContentHeight(height);
               }
+              onDetailHeightChange(height + SHEET_PADDING_TOP);
             }}
           >
             <View style={styles.detailHeader}>
-              <TouchableOpacity
-                onPress={onBackToList}
-                style={styles.iconButton}
-                accessibilityRole="button"
-                accessibilityLabel="Back to history"
-              >
-                <Ionicons name="chevron-back" size={24} color={colors.ink} />
-              </TouchableOpacity>
-              <View style={styles.headerTitleContainer}>
-                <Text style={styles.headerName} numberOfLines={1}>
+              <IconButton icon="chevron-back" label="Back to history" onPress={onBackToList} />
+              <View style={styles.detailTitle}>
+                <Text style={styles.detailName} numberOfLines={1} accessibilityRole="header">
                   {selectedRecording.name}
                 </Text>
-                <Text style={styles.headerDate}>
-                  {formatRecordingDate(selectedRecording.date)}
-                </Text>
+                <Text style={styles.detailDate}>{formatRecordingDate(selectedRecording.date)}</Text>
               </View>
-              <TouchableOpacity
-                onPress={() => onAddAsOverlay(selectedRecording)}
-                style={styles.overlayButton}
-                accessibilityRole="button"
-                accessibilityLabel="Show on map"
-              >
-                <Ionicons name="layers-outline" size={18} color={colors.overlay} />
-              </TouchableOpacity>
             </View>
 
-            <View style={styles.statsContent}>
-              <StatsSummary
-                {...selectedRecording.stats}
-                compact
+            <StatsRow stats={toStats(selectedRecording.stats)} />
+            {heights && (
+              <ElevationChart
+                heights={heights}
+                color={colors.blue}
+                startLabel="Start"
+                endLabel="End"
               />
-            </View>
+            )}
+            <Button
+              label="Show on live map"
+              icon="layers-outline"
+              variant="secondary"
+              onPress={() => onAddAsOverlay(selectedRecording)}
+            />
           </Animated.View>
         )}
       </Animated.View>
     </GestureHandlerRootView>
   );
 }
+
+const Separator = () => <View style={styles.separator} />;
 
 const styles = StyleSheet.create({
   gestureRoot: {
@@ -320,124 +296,79 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     backgroundColor: colors.white,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    paddingTop: 8,
-    shadowColor: colors.black,
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 12,
-    elevation: 10,
+    borderTopLeftRadius: SHEET_RADIUS,
+    borderTopRightRadius: SHEET_RADIUS,
+    paddingTop: SHEET_PADDING_TOP,
+    boxShadow: shadows.sheet,
   },
   contentContainer: {
     flex: 1,
   },
   header: {
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    paddingHorizontal: 20,
+    paddingBottom: 8,
   },
   dragHandle: {
     width: 36,
     height: 5,
-    borderRadius: 2.5,
-    backgroundColor: colors.faint,
+    marginBottom: 6,
     alignSelf: 'center',
-    marginTop: 4,
-    marginBottom: 8,
-  },
-  headerContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-  },
-  iconButton: {
-    height: 36,
-    width: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.fill,
-  },
-  iconButtonPressed: {
-    backgroundColor: colors.border,
-    transform: [{ scale: 0.95 }],
-  },
-  headerSpacer: {
-    width: 36,
-  },
-  title: {
-    flex: 1,
-    textAlign: 'center',
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.ink,
+    borderRadius: 2.5,
+    backgroundColor: colors.line,
   },
   list: {
     flex: 1,
   },
-  listContent: {
-    paddingHorizontal: 8,
-    paddingTop: 4,
+  separator: {
+    height: 1,
+    marginHorizontal: 20,
+    backgroundColor: colors.line,
+  },
+  footer: {
+    height: 16,
   },
   emptyList: {
     flexGrow: 1,
     justifyContent: 'center',
   },
   emptyState: {
+    padding: 32,
     alignItems: 'center',
-    paddingHorizontal: 24,
-    paddingVertical: 32,
   },
   emptyTitle: {
     marginTop: 12,
-    fontSize: 18,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
+    fontSize: 20,
     color: colors.ink,
   },
   emptyText: {
-    marginTop: 6,
-    fontSize: 14,
-    color: colors.muted,
+    marginTop: 4,
+    fontSize: 16,
+    color: colors.slate,
     textAlign: 'center',
   },
-  // Detail styles
   detailContainer: {
-    // Remove flex: 1 to let content determine height naturally
+    paddingTop: 10,
+    paddingHorizontal: 20,
+    paddingBottom: 16,
+    gap: 14,
   },
   detailHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 8,
+    gap: 12,
   },
-  statsContent: {
-    paddingVertical: 12,
-    paddingHorizontal: 12,
-  },
-  headerTitleContainer: {
+  detailTitle: {
     flex: 1,
-    alignItems: 'center',
-    paddingHorizontal: 8,
   },
-  headerName: {
-    fontSize: 16,
-    fontWeight: '700',
+  detailName: {
+    fontFamily: fonts.bold,
+    fontSize: 23,
     color: colors.ink,
   },
-  headerDate: {
-    marginTop: 2,
-    fontSize: 12,
-    color: colors.muted,
-  },
-  overlayButton: {
-    height: 36,
-    width: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#E8F1FA',
+  detailDate: {
+    fontSize: 14,
+    color: colors.slate,
   },
 });
 

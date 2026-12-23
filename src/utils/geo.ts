@@ -36,7 +36,11 @@ export interface Bounds {
   southWest: [number, number];
 }
 
-export function getBoundsFromCoordinates(coordinates: LatLng[]): Bounds | null {
+/** The bounds can be made to cover a minimum distance, so that short routes aren't blown up. */
+export function getBoundsFromCoordinates(
+  coordinates: LatLng[],
+  minSpanMeters = 0
+): Bounds | null {
   if (coordinates.length === 0) return null;
 
   let minLat = Infinity;
@@ -49,5 +53,12 @@ export function getBoundsFromCoordinates(coordinates: LatLng[]): Bounds | null {
     minLon = Math.min(minLon, longitude);
     maxLon = Math.max(maxLon, longitude);
   }
-  return { northEast: [maxLon, maxLat], southWest: [minLon, minLat] };
+  const minLatSpan = minSpanMeters / METERS_PER_DEGREE;
+  const extraLat = Math.max(0, minLatSpan - (maxLat - minLat)) / 2;
+  const extraLon =
+    Math.max(0, minLatSpan / Math.cos(toRadians(minLat)) - (maxLon - minLon)) / 2;
+  return {
+    northEast: [maxLon + extraLon, maxLat + extraLat],
+    southWest: [minLon - extraLon, minLat - extraLat],
+  };
 }

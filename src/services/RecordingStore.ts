@@ -1,5 +1,5 @@
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
-import type { Coordinate, Recording, RecordingSession, RecordingSummary } from '../types';
+import type { Coordinate, LatLng, Recording, RecordingSession, RecordingSummary } from '../types';
 
 /**
  * Recordings live in one table whether they are in progress or saved, and each GPS point is a row
@@ -35,6 +35,8 @@ const MIGRATIONS = [
 
 /** Each call to SQLite is slow, and importing old recordings adds thousands of points at once. */
 const POINTS_PER_INSERT = 200;
+
+const PREVIEW_POINTS = 80;
 
 interface RecordingRow {
   id: string;
@@ -99,6 +101,20 @@ export class RecordingStore {
       id
     );
     return row && { ...toSummary(row), coordinates: await this.getPoints(id) };
+  }
+
+  /** A route thinned out to roughly PREVIEW_POINTS points, always including both ends. */
+  getRoutePreview(id: string): Promise<LatLng[]> {
+    return this.db.getAllAsync<LatLng>(
+      `WITH route AS (
+         SELECT MAX(seq) AS last FROM points WHERE recording_id = ?
+       )
+       SELECT latitude, longitude FROM points, route
+       WHERE recording_id = ? AND (seq % MAX(1, last / ${PREVIEW_POINTS}) = 0 OR seq = last)
+       ORDER BY seq`,
+      id,
+      id
+    );
   }
 
   /** Removes a recording and its route, whether or not it was saved. */

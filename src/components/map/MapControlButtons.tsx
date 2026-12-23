@@ -1,109 +1,124 @@
-import { View, TouchableHighlight, Text, StyleSheet, Animated } from 'react-native';
+import type { ReactNode } from 'react';
+import { Pressable, StyleSheet, Text } from 'react-native';
 import Ionicons from '@react-native-vector-icons/ionicons/static';
-import { colors } from '../../theme';
+import Animated, { LinearTransition } from 'react-native-reanimated';
+import { colors, fonts, SCREEN_MARGIN, shadows } from '../../theme';
 import type { LocationMode } from '../../types';
+
+const LOCATION_ICONS = {
+  off: 'navigate-outline',
+  follow: 'navigate',
+  compass: 'compass',
+} as const;
+
+const MOVE_MS = 280;
 
 interface Props {
   is3DMode: boolean;
   locationMode: LocationMode;
   onToggle3D: () => void;
   onCycleLocation: () => void;
-  onOpenHistory: () => void;
-  translateY: Animated.AnimatedInterpolation<number>;
+  /** Left out when History has its own button elsewhere on the screen. */
+  onOpenHistory?: () => void;
+  onOpenKey: () => void;
+  /** Height of whatever is along the bottom of the map. */
+  bottomOffset: number;
 }
 
-/**
- * Map control buttons - history, 3D toggle, location mode.
- */
-function MapControlButtons({
+/** Buttons for how the map is shown. They move to stay above the panel at the bottom. */
+export default function MapControlButtons({
   is3DMode,
   locationMode,
   onToggle3D,
   onCycleLocation,
   onOpenHistory,
-  translateY,
+  onOpenKey,
+  bottomOffset,
 }: Props) {
-  const getLocationIcon = () => {
-    switch (locationMode) {
-      case 'follow':
-        return 'navigate';
-      case 'compass':
-        return 'compass';
-      default:
-        return 'navigate-outline';
-    }
-  };
-
-  const locationIconColor = locationMode === 'off' ? colors.ink : colors.blue;
-
   return (
-    <Animated.View style={[styles.container, { bottom: 24, transform: [{ translateY }] }]}>
-      {/* History button */}
-      <TouchableHighlight
-        style={styles.button}
-        activeOpacity={0.7}
-        underlayColor="#F0F0F0"
-        onPress={onOpenHistory}
-        accessibilityRole="button"
-        accessibilityLabel="Recording history"
-      >
-        <Ionicons name="analytics-outline" size={24} color={colors.ink} />
-      </TouchableHighlight>
-
-      {/* 3D toggle button */}
-      <TouchableHighlight
-        style={styles.button}
-        activeOpacity={0.7}
-        underlayColor="#F0F0F0"
+    <Animated.View
+      style={[styles.container, { bottom: bottomOffset + SCREEN_MARGIN }]}
+      layout={LinearTransition.duration(MOVE_MS)}
+    >
+      {onOpenHistory && (
+        <ControlButton label="History" onPress={onOpenHistory} hasDivider>
+          <Ionicons name="time-outline" size={24} color={colors.ink} />
+        </ControlButton>
+      )}
+      <ControlButton label="Map key" onPress={onOpenKey} hasDivider>
+        <Ionicons name="information-circle-outline" size={26} color={colors.ink} />
+      </ControlButton>
+      <ControlButton
+        label={is3DMode ? 'Show map in 2D' : 'Show map in 3D'}
         onPress={onToggle3D}
-        accessibilityRole="button"
-        accessibilityLabel={is3DMode ? 'Show map in 2D' : 'Show map in 3D'}
+        hasDivider
       >
-        <View style={styles.terrainButton}>
-          <Text style={styles.terrainText}>{is3DMode ? '2D' : '3D'}</Text>
-        </View>
-      </TouchableHighlight>
-
-      {/* Location button */}
-      <TouchableHighlight
-        style={styles.button}
-        activeOpacity={0.7}
-        underlayColor="#F0F0F0"
-        onPress={onCycleLocation}
-        accessibilityRole="button"
-        accessibilityLabel="Follow my location"
-      >
-        <Ionicons name={getLocationIcon()} size={24} color={locationIconColor} />
-      </TouchableHighlight>
+        <Text style={styles.text} maxFontSizeMultiplier={1.2}>
+          {is3DMode ? '2D' : '3D'}
+        </Text>
+      </ControlButton>
+      <ControlButton label="Follow my location" onPress={onCycleLocation}>
+        <Ionicons
+          name={LOCATION_ICONS[locationMode]}
+          size={23}
+          color={locationMode === 'off' ? colors.ink : colors.blue}
+        />
+      </ControlButton>
     </Animated.View>
+  );
+}
+
+interface ControlButtonProps {
+  label: string;
+  onPress: () => void;
+  hasDivider?: boolean;
+  children: ReactNode;
+}
+
+export function ControlButton({ label, onPress, hasDivider = false, children }: ControlButtonProps) {
+  return (
+    <Pressable
+      style={({ pressed }) => [
+        styles.button,
+        hasDivider && styles.divider,
+        pressed && styles.pressed,
+      ]}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+    >
+      {children}
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     position: 'absolute',
-    right: 16,
-    gap: 12,
+    right: SCREEN_MARGIN,
+    borderRadius: 12,
+    backgroundColor: colors.white,
+    boxShadow: shadows.floating,
   },
   button: {
-    height: 48,
     width: 48,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.white,
-  },
-  terrainButton: {
+    height: 50,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  terrainText: {
-    fontSize: 14,
-    fontWeight: '700',
+  divider: {
+    borderBottomWidth: 1,
+    borderBottomColor: colors.line,
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
+  },
+  pressed: {
+    backgroundColor: colors.frost,
+  },
+  text: {
+    fontFamily: fonts.bold,
+    fontSize: 16,
     color: colors.ink,
-    letterSpacing: 0.3,
   },
 });
-
-export default MapControlButtons;
-

@@ -126,3 +126,20 @@ test('overlapping writes are applied one at a time', async () => {
   await Promise.all([1, 2, 3, 4].map((n) => store.importRecording(saved(`r${n}`, n))));
   expect(await store.listRecordings()).toHaveLength(4);
 });
+
+test('thins out a long route for its preview but keeps both ends', async () => {
+  const store = await openNewStore();
+  const long = Array.from({ length: 1000 }, (_, i) => coordinateAt(i));
+  await store.importRecording({ ...saved('long', 1), coordinates: long });
+  await store.importRecording(saved('short', 2));
+
+  const preview = await store.getRoutePreview('long');
+  expect(preview.length).toBeGreaterThan(50);
+  expect(preview.length).toBeLessThan(120);
+  const { latitude, longitude } = long[999]!;
+  expect(preview[0]!.latitude).toBe(long[0]!.latitude);
+  expect(preview[preview.length - 1]).toEqual({ latitude, longitude });
+
+  expect(await store.getRoutePreview('short')).toHaveLength(2);
+  expect(await store.getRoutePreview('missing')).toEqual([]);
+});

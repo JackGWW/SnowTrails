@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Image } from 'expo-image';
 import {
   GestureDetector,
@@ -10,27 +10,39 @@ import {
 } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import Ionicons from '@react-native-vector-icons/ionicons/static';
 import { track } from '../services/telemetry';
-import { clampOffset, getFitScale } from '../utils/zoom';
+import { colors, SCREEN_MARGIN, shadows } from '../theme';
+import { clampOffset, getFillScale, getFitScale } from '../utils/zoom';
+import { ControlButton } from './map/MapControlButtons';
 
 const MAP_WIDTH = 799;
 const MAP_HEIGHT = 507;
-const INITIAL_SCALE = 1.3;
-const DOUBLE_TAP_SCALE = 3;
+const DOUBLE_TAP_ZOOM = 2.3;
 const MAX_SCALE = 8;
+const BUTTON_ZOOM = 1.6;
 
 const trackZoom = (gesture: 'pinch' | 'double-tap', zoom: number) =>
   track('trail_map_zoomed', { gesture, zoom: Math.round(zoom * 10) / 10 });
 
-/** The printed trail map, with pinch, pan and double-tap to zoom. */
+/** The printed trail map. Zoom with a pinch, a double tap or the buttons. */
 export default function StaticMap() {
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
-  const scale = useSharedValue(INITIAL_SCALE);
+  const scale = useSharedValue(1);
   const x = useSharedValue(0);
   const y = useSharedValue(0);
-  const startScale = useSharedValue(INITIAL_SCALE);
+  const startScale = useSharedValue(1);
 
   const minScale = getFitScale(MAP_WIDTH, MAP_HEIGHT, viewport.width, viewport.height);
+  const fillScale = getFillScale(MAP_WIDTH, MAP_HEIGHT, viewport.width, viewport.height);
+
+  const handleLayout = ({ nativeEvent }: LayoutChangeEvent) => {
+    const { width, height } = nativeEvent.layout;
+    setViewport({ width, height });
+    x.set(0);
+    y.set(0);
+    scale.set(getFillScale(MAP_WIDTH, MAP_HEIGHT, width, height));
+  };
 
   /** Moves and zooms, keeping the map on screen. Offsets are from the centre of the viewport. */
   const moveTo = (newX: number, newY: number, newScale: number, animated: boolean) => {
@@ -84,8 +96,8 @@ export default function StaticMap() {
     numberOfTaps: 2,
     onActivate: (event) => {
       'worklet';
-      const isZoomedIn = scale.get() > INITIAL_SCALE * 1.5;
-      const target = isZoomedIn ? INITIAL_SCALE : DOUBLE_TAP_SCALE;
+      const isZoomedIn = scale.get() > fillScale * 1.5;
+      const target = isZoomedIn ? fillScale : fillScale * DOUBLE_TAP_ZOOM;
       zoomAround(event.x, event.y, target, true);
       scheduleOnRN(trackZoom, 'double-tap', target);
     },
@@ -97,29 +109,48 @@ export default function StaticMap() {
     transform: [{ translateX: x.get() }, { translateY: y.get() }, { scale: scale.get() }],
   }));
 
+  const zoomBy = (factor: number) => {
+    const target = Math.min(MAX_SCALE, Math.max(minScale, scale.get() * factor));
+    zoomAround(viewport.width / 2, viewport.height / 2, target, true);
+  };
+
   return (
-    <GestureDetector gesture={gesture}>
-      <View
-        style={styles.container}
-        ph-no-capture // Panning and zooming would each count as a tap.
-        onLayout={({ nativeEvent }) => setViewport(nativeEvent.layout)}
-      >
-        <Animated.View style={imageStyle}>
-          <Image
-            style={styles.map}
-            source={require('../../assets/trailMap.png')}
-            // The image is larger than its layout size, so keep the detail for zooming in.
-            allowDownscaling={false}
-            accessibilityLabel="Trail map"
-          />
-        </Animated.View>
+    <View style={styles.container}>
+      <GestureDetector gesture={gesture}>
+        <View
+          style={styles.viewport}
+          ph-no-capture // Panning and zooming would each count as a tap.
+          onLayout={handleLayout}
+        >
+          <Animated.View style={imageStyle}>
+            <Image
+              style={styles.map}
+              source={require('../../assets/trailMap.png')}
+              // The image is larger than its layout size, so keep the detail for zooming in.
+              allowDownscaling={false}
+              accessibilityLabel="Trail map"
+            />
+          </Animated.View>
+        </View>
+      </GestureDetector>
+      <View style={styles.controls}>
+        <ControlButton label="Zoom in" onPress={() => zoomBy(BUTTON_ZOOM)} hasDivider>
+          <Ionicons name="add" size={26} color={colors.ink} />
+        </ControlButton>
+        <ControlButton label="Zoom out" onPress={() => zoomBy(1 / BUTTON_ZOOM)}>
+          <Ionicons name="remove" size={26} color={colors.ink} />
+        </ControlButton>
       </View>
-    </GestureDetector>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
+    flex: 1,
+    backgroundColor: colors.white,
+  },
+  viewport: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -128,5 +159,13 @@ const styles = StyleSheet.create({
   map: {
     width: MAP_WIDTH,
     height: MAP_HEIGHT,
+  },
+  controls: {
+    position: 'absolute',
+    right: SCREEN_MARGIN,
+    bottom: SCREEN_MARGIN,
+    borderRadius: 12,
+    backgroundColor: colors.white,
+    boxShadow: shadows.floating,
   },
 });

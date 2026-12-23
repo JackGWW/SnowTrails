@@ -1,0 +1,115 @@
+import type { Coordinate, LatLng } from '../types';
+import { distanceBetween, toRadians } from './geo';
+
+/** Keeps a flat walk looking flat instead of stretching every bump to the full height. */
+const MIN_PROFILE_RANGE_METERS = 40;
+/** About a pixel of a small chart or thumbnail per point is all that can be seen. */
+const PROFILE_POINTS = 60;
+
+type Point = [x: number, y: number];
+
+const toPath = (points: Point[]) =>
+  `M${points.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(' L')}`;
+
+/** An SVG path for a route, centred in a square, with `heading` pointing up. */
+export function getRoutePath(
+  route: LatLng[],
+  size: number,
+  padding: number,
+  heading: number
+): string | null {
+  const origin = route[0];
+  if (!origin || route.length < 2) return null;
+
+  const angle = toRadians(heading);
+  const lonScale = Math.cos(toRadians(origin.latitude));
+  const points = route.map(({ latitude, longitude }): Point => {
+    const east = (longitude - origin.longitude) * lonScale;
+    const north = latitude - origin.latitude;
+    return [
+      east * Math.cos(angle) - north * Math.sin(angle),
+      -(east * Math.sin(angle) + north * Math.cos(angle)),
+    ];
+  });
+
+  const xs = points.map(([x]) => x);
+  const ys = points.map(([, y]) => y);
+  const [minX, maxX, minY, maxY] = [
+    Math.min(...xs),
+    Math.max(...xs),
+    Math.min(...ys),
+    Math.max(...ys),
+  ];
+  const span = Math.max(maxX - minX, maxY - minY);
+  if (span === 0) return null;
+
+  const scale = (size - padding * 2) / span;
+  return toPath(
+    points.map(([x, y]) => [
+      (x - (minX + maxX) / 2) * scale + size / 2,
+      (y - (minY + maxY) / 2) * scale + size / 2,
+    ])
+  );
+}
+
+/** Evenly spaced heights as points on a chart, filling the given area. */
+function getProfilePoints(
+  heights: number[],
+  width: number,
+  height: number,
+  strokeWidth: number
+): Point[] {
+  const lowest = Math.min(...heights);
+  const range = Math.max(Math.max(...heights) - lowest, MIN_PROFILE_RANGE_METERS);
+  const usableHeight = height - strokeWidth * 2;
+  return heights.map((value, i) => [
+    (i * width) / (heights.length - 1),
+    height - strokeWidth - ((value - lowest) / range) * usableHeight,
+  ]);
+}
+
+/** An SVG path for evenly spaced heights, filling the given area. */
+export const getProfilePath = (...args: Parameters<typeof getProfilePoints>) =>
+  toPath(getProfilePoints(...args));
+
+/** The point on that path at `position`, from 0 at the start to 1 at the end. */
+export function getProfilePoint(
+  position: number,
+  ...args: Parameters<typeof getProfilePoints>
+): Point {
+  const points = getProfilePoints(...args);
+  const index = position * (points.length - 1);
+  const [x1, y1] = points[Math.floor(index)]!;
+  const [x2, y2] = points[Math.ceil(index)]!;
+  const t = index % 1;
+  return [x1 + (x2 - x1) * t, y1 + (y2 - y1) * t];
+}
+
+/** Heights evenly spaced along a route. Null if the phone didn't record enough of them. */
+export function getHeights(coordinates: Coordinate[], count = PROFILE_POINTS): number[] | null {
+  const points: { distance: number; height: number }[] = [];
+  let distance = 0;
+  let previous: Coordinate | null = null;
+  for (const point of coordinates) {
+    if (previous) distance += distanceBetween(previous, point);
+    previous = point;
+    if (point.altitude !== null) points.push({ distance, height: point.altitude });
+  }
+
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (!first || !last || last.distance === first.distance) return null;
+
+  const heights: number[] = [];
+  let i = 0;
+  for (let n = 0; n < count; n++) {
+    const target = first.distance + ((last.distance - first.distance) * n) / (count - 1);
+    while (i < points.length - 2 && points[i + 1]!.distance < target) i++;
+    const start = points[i]!;
+    const end = points[i + 1]!;
+    const step = end.distance - start.distance;
+    const t = step > 0 ? Math.min(1, (target - start.distance) / step) : 0;
+    heights.push(start.height + (end.height - start.height) * t);
+  }
+  return heights;
+}

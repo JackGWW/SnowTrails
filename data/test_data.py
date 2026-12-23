@@ -6,7 +6,8 @@ import unittest
 from pathlib import Path
 
 from recording_dates import is_in_range, month
-from trail_stats import Elevations, densify, describe, total_climb, trail_stats
+from steepness import bearing, chevrons, steep_sections
+from trail_stats import Elevations, densify, resample, smooth, total_climb, trail_stats
 
 POINTS = [(44.5, -80.35), (44.51, -80.35), (44.52, -80.35)]
 KNOWN_HEIGHTS = {
@@ -40,9 +41,21 @@ class TrailStats(unittest.TestCase):
         self.assertAlmostEqual(stats["distance"], 2223, delta=2)
         self.assertEqual((stats["gain"], stats["descent"]), (50, 30))
 
-    def test_describes_short_and_long_trails(self):
-        self.assertEqual(describe({"distance": 768.4, "gain": 17, "descent": 5}), "768m  -  17m↑ 5m↓")
-        self.assertEqual(describe({"distance": 1234, "gain": 0, "descent": 5}), "1.23km  -  0m↑ 5m↓")
+    def test_resamples_evenly_and_keeps_the_ends(self):
+        uneven = [(44.5, -80.35), (44.501, -80.35), (44.52, -80.35)]
+        samples = resample(uneven, [100, 110, 300], 5)
+        self.assertEqual((samples[0][1], samples[-1][1]), (100, 300))
+        for (point, _), latitude in zip(samples, (44.5, 44.505, 44.51, 44.515, 44.52)):
+            self.assertAlmostEqual(point[0], latitude, places=4)
+
+    def test_resamples_a_trail_with_repeated_points(self):
+        self.assertEqual([v for _, v in resample([POINTS[0]] * 2, [100, 100], 3)], [100] * 3)
+
+    def test_smoothing_flattens_zigzags_but_keeps_the_ends(self):
+        zigzag = [(i, i % 2) for i in range(9)]
+        smoothed = smooth(zigzag, 2)
+        self.assertEqual((smoothed[0], smoothed[-1]), (zigzag[0], zigzag[-1]))
+        self.assertLess(max(y for _, y in smoothed[2:-2]) - min(y for _, y in smoothed[2:-2]), 0.3)
 
     def test_ignores_small_rises_and_dips(self):
         self.assertEqual(total_climb([100, 101, 100, 101, 100]), 0)
@@ -56,6 +69,78 @@ class TrailStats(unittest.TestCase):
         flat = [0] * len(dense)
         self.assertAlmostEqual(trail_stats(dense, flat)["distance"], 2223, delta=2)
         self.assertGreater(len(dense), 22)
+
+
+def hill(*slopes):
+    """A line running north. Each slope is (metres, percent grade)."""
+    points, heights, distance_m, height = [], [], 0, 100
+    for length, grade in slopes:
+        for _ in range(length // 5):
+            points.append((44.5 + distance_m / 111111, -80.35))
+            heights.append(height)
+            distance_m += 5
+            height += 5 * grade / 100
+    return points, heights
+
+
+class Steepness(unittest.TestCase):
+    def test_finds_only_the_steep_part(self):
+        [section] = steep_sections(*hill((200, 5), (100, 30), (200, 5)))
+        self.assertAlmostEqual(section["start"], 0.4, delta=0.03)
+        self.assertAlmostEqual(section["end"], 0.6, delta=0.03)
+        self.assertAlmostEqual(section["length"], 100, delta=20)
+        self.assertEqual((section["grade"], section["isVerySteep"]), (30, False))
+
+    def test_marks_very_steep_sections(self):
+        [section] = steep_sections(*hill((100, 0), (100, 45), (100, 0)))
+        self.assertTrue(section["isVerySteep"])
+
+    def test_ignores_gentle_trails_and_single_bumps(self):
+        self.assertEqual(steep_sections(*hill((500, 20))), [])
+        self.assertEqual(steep_sections(*hill((100, 0), (10, 40), (100, 0))), [])
+        self.assertEqual(steep_sections(*hill((10, 40))), [])
+
+    def test_joins_sections_that_nearly_touch(self):
+        near = hill((100, 0), (60, 40), (10, 5), (60, 40), (100, 0))
+        far = hill((100, 0), (60, 40), (100, 5), (60, 40), (100, 0))
+        self.assertEqual(len(steep_sections(*near)), 1)
+        self.assertEqual(len(steep_sections(*far)), 2)
+
+    def test_length_limits_do_not_depend_on_rounding(self):
+        # The same steep part on trails of slightly different lengths, so with different steps.
+        found = set()
+        for extra_m in range(5):
+            points, heights = hill((200, 0), (30, 40), (200, 0))
+            points.append((points[-1][0] + (extra_m + 1) / 111111, -80.35))
+            heights.append(heights[-1])
+            found.add(len(steep_sections(points, heights)))
+        self.assertEqual(found, {1})
+
+    def test_measures_a_full_window_at_the_ends(self):
+        # 40% for the first 10 m only is a bump, not a steep trail.
+        self.assertEqual(steep_sections(*hill((10, 40), (200, 5))), [])
+
+    def test_does_not_join_a_climb_to_a_drop(self):
+        up, down = steep_sections(*hill((100, 40), (100, -40)))
+        self.assertLess(up["end"], down["start"])
+        self.assertEqual((up["isDrop"], down["isDrop"]), (False, True))
+
+    def test_chevrons_point_uphill_both_ways(self):
+        for grade, expected in ((40, 0), (-40, 180)):
+            [section] = steep_sections(*hill((150, grade)))
+            for _, direction, _ in chevrons(section):
+                self.assertAlmostEqual(direction, expected, delta=1)
+
+    def test_every_section_has_one_middle_chevron(self):
+        for length in (30, 60, 150, 400):
+            [section] = steep_sections(*hill((length, 40)))
+            marks = chevrons(section)
+            self.assertEqual([rank for _, _, rank in marks].count(0), 1)
+            self.assertEqual(marks[len(marks) // 2][2], 0)
+
+    def test_bearings(self):
+        self.assertAlmostEqual(bearing((44.5, -80.35), (44.5, -80.34)), 90)
+        self.assertAlmostEqual(bearing((44.5, -80.35), (44.5, -80.36)), 270)
 
 
 class Terrain(unittest.TestCase):

@@ -32,13 +32,23 @@ export function formatElevation(meters: number): string {
   return Math.round(meters).toString();
 }
 
-/** For example "Jan 5, 2026, 9:30 AM". */
-export function formatRecordingDate(timestamp: number): string {
-  return new Date(timestamp).toLocaleString('en-US', {
+/** A trail's length, in whole metres when it is under a kilometre. */
+export function formatLength(meters: number): { value: string; unit: 'm' | 'km' } {
+  return meters < 1000
+    ? { value: Math.round(meters).toString(), unit: 'm' }
+    : { value: (meters / 1000).toFixed(1), unit: 'km' };
+}
+
+/** For example "Monday, Jan 5 at 9:30 AM", or "Jan 5, 2025 at 9:30 AM" in another year. */
+export function formatRecordingDate(timestamp: number, now = Date.now()): string {
+  const date = new Date(timestamp);
+  const isThisYear = date.getFullYear() === new Date(now).getFullYear();
+  const day = date.toLocaleDateString('en-US', {
+    weekday: isThisYear ? 'long' : undefined,
     month: 'short',
     day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
+    year: isThisYear ? undefined : 'numeric',
   });
+  const time = date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  return `${day} at ${time}`;
 }
