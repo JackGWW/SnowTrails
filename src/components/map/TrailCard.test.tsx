@@ -33,15 +33,15 @@ test('shows what a trail is like and how long it is', async () => {
   expect(onClose).toHaveBeenCalledTimes(1);
 });
 
-test('leaves out the length of a trail that hides it, but not its hill', async () => {
-  await renderCard('blue-trail');
-  expect(screen.getByText(getTrail('blue-trail')!.description)).toBeTruthy();
-  expect(screen.queryByText('Length')).toBeNull();
-  expect(screen.getByText(/^Top, \d+m$/)).toBeTruthy();
+test('every snowshoe trail has a length and a hill to show', () => {
+  const snowshoeTrails = allTrails.features.filter(({ properties }) => !properties.isDotted);
+  const incomplete = snowshoeTrails.filter(({ properties: { details, profile } }) => !details || !profile);
+  expect(incomplete.map(({ properties }) => properties.id)).toEqual([]);
 });
 
-test('says that ski trails are for skiers, without a hill', async () => {
+test('says that ski trails are for skiers, without a length or a hill', async () => {
   await renderCard(allTrails.features.find(({ properties }) => properties.isDotted)!.properties.id);
   expect(screen.getByText(/for cross-country skiers/)).toBeTruthy();
+  expect(screen.queryByText('Length')).toBeNull();
   expect(screen.queryByLabelText(/^Elevation/)).toBeNull();
 });

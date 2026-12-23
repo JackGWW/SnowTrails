@@ -7,6 +7,7 @@ import {
   useMapCamera,
   useMapOpening,
   useMapStyle,
+  usePendingUploads,
   useRecording,
   useRecordingHistory,
   useUserLocation,
@@ -76,6 +77,7 @@ export default function LiveMap({ isUncovered, onReady }: Props) {
       onReady();
     },
   });
+  usePendingUploads(isUncovered);
   const history = useRecordingHistory();
   const isRecordingActive = useRecording().session !== null;
 
