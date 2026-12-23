@@ -26,8 +26,9 @@ import json
 import os
 
 import gpxpy
+from descriptions import load_descriptions, problems
 from steepness import chevrons, steep_sections
-from trail_stats import Elevations, densify, resample, smooth, trail_stats
+from trail_stats import Elevations, densify, is_hill, resample, smooth, trail_stats
 
 GPX_FILEPATH = os.environ.get(
     "SNOWTRAILS_GPX", os.path.join(os.path.dirname(__file__), "Trails.gpx")
@@ -87,15 +88,20 @@ def add_ground(trail, elevations):
         heights.reverse()
     # Ski trails are left out, because the marks are for people on snowshoes.
     sections = [] if trail["isDotted"] else steep_sections(points, heights)
-    return {**trail, "points": points, "heights": heights, "steepSections": sections}
+    return {
+        **trail,
+        "points": points,
+        "heights": heights,
+        "steepSections": sections,
+        "stats": trail_stats(points, heights),
+    }
 
 
 def trail_details(trail):
     """Length and climb, going up the hill."""
     if not trail["showDistance"]:
         return None
-    points, heights = trail["points"], trail["heights"]
-    stats = trail_stats(points, heights)
+    stats = trail["stats"]
     return {
         "length": round(stats["distance"]),
         "climb": round(stats["gain"]),
@@ -111,7 +117,7 @@ def trail_profile(trail):
     return [round(height, 1) for _, height in samples]
 
 
-def trails_geojson(trails):
+def trails_geojson(trails, descriptions):
     features = []
     for trail in trails:
         coords = [[p.longitude, p.latitude] for p in trail["segment"].points]
@@ -123,12 +129,12 @@ def trails_geojson(trails):
                 "trailName": trail["name"],
                 "color": trail["color"],
                 "isDotted": trail["isDotted"],
+                "description": descriptions[trail["id"]]["text"],
+                "isHill": is_hill(trail["heights"]),
                 "steepSections": [
                     {
                         "start": round(section["start"], 4),
                         "end": round(section["end"], 4),
-                        "length": round(section["length"]),
-                        "grade": section["grade"],
                         "isVerySteep": section["isVerySteep"],
                         "isDrop": section["isDrop"],
                     }
@@ -209,8 +215,13 @@ def main():
     sections = [section for t in trails for section in t["steepSections"]]
     print(f"  {len(sections)} steep sections, {sum(s['length'] for s in sections):.0f} m in total")
 
+    descriptions = load_descriptions()
+    measured = {t["id"]: (t["stats"]["distance"], t["stats"]["gain"]) for t in trails}
+    if found := problems(descriptions, measured):
+        raise SystemExit("\nFix data/descriptions.json first:\n  " + "\n  ".join(found))
+
     print("\n### GENERATING GEOJSON ###")
-    write_json_file(trails_geojson(trails), "all_trails.json")
+    write_json_file(trails_geojson(trails, descriptions), "all_trails.json")
     write_json_file(chevrons_geojson(trails), "steep_chevrons.json")
     write_json_file(labels_geojson(trails), "trail_labels.json")
     print("\nDone!")

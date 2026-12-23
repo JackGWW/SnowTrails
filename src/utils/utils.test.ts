@@ -13,8 +13,8 @@ import { bearingBetween, distanceBetween, getBoundsFromCoordinates } from './geo
 import { generateGPX } from './gpxConverter';
 import { isWithinMapBounds } from './mapConfig';
 import { generateRecordingName } from './recordingNameGenerator';
-import { getHeights, getProfilePath, getProfilePoint, getRoutePath } from './routeShape';
-import { allTrails, describeSteepness, getNearestTrail, getTrail } from './trails';
+import { getHeights, getProfilePath, getProfileTop, getRoutePath } from './routeShape';
+import { allTrails, getNearestTrail, getTrail } from './trails';
 import { clampOffset, getFillScale, getFitScale } from './zoom';
 
 jest.mock('expo-application', () => ({ nativeApplicationVersion: '9.9.9' }));
@@ -131,20 +131,16 @@ test('spaces heights evenly along a route, skipping points without one', () => {
   expect(getHeights([at(0, 100)])).toBeNull();
 });
 
-test('describes how steep a trail is', () => {
-  const steep = { start: 0.1, end: 0.2, length: 60, grade: 31, isVerySteep: false, isDrop: false };
-  const verySteep = { start: 0.5, end: 0.7, length: 120, grade: 42, isVerySteep: true, isDrop: false };
-  expect(describeSteepness([])).toBe('No steep sections');
-  expect(describeSteepness([steep])).toBe('Steep for 60 m, up to 31%');
-  expect(describeSteepness([steep, verySteep])).toBe('Steep for 180 m, up to 42%');
-});
-
-test('finds a place on an elevation chart', () => {
-  const heights = [100, 140, 180];
+test('finds the highest part of an elevation chart above a mark', () => {
   // 80 m of height fills the 40 points between the edges.
-  expect(getProfilePoint(0, heights, 200, 46, 3)).toEqual([0, 43]);
-  expect(getProfilePoint(0.25, heights, 200, 46, 3)).toEqual([50, 33]);
-  expect(getProfilePoint(1, heights, 200, 46, 3)).toEqual([200, 3]);
+  const top = (left: number, right: number, heights: number[]) =>
+    getProfileTop(left, right, heights, 200, 46, 3);
+  expect(top(0, 50, [100, 140, 180])).toBe(33);
+  expect(top(0, 50, [180, 140, 100])).toBe(3);
+  expect(top(90, 110, [100, 180, 100])).toBe(3);
+  // Past the ends of the chart.
+  expect(top(-10, 0, [100, 140, 180])).toBe(43);
+  expect(top(200, 210, [100, 140, 180])).toBe(3);
 });
 
 test('picks dark marks for light trail colours', () => {

@@ -6,10 +6,6 @@ export interface SteepSection {
   /** Where it is along the trail going up the hill, from 0 to 1. */
   start: number;
   end: number;
-  /** Metres. */
-  length: number;
-  /** Percent, at its steepest. */
-  grade: number;
   isVerySteep: boolean;
   /** Whether the ground falls from start to end, where the trail dips on its way up. */
   isDrop: boolean;
@@ -21,6 +17,10 @@ export interface Trail {
   trailName: string;
   color: string;
   isDotted: boolean;
+  /** What to know about it that the chart doesn't show. Written by hand in data/descriptions.json. */
+  description: string;
+  /** Whether it has a clear top and bottom. */
+  isHill: boolean;
   /** Worked out from the ground heights by data/steepness.py. Always empty for ski trails. */
   steepSections: SteepSection[];
   /** Null for trails whose length isn't shown. Measured going up the hill. */
@@ -78,12 +78,4 @@ export function getNearestTrail(ids: string[], point: LatLng): Trail | null {
     if (!nearest || distance < nearest.distance) nearest = { id, distance };
   }
   return nearest && getTrail(nearest.id);
-}
-
-/** For example "Steep for 180 m, up to 36%". */
-export function describeSteepness(sections: SteepSection[]): string {
-  if (sections.length === 0) return 'No steep sections';
-  const length = sections.reduce((total, section) => total + section.length, 0);
-  const grade = Math.max(...sections.map((section) => section.grade));
-  return `Steep for ${length} m, up to ${grade}%`;
 }

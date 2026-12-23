@@ -131,7 +131,7 @@ export function TapTrailPage({ onDone }: { onDone: () => void }) {
               </Text>
             </View>
             <Text style={styles.calloutText} maxFontSizeMultiplier={1.2}>
-              {TAPPED_TRAIL.details.length} m long, {TAPPED_TRAIL.details.climb} m climb
+              {TAPPED_TRAIL.details.length}m long, {TAPPED_TRAIL.details.climb}m climb
             </Text>
             <View style={styles.calloutPointer} />
           </View>
