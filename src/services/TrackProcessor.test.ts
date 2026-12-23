@@ -77,9 +77,14 @@ test.each([
   expect(walk(samples, terrain).elevationGain).toBe(0);
 });
 
+test('without terrain, phone altitude is converted to height above sea level', () => {
+  const { route } = walk(everySecond(60, (t) => at(t, t, { altitude: 214 })));
+  expect(route.at(-1)).toMatchObject({ altitude: 250, rawAltitude: 214 });
+});
+
 test('ignores altitude the phone marks as invalid', () => {
   const { route } = walk([
-    at(0, 0),
+    at(0, 0, { altitude: 264 }),
     at(60, 50, { altitude: 0, verticalAccuracy: -1 }),
     at(120, 100, { altitude: 900, verticalAccuracy: 80 }),
   ]);

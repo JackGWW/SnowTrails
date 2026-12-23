@@ -14,6 +14,9 @@ import type { TerrainLookup } from './TerrainModel';
  * Settings were chosen with `node evals/tracking/run.mjs`; re-run it when changing them.
  */
 const CONFIG = {
+  // Phones measure from the GPS ellipsoid, and maps from sea level. This is phone minus map height
+  // around the park, used until there is terrain to compare with. It changes slowly with distance.
+  defaultPhoneOffsetMeters: -36,
   terrain: { smoothingSeconds: 10, minClimbMeters: 2.5 },
   phone: { smoothingSeconds: 20, minClimbMeters: 5 },
   offsetSmoothingSeconds: 60, // how fast the phone-vs-terrain offset adapts
@@ -80,7 +83,8 @@ export class ElevationTracker {
     if (terrain === null && phone !== null && this.source === 'terrain' && this.height !== null) {
       this.phoneOffset ??= phone - this.height;
     }
-    const phoneHeight = phone === null ? null : phone - (this.phoneOffset ?? 0);
+    const offset = this.phoneOffset ?? CONFIG.defaultPhoneOffsetMeters;
+    const phoneHeight = phone === null ? null : phone - offset;
     const measured = terrain ?? phoneHeight;
     if (measured === null) return { height: this.height, gain: this.gain };
 
@@ -95,10 +99,10 @@ export class ElevationTracker {
         this.phoneOffset = null;
       }
       if (phone !== null) {
-        const offset = phone - terrain;
-        this.phoneOffset ??= offset;
+        const newOffset = phone - terrain;
+        this.phoneOffset ??= newOffset;
         this.phoneOffset +=
-          (offset - this.phoneOffset) * blend(seconds, CONFIG.offsetSmoothingSeconds);
+          (newOffset - this.phoneOffset) * blend(seconds, CONFIG.offsetSmoothingSeconds);
       }
     }
     this.source = terrain !== null ? 'terrain' : 'phone';

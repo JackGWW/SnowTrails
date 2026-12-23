@@ -1,7 +1,13 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import {
+  GestureDetector,
+  usePanGesture,
+  usePinchGesture,
+  useSimultaneousGestures,
+  useTapGesture,
+} from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { clampOffset, getFitScale } from '../utils/zoom';
 
@@ -45,34 +51,43 @@ export default function StaticMap() {
     );
   };
 
-  const pan = Gesture.Pan()
-    .averageTouches(true)
-    .onChange((event) => {
+  const pan = usePanGesture({
+    averageTouches: true,
+    onUpdate: (event) => {
+      'worklet';
       moveTo(x.get() + event.changeX, y.get() + event.changeY, scale.get(), false);
-    });
+    },
+  });
 
-  const pinch = Gesture.Pinch()
-    .onStart(() => {
+  const pinch = usePinchGesture({
+    onActivate: () => {
+      'worklet';
       startScale.set(scale.get());
-    })
-    .onUpdate((event) => {
+    },
+    onUpdate: (event) => {
+      'worklet';
       const target = Math.min(MAX_SCALE, Math.max(minScale, startScale.get() * event.scale));
       zoomAround(event.focalX, event.focalY, target, false);
-    });
+    },
+  });
 
-  const doubleTap = Gesture.Tap()
-    .numberOfTaps(2)
-    .onEnd((event) => {
+  const doubleTap = useTapGesture({
+    numberOfTaps: 2,
+    onActivate: (event) => {
+      'worklet';
       const isZoomedIn = scale.get() > INITIAL_SCALE * 1.5;
       zoomAround(event.x, event.y, isZoomedIn ? INITIAL_SCALE : DOUBLE_TAP_SCALE, true);
-    });
+    },
+  });
+
+  const gesture = useSimultaneousGestures(pan, pinch, doubleTap);
 
   const imageStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: x.get() }, { translateY: y.get() }, { scale: scale.get() }],
   }));
 
   return (
-    <GestureDetector gesture={Gesture.Simultaneous(pan, pinch, doubleTap)}>
+    <GestureDetector gesture={gesture}>
       <View
         style={styles.container}
         onLayout={({ nativeEvent }) => setViewport(nativeEvent.layout)}
