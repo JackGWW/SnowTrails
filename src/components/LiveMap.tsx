@@ -6,6 +6,7 @@ import {
   INITIAL_VIEW,
   useMapCamera,
   useMapOpening,
+  useMapStyle,
   useRecording,
   useRecordingHistory,
   useUserLocation,
@@ -30,7 +31,6 @@ import {
   TrailCard,
   TrailsLayer,
 } from './map';
-import winterStyle from './map/winterStyle.json';
 import HistoryBottomSheet from './recordings/HistoryBottomSheet';
 import RecordingPanel from './recordings/RecordingPanel';
 
@@ -45,12 +45,6 @@ const WHOLE_WORLD = { ne: [180, 90], sw: [-180, -90] };
 
 /** While recording, the trail card makes way for the recording panel again after this long. */
 const CARD_WHILE_RECORDING_MS = 10000;
-
-/**
- * Its sources list their tiles, instead of a url that Mapbox has to look them up from. Without a
- * signal that lookup fails, and then nothing is drawn at all, not even our own trails.
- */
-const MAP_STYLE = JSON.stringify(winterStyle);
 
 /** Behind the Record route button, or whichever panel has taken its place. */
 const LOGO_POSITION = { left: SCREEN_MARGIN + 16, bottom: SCREEN_MARGIN + 17 };
@@ -72,11 +66,15 @@ export default function LiveMap({ isUncovered, onReady }: Props) {
 
   const user = useUserLocation();
   const camera = useMapCamera(cameraRef);
+  const mapStyle = useMapStyle();
   const mapOpening = useMapOpening({
     user,
     camera,
     isUncovered,
-    onOpen: onReady,
+    onOpen() {
+      mapStyle.handleOpen();
+      onReady();
+    },
   });
   const history = useRecordingHistory();
   const isRecordingActive = useRecording().session !== null;
@@ -164,9 +162,10 @@ export default function LiveMap({ isUncovered, onReady }: Props) {
     <View style={styles.container}>
       <Mapbox.MapView
         style={styles.map}
-        styleJSON={MAP_STYLE}
+        styleJSON={mapStyle.styleJSON}
         ph-no-capture // Moving the map would count as a tap. Tapping a trail has its own event.
         onDidFinishLoadingMap={mapOpening.handleMapLoaded}
+        onDidFinishLoadingStyle={mapStyle.handleStyleLoaded}
         onMapLoadingError={mapOpening.handleMapLoadingError}
         onPress={() => setSelectedTrail(null)}
         onTouchStart={camera.handleTouch}
@@ -177,8 +176,9 @@ export default function LiveMap({ isUncovered, onReady }: Props) {
         logoPosition={LOGO_POSITION}
       >
         <Mapbox.RasterDemSource
+          key={mapStyle.key}
           id="mapbox-dem"
-          url="mapbox://mapbox.terrain-rgb"
+          {...mapStyle.terrain}
           tileSize={514}
           maxZoomLevel={14}
         >
