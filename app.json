@@ -41,6 +41,7 @@
       ]
     },
     "plugins": [
+      "./plugins/withPostHogUpload",
       [
         "@sentry/react-native/expo",
         {
@@ -77,8 +78,7 @@
         }
       ],
       "expo-sqlite",
-      "expo-localization",
-      "./plugins/withPostHogUpload"
+      "expo-localization"
     ],
     "extra": {
       "eas": {
