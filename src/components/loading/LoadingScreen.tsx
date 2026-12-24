@@ -4,6 +4,7 @@ import { Image } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
 import Animated, {
   Easing,
+  interpolate,
   ReduceMotion,
   useAnimatedStyle,
   useReducedMotion,
@@ -12,7 +13,8 @@ import Animated, {
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
-import { colors } from '../../theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { colors, TAB_BAR_HEIGHT } from '../../theme';
 import ContourLayers, { OPENING_MS, PULSE_MS, SPREAD_MS } from './ContourLayers';
 
 /** The same as the splash screen's in app.json, so that one turns into the other. */
@@ -21,6 +23,9 @@ const LOGO_SIZE = 180;
 const LOGO_TIMEOUT_MS = 1000;
 const FADE_IN_MS = 220;
 const SPLASH_OUT_MS = 280;
+/** The snowshoe shrinks into the middle of the map, where the user's own position is. */
+const LOGO_OUT_MS = 380;
+const LOGO_END_SCALE = 0.1;
 
 const linear = (duration: number) => ({ duration, easing: Easing.linear });
 
@@ -38,6 +43,7 @@ interface Props {
 /** Continues from the splash screen, and covers the app until the map has loaded. */
 export default function LoadingScreen({ isOverIntro, onIntroCovered, isDone, onGone }: Props) {
   const isStill = useReducedMotion();
+  const insets = useSafeAreaInsets();
   const [screen, setScreen] = useState(() => Dimensions.get('screen'));
   const [isLogoReady, setIsLogoReady] = useState(false);
 
@@ -100,6 +106,20 @@ export default function LoadingScreen({ isOverIntro, onIntroCovered, isDone, onG
 
   const containerStyle = useAnimatedStyle(() => ({ opacity: fadeIn.get() }));
   const splashStyle = useAnimatedStyle(() => ({ opacity: splash.get() }));
+  // The map ends at the tab bar, so its middle is higher than the screen's.
+  const mapOffset = -(TAB_BAR_HEIGHT + insets.bottom) / 2;
+  const logoStyle = useAnimatedStyle(() => {
+    const progress = Math.min(1, opening.get() / LOGO_OUT_MS);
+    if (isStill) return { opacity: 1 - progress };
+    const shrunk = Easing.in(Easing.quad)(progress);
+    return {
+      opacity: interpolate(progress, [0.75, 1], [1, 0], 'clamp'),
+      transform: [
+        { translateY: shrunk * mapOffset },
+        { scale: interpolate(shrunk, [0, 1], [1, LOGO_END_SCALE]) },
+      ],
+    };
+  });
 
   return (
     <Animated.View
@@ -114,9 +134,10 @@ export default function LoadingScreen({ isOverIntro, onIntroCovered, isDone, onG
       <View style={styles.middle}>
         <ContourLayers screen={screen} clocks={{ spread, pulse, opening }} isStill={isStill} />
       </View>
-      {/* The same as the splash screen. It gives way to the hill early, on any load, so that it is
-          never in front of the map or the user's own position. */}
-      <Animated.View style={[styles.splash, splashStyle]}>
+      {/* The first frame is the same as the splash screen. Then its background gives way to the hill,
+          around the logo. */}
+      <Animated.View style={[styles.splash, splashStyle]} />
+      <Animated.View style={[styles.logoArea, logoStyle]}>
         <Image
           source={require('../../../assets/splashLogo.png')}
           style={styles.logo}
@@ -143,6 +164,9 @@ const styles = StyleSheet.create({
   splash: {
     ...StyleSheet.absoluteFill,
     backgroundColor: colors.splash,
+  },
+  logoArea: {
+    ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
   },

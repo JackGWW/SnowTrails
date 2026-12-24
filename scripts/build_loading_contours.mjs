@@ -1,7 +1,8 @@
 /**
  * Draws the hill that shows while the map loads (src/components/loading/contours.json). It is made
- * up, not the real hill: a summit where the splash screen's logo was, a smaller knoll above it, and
- * evenly flowing lines between them. Run it again after changing it:
+ * up, not the real hill: the first line follows the outline of the snowshoe on the splash screen,
+ * and further out they loosen into a hill with a smaller knoll above it. Run it again after
+ * changing it, or after changing assets/logo/splashLogo.svg:
  *
  *   node scripts/build_loading_contours.mjs
  *
@@ -12,8 +13,33 @@ import path from 'node:path';
 
 const OUTPUT = path.resolve(import.meta.dirname, '../src/components/loading/contours.json');
 
-/** How far down the hill each line is, from the summit out. The gaps grow, so it flattens out. */
-const LEVELS = [44, 80, 114, 146, 171, 197, 224, 253, 285, 320, 359, 403, 453, 510, 575];
+/** How far down the hill each line is, from the snowshoe out. The gaps grow, so it flattens out. */
+const LEVELS = [15, 51, 95, 147, 210, 286];
+
+/** Where the outline is in splashLogo.svg, which is shown 180 points wide. */
+const LOGO = { scale: (1.3 * 180) / 1024, angle: (24 * Math.PI) / 180, top: -19 };
+/** The outline's right side from the toe to the tail, as Bézier curves. The left mirrors it. */
+const LOGO_CURVES = [
+  [
+    [0, -392],
+    [104, -392],
+    [182, -300],
+    [182, -176],
+  ],
+  [
+    [182, -176],
+    [182, -16],
+    [44, 160],
+    [44, 386],
+  ],
+  [
+    [44, 386],
+    [44, 410.3],
+    [24.3, 430],
+    [0, 430],
+  ],
+];
+const POINTS_PER_CURVE = 60;
 
 const CELL = 7;
 const GRID = { x: -756, y: -842, columns: 226, rows: 246 };
@@ -21,37 +47,61 @@ const GRID = { x: -756, y: -842, columns: 226, rows: 246 };
 const POINT_SPACING = 30;
 const MIN_LINE_POINTS = 12;
 
-/** Distance from a hilltop, stretched by an amount that depends on the direction. */
-function distanceFrom(top, x, y, stretch) {
-  const dx = x - top.x;
-  const dy = y - top.y;
-  const distance = Math.hypot(dx, dy);
-  return distance / stretch(Math.atan2(dy, dx), distance);
+function bezierAt(points, t) {
+  const weights = [(1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t ** 2, t ** 3];
+  return [0, 1].map((axis) =>
+    weights.reduce((sum, weight, i) => sum + weight * points[i][axis], 0)
+  );
+}
+
+function getLogoOutline() {
+  const right = LOGO_CURVES.flatMap((curve) =>
+    Array.from({ length: POINTS_PER_CURVE }, (_, i) => bezierAt(curve, i / POINTS_PER_CURVE))
+  );
+  const left = right.slice(1).map(([x, y]) => [-x, y]);
+  const cos = Math.cos(LOGO.angle) * LOGO.scale;
+  const sin = Math.sin(LOGO.angle) * LOGO.scale;
+  return [...right, [0, 430], ...left.reverse()].map(([x, y]) => [
+    x * cos - (y + LOGO.top) * sin,
+    x * sin + (y + LOGO.top) * cos,
+  ]);
+}
+
+const outline = getLogoOutline();
+
+/** How far outside the snowshoe a point is, or a negative number inside it. */
+function distanceFromLogo(x, y) {
+  let distance = Infinity;
+  let isInside = false;
+  outline.forEach(([ax, ay], i) => {
+    const [bx, by] = outline[(i + 1) % outline.length];
+    const [dx, dy] = [bx - ax, by - ay];
+    const t = ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy);
+    const along = Math.min(1, Math.max(0, t));
+    distance = Math.min(distance, Math.hypot(x - ax - along * dx, y - ay - along * dy));
+    if (ay > y !== by > y && x < (dx * (y - ay)) / dy + ax) isInside = !isInside;
+  });
+  return isInside ? -distance : distance;
 }
 
 /** How far down the hill a point is. */
 function depthAt(x, y) {
-  const summit = distanceFrom({ x: 2, y: 24 }, x, y, (angle, distance) => {
-    // Rounder near the top, but never so round that it looks like a target.
-    const amount = Math.min(1, Math.max(0.6, (distance - 70) / 170));
-    const shape =
-      -0.2 * Math.cos(angle - 2.35) +
-      0.1 * Math.cos(2 * angle - 1) +
-      0.075 * Math.cos(3 * angle + 0.7) +
-      0.03 * Math.cos(5 * angle + 0.2);
-    return (1 + amount * shape) * 0.98;
-  });
+  const distance = distanceFromLogo(x, y);
+  const angle = Math.atan2(y, x);
+  const shape =
+    -0.2 * Math.cos(angle - 2.35) +
+    0.13 * Math.cos(2 * angle - 1) +
+    0.09 * Math.cos(3 * angle + 0.7) +
+    0.03 * Math.cos(5 * angle + 0.2);
+  // Close to the snowshoe the lines keep its shape.
+  const amount = Math.min(1, Math.max(0, (distance - 14) / 150));
+  const summit = distance / (1 + amount * shape);
+
+  const knollAngle = Math.atan2(y + 312, x - 120);
   const knoll =
-    distanceFrom(
-      { x: 111, y: -318 },
-      x,
-      y,
-      (angle) => 1 + 0.1 * Math.cos(2 * angle - 0.8) + 0.05 * Math.cos(3 * angle + 1)
-    ) *
-      1.12 +
-    236;
+    (Math.hypot(x - 120, y + 312) / (1 + 0.1 * Math.cos(2 * knollAngle - 0.8))) * 1.1 + 170;
   // A smooth minimum, so that the two run into each other without a crease.
-  const softness = 46;
+  const softness = 38;
   return -softness * Math.log(Math.exp(-summit / softness) + Math.exp(-knoll / softness));
 }
 
@@ -68,10 +118,7 @@ function traceLines(level) {
   const depthOf = ([column, row]) => depths[row][column];
   const crossing = (a, b) => {
     const t = (level - depthOf(a)) / (depthOf(b) - depthOf(a));
-    return [
-      GRID.x + (a[0] + (b[0] - a[0]) * t) * CELL,
-      GRID.y + (a[1] + (b[1] - a[1]) * t) * CELL,
-    ];
+    return [GRID.x + (a[0] + (b[0] - a[0]) * t) * CELL, GRID.y + (a[1] + (b[1] - a[1]) * t) * CELL];
   };
 
   const segments = [];

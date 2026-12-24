@@ -4,6 +4,10 @@ import LoadingScreen from './LoadingScreen';
 
 jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
 jest.mock('react-native-reanimated', () => jest.requireActual('react-native-reanimated/mock'));
+jest.mock(
+  'react-native-safe-area-context',
+  () => jest.requireActual('react-native-safe-area-context/jest/mock').default
+);
 jest.mock('expo-splash-screen', () => ({ setOptions: jest.fn(), hideAsync: jest.fn() }));
 
 const wait = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
@@ -34,7 +38,7 @@ test('opens up once the map is ready, without blocking it', async () => {
   await screen.rerender(build({ isDone: true }));
   expect(loadingScreen()).toHaveProp('pointerEvents', 'none');
   expect(onGone).not.toHaveBeenCalled();
-  await wait(600);
+  await wait(800);
   expect(onGone).toHaveBeenCalledTimes(1);
 });
 
@@ -61,6 +65,6 @@ test('covers the intro before the map takes its place', async () => {
   await screen.rerender(build());
   await screen.rerender(build({ isDone: true }));
   expect(onGone).not.toHaveBeenCalled();
-  await wait(600);
+  await wait(800);
   expect(onGone).toHaveBeenCalledTimes(1);
 });

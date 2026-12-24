@@ -25,19 +25,14 @@ export function WelcomePage({ onNext }: { onNext: () => void }) {
   const paddingBottom = useFooterPadding();
 
   return (
-    <View style={styles.page}>
+    <View style={[styles.page, styles.welcomePage]}>
       <Image
         source={welcomeImage}
         style={StyleSheet.absoluteFill}
         contentFit="cover"
         contentPosition="top"
       />
-      <View style={[styles.welcome, { paddingTop: insets.top + 10 }]}>
-        <Image
-          source={require('../../../assets/intro/logo.png')}
-          style={styles.logo}
-          contentFit="contain"
-        />
+      <View style={[styles.welcome, { paddingTop: insets.top + 28 }]}>
         <Text style={styles.appName} accessibilityRole="header" maxFontSizeMultiplier={1.1}>
           SnowTrails
         </Text>
@@ -158,6 +153,10 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.white,
   },
+  /** The splash screen's colour, until the picture is there. */
+  welcomePage: {
+    backgroundColor: colors.splash,
+  },
   footer: {
     paddingTop: 12,
     paddingHorizontal: 20,
@@ -165,11 +164,6 @@ const styles = StyleSheet.create({
   welcome: {
     flex: 1,
     paddingHorizontal: 28,
-  },
-  logo: {
-    width: 34,
-    height: 60,
-    marginBottom: 10,
   },
   appName: {
     fontFamily: fonts.extraBold,
