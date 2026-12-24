@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- The app icon: a snowshoe with snowy hills in its webbing. Exported to ../icon.png. -->
+  <defs>
+    <clipPath id="frame"><path d="M0-392C104-392 182-300 182-176C182-16 44 160 44 386A44 44 0 0 1-44 386C-44 160-182-16-182-176C-182-300-104-392 0-392Z"/></clipPath>
+    <clipPath id="web"><rect x="-200" y="-204" width="400" height="640"/></clipPath>
+  </defs>
+  <rect width="1024" height="1024" fill="#1467C8"/>
+  <g transform="translate(450 722) rotate(24) scale(1.7)" clip-path="url(#frame)">
+    <g clip-path="url(#web)">
+      <rect x="-200" y="-204" width="400" height="640" fill="#0F55A8"/>
+      <g transform="rotate(-24)">
+        <path d="M-500 120C-330 80 -230 -30 -140 -102C-92 -140 -44 -140 2 -104C60 -58 130 -30 500 -10V700H-500Z" fill="#6AA6EA"/>
+        <path d="M-500 190C-300 176 -190 128 -104 66C-24 8 40 -56 118 -66C190 -74 260 -40 500 50V700H-500Z" fill="#BAD8F8"/>
+        <path d="M-500 230C-320 214 -230 138 -140 104C-80 82 -20 84 34 114C90 146 180 182 500 196V700H-500Z" fill="#FFFFFF"/>
+      </g>
+    </g>
+    <path d="M-200 -204H200" stroke="#FFFFFF" stroke-width="44"/>
+    <path d="M0-392C104-392 182-300 182-176C182-16 44 160 44 386A44 44 0 0 1-44 386C-44 160-182-16-182-176C-182-300-104-392 0-392Z" fill="none" stroke="#FFFFFF" stroke-width="88"/>
+  </g>
+</svg>

@@ -26,7 +26,7 @@ import LiveMap from './src/components/LiveMap';
 import LoadingScreen from './src/components/loading/LoadingScreen';
 import { toastConfig } from './src/components/map';
 import StaticMap from './src/components/StaticMap';
-import { colors, TOP_MARGIN } from './src/theme';
+import { colors, TAB_BAR_HEIGHT, TOP_MARGIN } from './src/theme';
 
 // Hidden by the intro or the loading screen, whichever comes first, once it is there to be seen.
 void SplashScreen.preventAutoHideAsync();
@@ -73,7 +73,7 @@ function TabNavigator({ isUncovered, onMapReady }: MapOpeningProps) {
           borderTopColor: colors.line,
           paddingBottom: insets.bottom + 3,
           paddingTop: 3,
-          height: 60 + insets.bottom,
+          height: TAB_BAR_HEIGHT + insets.bottom,
           // The panels above it have a shadow of their own.
           elevation: 0,
         },

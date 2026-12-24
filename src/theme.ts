@@ -4,7 +4,9 @@ export const colors = {
   bluePressed: '#0F55A8',
   /** The splash screen's background in app.json. The loading screen carries on from it. */
   splash: '#1254A8',
-  splashDeep: '#0B3A78',
+  splashDeep: '#0E4590',
+  /** Fresh snow, which the loading screen turns into before it clears. */
+  splashSnow: '#DDE9F6',
   ink: '#13293D',
   /** Longer passages of text. */
   body: '#3B4F60',
@@ -42,3 +44,5 @@ export const SHEET_RADIUS = 22;
 export const SCREEN_MARGIN = 16;
 /** Between the status bar and what floats at the top of the screen. */
 export const TOP_MARGIN = 12;
+/** Above the space that the phone keeps free at the bottom of the screen. */
+export const TAB_BAR_HEIGHT = 60;

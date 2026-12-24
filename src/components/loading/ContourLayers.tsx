@@ -13,36 +13,30 @@ import contours from './contours.json';
 /** The phone that the contours are drawn for. Larger screens get a larger hill. */
 const ARTBOARD = { width: 390, height: 844 };
 
-/**
- * The bands between the lines, from the summit out. Each group moves as one, because every layer
- * is a bitmap, and redrawing any of them while the map loads would stutter.
- */
-const GROUPS = [[0, 1, 2], [3, 4], [5, 6], [7, 8, 9], [10, 11, 12], [13, 14, 15]];
+/** One more than there are lines, for the space around the outermost. */
+const BANDS = Array.from({ length: contours.length + 1 }, (_, i) => i);
 
-/** Bands are drawn small and scaled up to save memory. The lines cover their edges. */
+/** Bands are drawn small and scaled up to save memory. */
 const BAND_RESOLUTION = 0.5;
 
-const LINE = { width: 1.25, opacity: 0.55 };
-/** Every fourth line is heavier, like on a paper map. */
-const INDEX_LINE = { width: 2.25, opacity: 1 };
-const isIndexLine = (index: number) => index % 4 === 1;
-
-/** How bright the lines are between pulses. */
-const RESTING_OPACITY = 0.46;
+const LINE_WIDTH = 1.4;
+/** How bright the first line is between pulses, and how much less each one after it is. */
+const RESTING_OPACITY = { first: 0.36, step: 0.035 };
+const PULSE_OPACITY = 0.5;
 /** The lines start this much smaller, and need this much more drawn so that no ends show. */
 const START_SCALE = 0.94;
 const LINE_MARGIN = 1.08;
 
-const SPREAD = { duration: 300, stagger: 45 };
-/** The summit is where the logo was, so its lines wait until the logo has mostly gone. */
-const SUMMIT_DELAY_MS = 150;
-const PULSE = { duration: 1000, stagger: 170 };
-const OPENING = { duration: 220, stagger: 38 };
+const SPREAD = { duration: 420, stagger: 60 };
+const PULSE = { duration: 900, stagger: 170 };
+/** Each band turns to snow, and then clears. */
+const SNOW = { duration: 200, stagger: 45 };
+const CLEARING = { duration: 280, stagger: SNOW.stagger };
 
-export const SPREAD_MS = SPREAD.duration + SPREAD.stagger * (GROUPS.length - 1);
+export const SPREAD_MS = SPREAD.duration + SPREAD.stagger * (contours.length - 1);
 /** Long enough for one pulse to leave the screen before the next starts. */
-export const PULSE_MS = 2200;
-export const OPENING_MS = OPENING.duration + OPENING.stagger * (GROUPS.length - 1);
+export const PULSE_MS = 2000;
+export const OPENING_MS = SNOW.duration + CLEARING.duration + CLEARING.stagger * (BANDS.length - 1);
 
 interface Box {
   left: number;
@@ -58,10 +52,10 @@ export interface Clocks {
   opening: SharedValue<number>;
 }
 
-/** How far through its part of a staggered animation a group is, from 0 to 1. */
-function getProgress(ms: number, group: number, timing: { duration: number; stagger: number }) {
+/** How far through its part of a staggered animation a layer is, from 0 to 1. */
+function getProgress(ms: number, index: number, timing: { duration: number; stagger: number }) {
   'worklet';
-  return Math.min(1, Math.max(0, (ms - group * timing.stagger) / timing.duration));
+  return Math.min(1, Math.max(0, (ms - index * timing.stagger) / timing.duration));
 }
 
 const getVisibleBox = (screen: { width: number; height: number }, scale: number, margin = 1) => {
@@ -113,75 +107,89 @@ function Drawing({
   );
 }
 
-interface GroupProps {
-  group: number;
+interface LayerProps {
+  index: number;
   screen: { width: number; height: number };
   scale: number;
   clocks: Clocks;
   isStill: boolean;
 }
 
-function Bands({ group, screen, scale, clocks, isStill }: GroupProps) {
-  const style = useAnimatedStyle(() => ({
-    opacity: 1 - getProgress(clocks.opening.get(), isStill ? 0 : group, OPENING),
-  }));
-
+/** The space between two lines. */
+function BandDrawing({
+  index,
+  screen,
+  scale,
+  color,
+}: Omit<LayerProps, 'clocks' | 'isStill'> & { color: string }) {
   const visible = getVisibleBox(screen, scale, 1.02);
-  const bands = GROUPS[group]!;
-  const outermost = contours[bands.at(-1)!];
+  const outer = contours[index];
 
   return (
-    <Animated.View style={[styles.origin, style]}>
-      <Drawing
-        box={outermost ? intersect(outermost, visible) : visible}
-        scale={scale}
-        resolution={BAND_RESOLUTION}
-      >
-        {bands.map((band) => {
-          const outside = contours[band]?.path ?? toRectPath(visible);
-          const inside = contours[band - 1]?.path ?? '';
-          const color = mixColors(colors.splash, colors.splashDeep, band / contours.length);
-          return (
-            <Path
-              key={band}
-              d={outside + inside}
-              fill={color}
-              fillRule="evenodd"
-              // Overlaps its neighbours a little, so that the map doesn't show between them.
-              stroke={color}
-              strokeWidth={1.5}
-            />
-          );
-        })}
-      </Drawing>
-    </Animated.View>
+    <Drawing
+      box={outer ? intersect(outer, visible) : visible}
+      scale={scale}
+      resolution={BAND_RESOLUTION}
+    >
+      <Path
+        d={(outer?.path ?? toRectPath(visible)) + (contours[index - 1]?.path ?? '')}
+        fill={color}
+        fillRule="evenodd"
+        // Overlaps its neighbours a little, so that the map doesn't show between them.
+        stroke={color}
+        strokeWidth={1.5}
+      />
+    </Drawing>
   );
 }
 
-function Lines({ group, screen, scale, clocks, isStill }: GroupProps) {
-  const style = useAnimatedStyle(() => {
-    const spreadMs = clocks.spread.get() - (group === 0 ? SUMMIT_DELAY_MS : 0);
-    const spread = Easing.out(Easing.cubic)(getProgress(spreadMs, group, SPREAD));
-    const pulse = Math.sin(getProgress(clocks.pulse.get(), group, PULSE) * Math.PI) ** 2;
-    const opening = getProgress(clocks.opening.get(), isStill ? 0 : group, OPENING);
+function Band({ index, clocks, isStill, ...props }: LayerProps) {
+  const order = isStill ? 0 : index;
+  // Behind the snow, so it can go at once when that covers it.
+  const blueStyle = useAnimatedStyle(() => ({
+    opacity: getProgress(clocks.opening.get(), order, SNOW) < 1 ? 1 : 0,
+  }));
+  const snowStyle = useAnimatedStyle(() => {
+    const opening = clocks.opening.get();
     return {
-      opacity: spread * interpolate(pulse, [0, 1], [RESTING_OPACITY, 1]) * (1 - opening),
+      opacity:
+        getProgress(opening, order, SNOW) *
+        (1 - getProgress(opening - SNOW.duration, order, CLEARING)),
+    };
+  });
+  const blue = mixColors(colors.splash, colors.splashDeep, index / contours.length);
+
+  return (
+    <>
+      <Animated.View style={[styles.origin, blueStyle]}>
+        <BandDrawing index={index} {...props} color={blue} />
+      </Animated.View>
+      <Animated.View style={[styles.origin, snowStyle]}>
+        <BandDrawing index={index} {...props} color={colors.splashSnow} />
+      </Animated.View>
+    </>
+  );
+}
+
+function Line({ index, screen, scale, clocks, isStill }: LayerProps) {
+  const resting = RESTING_OPACITY.first - index * RESTING_OPACITY.step;
+  const style = useAnimatedStyle(() => {
+    const spread = Easing.out(Easing.cubic)(getProgress(clocks.spread.get(), index, SPREAD));
+    const pulse = Math.sin(getProgress(clocks.pulse.get(), index, PULSE) * Math.PI) ** 2;
+    const opening = getProgress(clocks.opening.get(), isStill ? 0 : index, SNOW);
+    return {
+      opacity: spread * (resting + pulse * PULSE_OPACITY) * (1 - opening),
       transform: [{ scale: interpolate(spread, [0, 1], [START_SCALE, 1]) }],
     };
   });
 
-  const lines = GROUPS[group]!.flatMap((index) => {
-    const contour = contours[index];
-    return contour ? [{ index, contour }] : [];
-  });
-  const outermost = lines.at(-1)!.contour;
-  const padding = INDEX_LINE.width;
+  const contour = contours[index]!;
   const box = intersect(
     {
-      left: outermost.left - padding,
-      top: outermost.top - padding,
-      right: outermost.right + padding,
-      bottom: outermost.bottom + padding,
+      left: contour.left - LINE_WIDTH,
+      top: contour.top - LINE_WIDTH,
+      right: contour.right + LINE_WIDTH,
+      bottom: contour.bottom + LINE_WIDTH,
     },
     getVisibleBox(screen, scale, LINE_MARGIN)
   );
@@ -189,19 +197,7 @@ function Lines({ group, screen, scale, clocks, isStill }: GroupProps) {
   return (
     <Animated.View style={[styles.origin, style]}>
       <Drawing box={box} scale={scale}>
-        {lines.map(({ index, contour }) => {
-          const line = isIndexLine(index) ? INDEX_LINE : LINE;
-          return (
-            <Path
-              key={index}
-              d={contour.path}
-              fill="none"
-              stroke={colors.white}
-              strokeWidth={line.width}
-              strokeOpacity={line.opacity}
-            />
-          );
-        })}
+        <Path d={contour.path} fill="none" stroke={colors.white} strokeWidth={LINE_WIDTH} />
       </Drawing>
     </Animated.View>
   );
@@ -214,17 +210,23 @@ interface Props {
   isStill: boolean;
 }
 
-/** A hill of contour lines around the middle of the screen, which opens from the summit out. */
+/**
+ * A hill of contour lines around the snowshoe in the middle of the screen. They pulse outwards while
+ * the map loads. Then the hill turns to snow and clears, from the middle out.
+ *
+ * Every layer is a bitmap that only fades and scales, because redrawing any of them while the map
+ * loads would stutter.
+ */
 export default function ContourLayers({ screen, clocks, isStill }: Props) {
   const scale = Math.max(screen.width / ARTBOARD.width, screen.height / ARTBOARD.height);
 
   return (
     <View style={styles.origin}>
-      {GROUPS.map((_, group) => (
-        <Bands key={group} {...{ group, screen, scale, clocks, isStill }} />
+      {BANDS.map((index) => (
+        <Band key={index} {...{ index, screen, scale, clocks, isStill }} />
       ))}
-      {GROUPS.map((_, group) => (
-        <Lines key={group} {...{ group, screen, scale, clocks, isStill }} />
+      {contours.map((_, index) => (
+        <Line key={index} {...{ index, screen, scale, clocks, isStill }} />
       ))}
     </View>
   );
