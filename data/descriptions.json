@@ -1,0 +1,342 @@
+{
+  "across-craigleith": {
+    "text": "The easy way between South Ascent and Craigleith North Lodge.",
+    "length": 768,
+    "climb": 16
+  },
+  "alpine-express": {
+    "text": "Express as in straight up. The Switchback gets you there more gently.",
+    "length": 894,
+    "climb": 150
+  },
+  "backbowl": {
+    "text": "Cuts through the bowl on its way to the Bruce Trail.",
+    "length": 585,
+    "climb": 43
+  },
+  "backstairs": {
+    "text": "Well named. It climbs like a staircase, with hardly a break.",
+    "length": 949,
+    "climb": 155
+  },
+  "blue-bird": {
+    "text": "A nice add-on once you're up Northside Trail.",
+    "length": 594,
+    "climb": 34
+  },
+  "blue-trail": {
+    "text": "Longer than Orange or Yellow, with more room to catch your breath.",
+    "length": 2513,
+    "climb": 227
+  },
+  "bruce-trail": {
+    "text": "Follows the edge of the bluff, with a bench at the lookout for a break.",
+    "length": 4622,
+    "climb": 121
+  },
+  "bruce-trail-connection": {
+    "text": "Blink and you'll miss it.",
+    "length": 30,
+    "climb": 0
+  },
+  "bruce-trail-loop": {
+    "text": "Joins up the tops of the western trails, so it's handy for making a loop.",
+    "length": 2121,
+    "climb": 10
+  },
+  "connector": {
+    "text": "The direct way from Crossover to the Bruce Trail, if your legs are up for it.",
+    "length": 243,
+    "climb": 52
+  },
+  "cross-country-loop": {
+    "text": "Technically a ski loop, but hardly anyone skis it.",
+    "length": 462,
+    "climb": 0
+  },
+  "cross-country-ski-trail": {
+    "text": "This one's for cross-country skiers.",
+    "length": 3146,
+    "climb": 19
+  },
+  "crossover": {
+    "text": "Handy for hopping between trails partway up the hill.",
+    "length": 1119,
+    "climb": 94
+  },
+  "deer-run": {
+    "text": "The way to skip Downward Dog's brutal finish.",
+    "length": 422,
+    "climb": 14
+  },
+  "downward-dog": {
+    "text": "You may be in the pose by the top. Deer Run skips the worst of it.",
+    "length": 407,
+    "climb": 91
+  },
+  "enchanted-forest": {
+    "text": "An easy, peaceful wander through the trees.",
+    "length": 707,
+    "climb": 11
+  },
+  "farm-road": {
+    "text": "Easy going along the top, right beside the ski trail.",
+    "length": 719,
+    "climb": 10
+  },
+  "feeling-lazy": {
+    "text": "Don't let the name fool you. This shortcut off Northside Trail is very steep.",
+    "length": 171,
+    "climb": 29
+  },
+  "forest-gump": {
+    "text": "Run, Forest, run. It's short, flat and easy.",
+    "length": 324,
+    "climb": 0
+  },
+  "forest-lane": {
+    "text": "A quick cut through the forest from Farm Road to Top Traverse.",
+    "length": 338,
+    "climb": 0
+  },
+  "georgian-trail": {
+    "text": "An old railway line, so no hills at all.",
+    "length": 1898,
+    "climb": 5
+  },
+  "green-trail": {
+    "text": "Starts from the same spot as Red Trail, but it's the tougher of the two.",
+    "length": 1296,
+    "climb": 177
+  },
+  "green-yellow-connector": {
+    "text": "Lets you switch between Green Trail and Yellow Trail near the top.",
+    "length": 71,
+    "climb": 10
+  },
+  "light-blue-trail": {
+    "text": "A detour from Orange to Yellow, for when one trail isn't enough.",
+    "length": 527,
+    "climb": 34
+  },
+  "link-shortcut": {
+    "text": "Saves you a few steps, and that's about it.",
+    "length": 39,
+    "climb": 6
+  },
+  "loree-forest": {
+    "text": "An easy forest walk to reward yourself after Lost Loop.",
+    "length": 799,
+    "climb": 4
+  },
+  "loree-lookout-loop": {
+    "text": "A short side trip off Green Trail, if you've got energy to spare.",
+    "length": 331,
+    "climb": 28
+  },
+  "lost-loop": {
+    "text": "A long, easy ramble. Try not to live up to the name.",
+    "length": 1488,
+    "climb": 51
+  },
+  "lover-s-loop": {
+    "text": "Not the gentle stroll it sounds like. The Switchback is easier.",
+    "length": 819,
+    "climb": 148
+  },
+  "nipissing-ridge": {
+    "text": "An easy way to gain some height from the Georgian Trail.",
+    "length": 1367,
+    "climb": 39
+  },
+  "nipissing-ridge-split": {
+    "text": "The other way onto Nipissing Ridge from the Georgian Trail.",
+    "length": 267,
+    "climb": 7
+  },
+  "northside-trail": {
+    "text": "Long but steady, and one of the easier ways up.",
+    "length": 1268,
+    "climb": 158
+  },
+  "orange-trail": {
+    "text": "A proper workout, with barely a chance to catch your breath.",
+    "length": 1086,
+    "climb": 196
+  },
+  "over-the-hill": {
+    "text": "A quick but punishing way up from River Route to Crossover.",
+    "length": 446,
+    "climb": 93
+  },
+  "pink-trail": {
+    "text": "The steepest trail overall. Save it for when you're feeling strong.",
+    "length": 429,
+    "climb": 118
+  },
+  "purple-trail": {
+    "text": "Lets you switch between Blue Trail and Red Trail near the top.",
+    "length": 422,
+    "climb": 34
+  },
+  "r2r": {
+    "text": "From the river to the bluff, and it makes you work at both ends.",
+    "length": 622,
+    "climb": 117
+  },
+  "red-trail": {
+    "text": "Starts from the same spot as Green Trail, but it's longer and easier.",
+    "length": 1413,
+    "climb": 158
+  },
+  "ridge-run": {
+    "text": "Don't plan on running the first bit. It gets friendlier after that.",
+    "length": 896,
+    "climb": 137
+  },
+  "river-route": {
+    "text": "Follows the stream, and it's one of the easier ways up.",
+    "length": 1110,
+    "climb": 98
+  },
+  "robin-s-run": {
+    "text": "Small but mighty. A short, steep way up to Enchanted Forest.",
+    "length": 301,
+    "climb": 61
+  },
+  "shortcut": {
+    "text": "Quicker, yes. Easier, no.",
+    "length": 245,
+    "climb": 46
+  },
+  "ski-across": {
+    "text": "Handy for getting between The Switchback, Lover's Loop and Alpine Express.",
+    "length": 194,
+    "climb": 8
+  },
+  "south-ascent": {
+    "text": "The biggest climb on the map. Bring water and take your time.",
+    "length": 1329,
+    "climb": 211
+  },
+  "stu-s-line": {
+    "text": "Another way to finish Blue Trail, with a sting in its tail.",
+    "length": 449,
+    "climb": 52
+  },
+  "sweet-steeps": {
+    "text": "More steep than sweet, with the steepest finish on the map.",
+    "length": 1028,
+    "climb": 165
+  },
+  "the-east-rut": {
+    "text": "The shorter, steeper of the two Ruts.",
+    "length": 1003,
+    "climb": 128
+  },
+  "the-glades": {
+    "text": "A nice breather after the climb up Sweet Steeps.",
+    "length": 569,
+    "climb": 30
+  },
+  "the-link": {
+    "text": "Your way from the Alpine clubhouse to the bottom of Alpine Express.",
+    "length": 347,
+    "climb": 30
+  },
+  "the-spur": {
+    "text": "Short, sharp and over before you know it.",
+    "length": 123,
+    "climb": 16
+  },
+  "the-switchback": {
+    "text": "All that winding pays off. It's easier than Lover's Loop or Alpine Express.",
+    "length": 983,
+    "climb": 145
+  },
+  "the-west-rut": {
+    "text": "The longer, easier of the two Ruts.",
+    "length": 1305,
+    "climb": 149
+  },
+  "to-bench": {
+    "text": "Go on, have a seat.",
+    "length": 19,
+    "climb": 0
+  },
+  "to-bruce-trail": {
+    "text": "The back way in to Loree Forest and the Bruce Trail.",
+    "length": 1997,
+    "climb": 23
+  },
+  "to-craigleith-north-lodge": {
+    "text": "Gets you from Craigleith North Lodge to Backstairs and Lover's Loop.",
+    "length": 609,
+    "climb": 49
+  },
+  "to-crossover": {
+    "text": "A quick link between Crossover and Backbowl.",
+    "length": 126,
+    "climb": 12
+  },
+  "to-east-rut": {
+    "text": "Gets you across from Blue Trail to The East Rut.",
+    "length": 205,
+    "climb": 12
+  },
+  "to-green-trail": {
+    "text": "A proper warm-up before Green Trail or Red Trail.",
+    "length": 609,
+    "climb": 82
+  },
+  "to-lookout-bench": {
+    "text": "The back way to the lookout bench.",
+    "length": 351,
+    "climb": 7
+  },
+  "to-red-trail": {
+    "text": "The shorter way in to Red Trail and Green Trail.",
+    "length": 273,
+    "climb": 39
+  },
+  "to-river": {
+    "text": "Warm up here on your way from the Alpine clubhouse to River Route.",
+    "length": 580,
+    "climb": 40
+  },
+  "to-south": {
+    "text": "An easy walk from the Alpine clubhouse to Northside Trail and Sweet Steeps.",
+    "length": 420,
+    "climb": 15
+  },
+  "to-steeps": {
+    "text": "A side door into Sweet Steeps, before it gets hard.",
+    "length": 48,
+    "climb": 4
+  },
+  "to-sweet-steeps": {
+    "text": "Skips the easy half of Sweet Steeps and goes straight to the hard part.",
+    "length": 222,
+    "climb": 23
+  },
+  "to-trailhead": {
+    "text": "Gets you to the start of Blue, Orange and Yellow, nicely warmed up.",
+    "length": 512,
+    "climb": 57
+  },
+  "top-traverse": {
+    "text": "The easy way along the top, once you've done the climbing.",
+    "length": 1823,
+    "climb": 19
+  },
+  "woodpecker": {
+    "text": "Takes you from Crossover towards the Bruce Trail more gently than Connector.",
+    "length": 275,
+    "climb": 33
+  },
+  "yellow-trail": {
+    "text": "The big one. It has more steep climbing than any other trail.",
+    "length": 1328,
+    "climb": 241
+  }
+}

@@ -1,8 +1,10 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
+import { saveOfflineMap } from '../services/offlineMap';
 import { track } from '../services/telemetry';
 import { useMapOpening } from './useMapOpening';
 
+jest.mock('../services/offlineMap', () => ({ saveOfflineMap: jest.fn() }));
 jest.mock('../services/telemetry', () => ({ track: jest.fn() }));
 
 const position = { latitude: 44.52, longitude: -80.35 };
@@ -48,7 +50,7 @@ const wait = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
 
 beforeEach(() => {
   jest.useFakeTimers();
-  jest.mocked(track).mockClear();
+  jest.clearAllMocks();
 });
 afterEach(() => {
   jest.restoreAllMocks();
@@ -79,6 +81,16 @@ test('opens anyway if the map never loads', async () => {
     duration_ms: expect.any(Number),
     has_failed: false,
   });
+});
+
+test('saves the map for offline use once it has loaded, however late', async () => {
+  const map = await setUp({ isQuiet: true });
+  await wait(8000);
+  expect(saveOfflineMap).not.toHaveBeenCalled();
+
+  await map.load();
+  await map.load();
+  expect(saveOfflineMap).toHaveBeenCalledTimes(1);
 });
 
 test('waits less once a download has failed, however many do', async () => {

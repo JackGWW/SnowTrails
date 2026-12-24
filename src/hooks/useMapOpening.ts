@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef } from 'react';
 import { AppState } from 'react-native';
+import { saveOfflineMap } from '../services/offlineMap';
 import { track } from '../services/telemetry';
 import type { useMapCamera } from './useMapCamera';
 import type { useUserLocation } from './useUserLocation';
@@ -100,6 +101,8 @@ export function useMapOpening({ user, camera, isUncovered, onOpen }: Options) {
       hasLoaded.current = true;
       track('map_loaded', { duration_ms: getDuration() });
       open();
+      // There is a connection now, and the user isn't waiting for the map any more.
+      void saveOfflineMap();
     },
 
     /** Mapbox calls this for every tile it can't get, so without a connection it runs many times. */

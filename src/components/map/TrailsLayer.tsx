@@ -118,7 +118,7 @@ export default function TrailsLayer({ selectedId, isDimmed, onSelect }: Props) {
             symbolPlacement: 'line',
             symbolSpacing: 420,
             textField: ['get', 'trailName'],
-            textFont: ['DIN Offc Pro Medium', 'Arial Unicode MS Regular'],
+            textFont: ['DIN Pro Medium', 'Arial Unicode MS Regular'],
             textSize: 13,
             textOffset: [0, 1.15],
             textMaxAngle: 25,

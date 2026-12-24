@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
 import { colors } from '../../theme';
-import { getProfilePath, getProfilePoint } from '../../utils/routeShape';
+import { getProfilePath, getProfileTop } from '../../utils/routeShape';
 import type { SteepSection } from '../../utils/trails';
 
 const STROKE_WIDTH = 3;
@@ -11,6 +11,10 @@ const CHEVRON_SPACE = 14;
 /** Keeps chevrons at either end inside the chart. */
 const CHEVRON_MARGIN = 7;
 const CHEVRON = 'M-2 -4 2 0 -2 4';
+/** From the middle of a chevron down to the line. */
+const CHEVRON_HEIGHT = 8.5;
+/** From the middle of the mark to either side. */
+const CHEVRON_REACH = { single: 5, double: 8 };
 /** Chevrons follow the line: tilted up on a climb and down on a drop. */
 const CLIMB_ANGLE = -20;
 const DROP_ANGLE = 20;
@@ -39,12 +43,12 @@ export default function ElevationChart({
   const clipId = useId();
   const line = getProfilePath(heights, width, height, STROKE_WIDTH);
   const area = `${line} L${width} ${height} L0 ${height} Z`;
-  const start = `${startLabel}, ${Math.round(heights[0]!)} m`;
-  const end = `${endLabel}, ${Math.round(heights[heights.length - 1]!)} m`;
+  const start = `${startLabel}, ${Math.round(heights[0]!)}`;
+  const end = `${endLabel}, ${Math.round(heights[heights.length - 1]!)}`;
   const top = steepSections.length > 0 ? CHEVRON_SPACE : 0;
 
   return (
-    <View accessible accessibilityLabel={`Elevation. ${start}. ${end}.`}>
+    <View accessible accessibilityLabel={`Elevation. ${start} m. ${end} m.`}>
       <View
         style={{ height: height + top }}
         onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
@@ -79,13 +83,16 @@ export default function ElevationChart({
                 strokeLinecap="round"
               />
               {steepSections.map((section) => {
-                const middle = (section.start + section.end) / 2;
-                const [x, y] = getProfilePoint(middle, heights, width, height, STROKE_WIDTH);
+                const middle = ((section.start + section.end) / 2) * width;
+                const x = Math.min(width - CHEVRON_MARGIN, Math.max(CHEVRON_MARGIN, middle));
+                const reach = CHEVRON_REACH[section.isVerySteep ? 'double' : 'single'];
+                // Clear of the line on both sides, because long trails are drawn very steep.
+                const y = getProfileTop(x - reach, x + reach, heights, width, height, STROKE_WIDTH);
                 return (
                   <G
                     key={section.start}
-                    x={Math.min(width - CHEVRON_MARGIN, Math.max(CHEVRON_MARGIN, x))}
-                    y={y - 10}
+                    x={x}
+                    y={y - CHEVRON_HEIGHT}
                     rotation={section.isDrop ? DROP_ANGLE : CLIMB_ANGLE}
                     fill="none"
                     stroke={colors.ink}
@@ -104,10 +111,10 @@ export default function ElevationChart({
       </View>
       <View style={styles.labels}>
         <Text style={styles.label} maxFontSizeMultiplier={1.4}>
-          {start}
+          {start}m
         </Text>
         <Text style={styles.label} maxFontSizeMultiplier={1.4}>
-          {end}
+          {end}m
         </Text>
       </View>
     </View>

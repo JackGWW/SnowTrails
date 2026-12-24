@@ -34,7 +34,7 @@ export default function StatsRow({ stats, size = 'medium' }: Props) {
             maxFontSizeMultiplier={1.2}
           >
             {value}
-            {unit && <Text style={{ fontSize: fontSize * 0.55 }}> {unit}</Text>}
+            {unit && <Text style={{ fontSize: fontSize * 0.55 }}>{unit}</Text>}
           </Text>
           <Text style={styles.label} numberOfLines={1} maxFontSizeMultiplier={1.4}>
             {label}

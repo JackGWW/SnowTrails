@@ -1,11 +1,8 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { colors } from '../../theme';
 import { formatElevation, formatLength } from '../../utils/formatters';
-import { describeSteepness, type Trail } from '../../utils/trails';
+import type { Trail } from '../../utils/trails';
 import { BottomPanel, ElevationChart, SheetHeader, StatsRow } from '../ui';
-
-/** Trails that rise less than this have no clear top and bottom. */
-const HILL_METERS = 15;
 
 interface Props {
   trail: Trail;
@@ -13,12 +10,9 @@ interface Props {
   onHeightChange: (height: number) => void;
 }
 
-/** The tapped trail's name, steepness, length and climb. */
+/** The tapped trail's name, what it is like, its length and its climb. */
 export default function TrailCard({ trail, onClose, onHeightChange }: Props) {
-  const { trailName, color, isDotted, steepSections, details, profile } = trail;
-  const description = isDotted ? 'Marked for skiers' : describeSteepness(steepSections);
-  const isHill =
-    profile !== null && profile[profile.length - 1]! - profile[0]! > HILL_METERS;
+  const { trailName, color, description, isHill, steepSections, details, profile } = trail;
 
   return (
     <BottomPanel onHeightChange={onHeightChange}>

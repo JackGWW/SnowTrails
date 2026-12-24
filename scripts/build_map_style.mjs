@@ -11,6 +11,10 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const OUTPUT = path.join(ROOT, 'src/components/map/winterStyle.json');
 const BASE_STYLE = 'https://api.mapbox.com/styles/v1/jackgww/ckixum56n651w19npcrja4rnq';
 
+const VECTOR_TILESETS = 'mapbox.mapbox-terrain-v2,mapbox.mapbox-streets-v8';
+const VECTOR_URL = `mapbox://${VECTOR_TILESETS}`;
+const VECTOR_TILES = `mapbox://tiles/${VECTOR_TILESETS}/{z}/{x}/{y}.vector.pbf`;
+
 const SNOW = '#F7FAFC';
 const WOODS = '#CFE0D8';
 const WATER = '#B5D8EC';
@@ -79,14 +83,21 @@ const base = await response.json();
 const missing = Object.keys(PAINT).filter((id) => !base.layers.some((layer) => layer.id === id));
 if (missing.length > 0) throw new Error(`The base style no longer has: ${missing.join(', ')}`);
 
+// The sources list their tiles, because Mapbox draws nothing at all until it has looked up a url,
+// which it can't without a signal. See useMapStyle.
+const { composite, ...others } = base.sources;
+if (composite?.url !== VECTOR_URL || Object.keys(others).length > 0) {
+  throw new Error('The base style has other sources now: update them here and in useMapStyle');
+}
+
 const style = {
   version: base.version,
   name: 'SnowTrails Winter',
   sources: {
-    ...base.sources,
+    composite: { type: 'vector', maxzoom: 16, tiles: [VECTOR_TILES] },
     'winter-dem': {
       type: 'raster-dem',
-      url: 'mapbox://mapbox.mapbox-terrain-dem-v1',
+      tiles: ['mapbox://tiles/raster/v1/mapbox.mapbox-terrain-dem-v1/{z}/{x}/{y}.png'],
       tileSize: 512,
       maxzoom: 14,
     },

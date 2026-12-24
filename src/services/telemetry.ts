@@ -45,6 +45,8 @@ export type TelemetryEvents = {
   map_load_failed: { duration_ms: number };
   /** The map was shown before it had loaded. It can still load after this. */
   map_load_timed_out: { duration_ms: number; has_failed: boolean };
+  /** The map around the trails is now on the phone. Happens once, unless its settings change. */
+  offline_map_saved: { duration_ms: number; size_kb: number };
   location_permission_checked: { is_granted: boolean; can_ask_again: boolean };
   location_found: { duration_ms: number; is_on_map: boolean };
   location_mode_changed: { mode: LocationMode };
@@ -74,6 +76,8 @@ export type TelemetryEvents = {
     /** Null if there was no response. */
     status: number | null;
     is_timeout: boolean;
+    /** The route is still on the phone. */
+    will_retry: boolean;
   };
 
   history_opened: { recording_count: number };

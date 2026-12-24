@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { allTrails, describeSteepness, getTrail } from '../../utils/trails';
+import { allTrails, getTrail } from '../../utils/trails';
 import TrailCard from './TrailCard';
 
 jest.mock('react-native-worklets', () =>
@@ -16,38 +16,32 @@ jest.mock('react-native-safe-area-context', () =>
 const renderCard = (id: string, onClose = () => {}) =>
   render(<TrailCard trail={getTrail(id)!} onClose={onClose} onHeightChange={() => {}} />);
 
-test('shows how long and steep a trail is', async () => {
+test('shows what a trail is like and how long it is', async () => {
   const onClose = jest.fn();
-  const { steepSections, details, profile } = getTrail('alpine-express')!;
+  const { description, details, profile } = getTrail('alpine-express')!;
   const { length, climb } = details!;
   await renderCard('alpine-express', onClose);
 
   expect(screen.getByText('Alpine Express')).toBeTruthy();
-  expect(steepSections.length).toBeGreaterThan(0);
-  expect(screen.getByText(describeSteepness(steepSections))).toBeTruthy();
+  expect(screen.getByText(description)).toBeTruthy();
   expect(screen.getByLabelText(`Length: ${length} m`)).toBeTruthy();
   expect(screen.getByLabelText(`Climb: ${climb} m`)).toBeTruthy();
-  expect(screen.getByText(`Bottom, ${Math.round(profile!.at(0)!)} m`)).toBeTruthy();
-  expect(screen.getByText(`Top, ${Math.round(profile!.at(-1)!)} m`)).toBeTruthy();
+  expect(screen.getByText(`Bottom, ${Math.round(profile!.at(0)!)}m`)).toBeTruthy();
+  expect(screen.getByText(`Top, ${Math.round(profile!.at(-1)!)}m`)).toBeTruthy();
 
   await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
   expect(onClose).toHaveBeenCalledTimes(1);
 });
 
-test('leaves out the length of a trail that hides it, but not its hill', async () => {
-  await renderCard('blue-trail');
-  expect(screen.getByText(/^Steep for \d+ m, up to \d+%$/)).toBeTruthy();
-  expect(screen.queryByText('Length')).toBeNull();
-  expect(screen.getByText(/^Top, \d+ m$/)).toBeTruthy();
+test('every snowshoe trail has a length and a hill to show', () => {
+  const snowshoeTrails = allTrails.features.filter(({ properties }) => !properties.isDotted);
+  const incomplete = snowshoeTrails.filter(({ properties: { details, profile } }) => !details || !profile);
+  expect(incomplete.map(({ properties }) => properties.id)).toEqual([]);
 });
 
-test('says when nothing is steep', async () => {
-  await renderCard('deer-run');
-  expect(screen.getByText('No steep sections')).toBeTruthy();
-});
-
-test('says that ski trails are for skiers instead of how steep they are', async () => {
+test('says that ski trails are for skiers, without a length or a hill', async () => {
   await renderCard(allTrails.features.find(({ properties }) => properties.isDotted)!.properties.id);
-  expect(screen.getByText('Marked for skiers')).toBeTruthy();
+  expect(screen.getByText(/for cross-country skiers/)).toBeTruthy();
+  expect(screen.queryByText('Length')).toBeNull();
   expect(screen.queryByLabelText(/^Elevation/)).toBeNull();
 });

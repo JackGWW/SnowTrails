@@ -5,9 +5,10 @@ import json
 import unittest
 from pathlib import Path
 
+from descriptions import load_descriptions, problems
 from recording_dates import is_in_range, month
 from steepness import bearing, chevrons, steep_sections
-from trail_stats import Elevations, densify, resample, smooth, total_climb, trail_stats
+from trail_stats import Elevations, densify, is_hill, resample, smooth, total_climb, trail_stats
 
 POINTS = [(44.5, -80.35), (44.51, -80.35), (44.52, -80.35)]
 KNOWN_HEIGHTS = {
@@ -141,6 +142,43 @@ class Steepness(unittest.TestCase):
     def test_bearings(self):
         self.assertAlmostEqual(bearing((44.5, -80.35), (44.5, -80.34)), 90)
         self.assertAlmostEqual(bearing((44.5, -80.35), (44.5, -80.36)), 270)
+
+
+class Descriptions(unittest.TestCase):
+    WRITTEN = {"river-route": {"text": "A climb.", "length": 1000, "climb": 90}}
+
+    def test_accepts_small_changes_to_a_trail(self):
+        self.assertEqual(problems(self.WRITTEN, {"river-route": (1080, 99)}), [])
+
+    def test_asks_for_another_look_when_a_trail_has_changed(self):
+        [found] = problems(self.WRITTEN, {"river-route": (1000, 120)})
+        self.assertIn("climb is now 120 m instead of 90 m", found)
+
+    def test_finds_missing_and_leftover_descriptions(self):
+        found = problems(self.WRITTEN, {"new-trail": (100, 10)})
+        self.assertEqual(
+            found, ["new-trail: has no description", "river-route: there is no such trail"]
+        )
+
+    def test_the_app_has_the_latest_text(self):
+        trails = json.loads((Path(__file__).parent / "json" / "all_trails.json").read_text())
+        in_app = {
+            feature["properties"]["id"]: feature["properties"]["description"]
+            for feature in trails["features"]
+        }
+        written = {trail_id: entry["text"] for trail_id, entry in load_descriptions().items()}
+        self.assertEqual(in_app, written)
+
+    def test_descriptions_are_short(self):
+        # Two lines on a phone at most.
+        for trail_id, entry in load_descriptions().items():
+            self.assertLessEqual(len(entry["text"]), 80, trail_id)
+
+    def test_only_hills_have_a_top_and_bottom(self):
+        self.assertTrue(is_hill([100, 120]))
+        self.assertFalse(is_hill([100, 110]))
+        self.assertFalse(is_hill([100, 130, 110]))
+        self.assertFalse(is_hill([412, 393, 436]))
 
 
 class Terrain(unittest.TestCase):
