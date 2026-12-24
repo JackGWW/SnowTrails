@@ -1,6 +1,6 @@
 /**
  * Draws the hill that shows while the map loads (src/components/loading/contours.json). It is made
- * up, not the real hill: the first line follows the outline of the snowshoe on the splash screen,
+ * up, not the real hill: the first line follows the outlines of the snowshoes on the splash screen,
  * and further out they loosen into a hill with a smaller knoll above it. Run it again after
  * changing it, or after changing assets/logo/splashLogo.svg:
  *
@@ -11,35 +11,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+const LOGO = path.resolve(import.meta.dirname, '../assets/logo/splashLogo.svg');
 const OUTPUT = path.resolve(import.meta.dirname, '../src/components/loading/contours.json');
 
-/** How far down the hill each line is, from the snowshoe out. The gaps grow, so it flattens out. */
+/** How far down the hill each line is, from the snowshoes out. The gaps grow, so it flattens out. */
 const LEVELS = [15, 51, 95, 147, 210, 286];
 
-/** Where the outline is in splashLogo.svg, which is shown 180 points wide. */
-const LOGO = { scale: (1.3 * 180) / 1024, angle: (24 * Math.PI) / 180, top: -19 };
-/** The outline's right side from the toe to the tail, as Bézier curves. The left mirrors it. */
-const LOGO_CURVES = [
-  [
-    [0, -392],
-    [104, -392],
-    [182, -300],
-    [182, -176],
-  ],
-  [
-    [182, -176],
-    [182, -16],
-    [44, 160],
-    [44, 386],
-  ],
-  [
-    [44, 386],
-    [44, 410.3],
-    [24.3, 430],
-    [0, 430],
-  ],
-];
-const POINTS_PER_CURVE = 60;
+/** The drawing is 1024 wide, and shown 180 points wide. */
+const LOGO_WIDTH = 1024;
+const LOGO_SCALE = 180 / LOGO_WIDTH;
+const POINTS_PER_CURVE = 20;
 
 const CELL = 7;
 const GRID = { x: -756, y: -842, columns: 226, rows: 246 };
@@ -54,23 +35,37 @@ function bezierAt(points, t) {
   );
 }
 
-function getLogoOutline() {
-  const right = LOGO_CURVES.flatMap((curve) =>
-    Array.from({ length: POINTS_PER_CURVE }, (_, i) => bezierAt(curve, i / POINTS_PER_CURVE))
+/** The outline of each snowshoe: the first shape in the frame, wherever the drawing uses it. */
+function getLogoOutlines() {
+  const svg = fs.readFileSync(LOGO, 'utf8');
+  const outline = svg.match(/id="frame"[^>]*? d="\s*M([^Z]+)Z/)?.[1];
+  const places = [...svg.matchAll(/<use href="#snowshoe"(?: x="(\S+)" y="(\S+)")?\/>/g)];
+  if (!outline || !/^[-\d.C ]+$/.test(outline))
+    throw new Error('The outline has to be curves only');
+  if (places.length === 0) throw new Error('There are no snowshoes in the drawing');
+
+  const [start, ...curves] = outline.split('C').map((numbers) => {
+    const values = numbers.trim().split(' ').map(Number);
+    return Array.from({ length: values.length / 2 }, (_, i) => values.slice(i * 2, i * 2 + 2));
+  });
+  const points = curves.flatMap((curve, i) => {
+    const from = i === 0 ? start[0] : curves[i - 1].at(-1);
+    return Array.from({ length: POINTS_PER_CURVE }, (_, step) =>
+      bezierAt([from, ...curve], step / POINTS_PER_CURVE)
+    );
+  });
+  return places.map(([, left = 0, top = 0]) =>
+    points.map(([x, y]) => [
+      (x + Number(left) - LOGO_WIDTH / 2) * LOGO_SCALE,
+      (y + Number(top) - LOGO_WIDTH / 2) * LOGO_SCALE,
+    ])
   );
-  const left = right.slice(1).map(([x, y]) => [-x, y]);
-  const cos = Math.cos(LOGO.angle) * LOGO.scale;
-  const sin = Math.sin(LOGO.angle) * LOGO.scale;
-  return [...right, [0, 430], ...left.reverse()].map(([x, y]) => [
-    x * cos - (y + LOGO.top) * sin,
-    x * sin + (y + LOGO.top) * cos,
-  ]);
 }
 
-const outline = getLogoOutline();
+const outlines = getLogoOutlines();
 
-/** How far outside the snowshoe a point is, or a negative number inside it. */
-function distanceFromLogo(x, y) {
+/** How far outside an outline a point is, or a negative number inside it. */
+function distanceFrom(outline, x, y) {
   let distance = Infinity;
   let isInside = false;
   outline.forEach(([ax, ay], i) => {
@@ -86,14 +81,14 @@ function distanceFromLogo(x, y) {
 
 /** How far down the hill a point is. */
 function depthAt(x, y) {
-  const distance = distanceFromLogo(x, y);
+  const distance = Math.min(...outlines.map((outline) => distanceFrom(outline, x, y)));
   const angle = Math.atan2(y, x);
   const shape =
     -0.2 * Math.cos(angle - 2.35) +
     0.13 * Math.cos(2 * angle - 1) +
     0.09 * Math.cos(3 * angle + 0.7) +
     0.03 * Math.cos(5 * angle + 0.2);
-  // Close to the snowshoe the lines keep its shape.
+  // Close to the snowshoes the lines keep their shape.
   const amount = Math.min(1, Math.max(0, (distance - 14) / 150));
   const summit = distance / (1 + amount * shape);
 

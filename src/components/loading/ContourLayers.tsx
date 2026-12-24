@@ -211,7 +211,7 @@ interface Props {
 }
 
 /**
- * A hill of contour lines around the snowshoe in the middle of the screen. They pulse outwards while
+ * A hill of contour lines around the snowshoes in the middle of the screen. They pulse outwards while
  * the map loads. Then the hill turns to snow and clears, from the middle out.
  *
  * Every layer is a bitmap that only fades and scales, because redrawing any of them while the map

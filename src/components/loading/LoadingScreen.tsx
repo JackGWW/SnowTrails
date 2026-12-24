@@ -23,7 +23,7 @@ const LOGO_SIZE = 180;
 const LOGO_TIMEOUT_MS = 1000;
 const FADE_IN_MS = 220;
 const SPLASH_OUT_MS = 280;
-/** The snowshoe shrinks into the middle of the map, where the user's own position is. */
+/** The snowshoes shrink into the middle of the map, where the user's own position is. */
 const LOGO_OUT_MS = 380;
 const LOGO_END_SCALE = 0.1;
 
