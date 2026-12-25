@@ -1,0 +1,56 @@
+{
+  "configVersion": 0,
+  "apple": {
+    "info": {
+      "en-CA": {
+        "title": "SnowTrails",
+        "subtitle": "Snowshoe trail map & tracker",
+        "promoText": "A fresh map for a fresh winter. See where you are, spot the steep bits early, and keep going when your signal gives up.",
+        "description": "Your snowshoe guide to the trails around Alpine, Craigleith and Georgian Peaks.\n\n• See exactly where you are on more than 50km of trails\n• Spot the steep bits before your legs do\n• Lose your signal, not your way: the map works offline\n• Record your route with your phone in your pocket, then brag about the climb\n• Get the honest word on every trail. Backstairs climbs like a staircase. Feeling Lazy is a trap.\n\nFree, with no ads and no account. Just add snow.",
+        "keywords": [
+          "snowshoeing",
+          "hiking",
+          "winter",
+          "offline",
+          "alpine",
+          "craigleith",
+          "georgian",
+          "peaks",
+          "collingwood",
+          "escarpment",
+          "gps",
+          "ski"
+        ],
+        "supportUrl": "https://snowtrails.jackw.ca/#support",
+        "privacyPolicyUrl": "https://snowtrails.jackw.ca/#privacy-policy",
+        "releaseNotes": "SnowTrails has a new look for this winter, and plenty of improvements under the snow.\n\n• Redesigned map, with steep and very steep sections marked on the trails\n• Tap a trail for a short description, its length and climb, and an elevation chart\n• Distance and climb are much more accurate when you record a route",
+        "screenshots": {
+          "APP_IPHONE_67": [
+            "./store/apple/screenshot/en-CA/APP_IPHONE_67/1-live.jpg",
+            "./store/apple/screenshot/en-CA/APP_IPHONE_67/2-trail.jpg",
+            "./store/apple/screenshot/en-CA/APP_IPHONE_67/3-offline.jpg",
+            "./store/apple/screenshot/en-CA/APP_IPHONE_67/4-steep.jpg",
+            "./store/apple/screenshot/en-CA/APP_IPHONE_67/5-record.jpg",
+            "./store/apple/screenshot/en-CA/APP_IPHONE_67/6-history.jpg"
+          ],
+          "APP_IPHONE_65": [
+            "./store/apple/screenshot/en-CA/APP_IPHONE_65/1-live.jpg",
+            "./store/apple/screenshot/en-CA/APP_IPHONE_65/2-trail.jpg",
+            "./store/apple/screenshot/en-CA/APP_IPHONE_65/3-offline.jpg",
+            "./store/apple/screenshot/en-CA/APP_IPHONE_65/4-steep.jpg",
+            "./store/apple/screenshot/en-CA/APP_IPHONE_65/5-record.jpg",
+            "./store/apple/screenshot/en-CA/APP_IPHONE_65/6-history.jpg"
+          ],
+          "APP_IPHONE_55": [
+            "./store/apple/screenshot/en-CA/APP_IPHONE_55/1-live.jpg",
+            "./store/apple/screenshot/en-CA/APP_IPHONE_55/2-trail.jpg",
+            "./store/apple/screenshot/en-CA/APP_IPHONE_55/3-offline.jpg",
+            "./store/apple/screenshot/en-CA/APP_IPHONE_55/4-steep.jpg",
+            "./store/apple/screenshot/en-CA/APP_IPHONE_55/5-record.jpg",
+            "./store/apple/screenshot/en-CA/APP_IPHONE_55/6-history.jpg"
+          ]
+        }
+      }
+    }
+  }
+}

@@ -12,6 +12,8 @@ on:
       - "data/heatmap/**"
       - "evals/**"
       - "scripts/**"
+      - "store/**"
+      - "store.config.json"
       - "web-editor/**"
   workflow_dispatch:
     inputs:
