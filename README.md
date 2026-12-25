@@ -5,11 +5,12 @@ Download on [iOS](https://apps.apple.com/ca/app/snowtrails/id1553018641) or [And
 
 ## Screenshots
 <p float="left">
-<img src="https://github.com/jackgww/SnowTrails/blob/master/assets/screenshots/Android/1.jpg?raw=true" height="300">
-<img src="https://github.com/jackgww/SnowTrails/blob/master/assets/screenshots/Android/2.jpg?raw=true" height="300">
-<img src="https://github.com/jackgww/SnowTrails/blob/master/assets/screenshots/Android/3.jpg?raw=true" height="300">
-<img src="https://github.com/jackgww/SnowTrails/blob/master/assets/screenshots/Android/4.jpg?raw=true" height="300">
-<img src="https://github.com/jackgww/SnowTrails/blob/master/assets/screenshots/Android/5.jpg?raw=true" height="300">
+<img src="https://github.com/jackgww/SnowTrails/blob/master/store/google/en-CA/images/phoneScreenshots/1-live.jpg?raw=true" height="300">
+<img src="https://github.com/jackgww/SnowTrails/blob/master/store/google/en-CA/images/phoneScreenshots/2-trail.jpg?raw=true" height="300">
+<img src="https://github.com/jackgww/SnowTrails/blob/master/store/google/en-CA/images/phoneScreenshots/3-offline.jpg?raw=true" height="300">
+<img src="https://github.com/jackgww/SnowTrails/blob/master/store/google/en-CA/images/phoneScreenshots/4-steep.jpg?raw=true" height="300">
+<img src="https://github.com/jackgww/SnowTrails/blob/master/store/google/en-CA/images/phoneScreenshots/5-record.jpg?raw=true" height="300">
+<img src="https://github.com/jackgww/SnowTrails/blob/master/store/google/en-CA/images/phoneScreenshots/6-history.jpg?raw=true" height="300">
 </p>
 
 # Technical Details
