@@ -555,6 +555,23 @@ describe('a recording that was left on', () => {
     expect((await phone.launch()).getHikeEnd()).toBeNull();
   });
 
+  test('still notices driving home after a rest and a restart', async () => {
+    const phone = createPhone();
+    const before = await phone.launch();
+    await before.start();
+    await phone.walk(before, 0, 600);
+    phone.now += 40 * 60_000;
+    await before.handleLocations([sampleAt(600, phone.now)]);
+    before.keepRecording();
+    const after = await phone.launch();
+    phone.metersToTrail = 1000;
+    for (let meters = 600; meters <= 2600; meters += 50) {
+      phone.now += 5000;
+      await after.handleLocations([sampleAt(meters, phone.now)]);
+    }
+    expect(after.getHikeEnd()?.reason).toBe('drove');
+  });
+
   test('a phone whose clock is slow loses nothing when paused', async () => {
     const phone = createPhone();
     const recorder = await phone.launch();

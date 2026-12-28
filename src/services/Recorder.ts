@@ -205,7 +205,7 @@ export class Recorder {
 
   /** Goes through the route again, to know what the watch knew before the app was closed. */
   private watchAgain(session: RecordingSession, coordinates: Coordinate[]): HikeWatch {
-    const { stretchStartedAt, stillHikingAt } = session;
+    const { stretchStartedAt, stillHiking } = session;
     let watch = new HikeWatch(this.deps.distanceToTrail);
     const steps = coordinates.map((point) => ({
       time: point.timestamp,
@@ -219,7 +219,10 @@ export class Recorder {
     insert(stretchStartedAt, () => {
       watch = new HikeWatch(this.deps.distanceToTrail, watch.hasHiked);
     });
-    insert(stillHikingAt, () => watch.dismiss(stillHikingAt!, true));
+    if (stillHiking) {
+      const { at, reason } = stillHiking;
+      insert(at, () => watch.dismiss(at, reason === 'drove'));
+    }
     for (const step of steps) step.run();
     return watch;
   }
@@ -280,7 +283,7 @@ export class Recorder {
           stretchStartedAt: now,
           lastActivityAt: now,
           leftOnMs: 0,
-          stillHikingAt: null,
+          stillHiking: null,
         },
       });
       this.deps.track('recording_started');
@@ -427,7 +430,7 @@ export class Recorder {
     this.deps.track('hike_end_dismissed', { reason: end.reason });
     void this.deps.reminders.cancelReminders();
     this.remindIfStill();
-    this.updateSession({ stillHikingAt: now });
+    this.updateSession({ stillHiking: { at: now, reason: end.reason } });
     void this.save();
   }
 

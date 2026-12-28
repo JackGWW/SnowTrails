@@ -62,8 +62,8 @@ export interface RecordingSession {
   lastActivityAt: number;
   /** How long it was left on after the hike, if it has been stopped at the hike's end. Otherwise 0. */
   leftOnMs: number;
-  /** When they last said that they were still hiking. */
-  stillHikingAt: number | null;
+  /** The last time they said that they were still hiking, and what had made it look otherwise. */
+  stillHiking: { at: number; reason: 'still' | 'drove' } | null;
 }
 
 /** Whether the map camera follows the user, and whether it also turns with them. */
