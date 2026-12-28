@@ -1,4 +1,4 @@
-import type { Coordinate, LatLng } from '../types';
+import type { Coordinate, LatLng, TimedPosition } from '../types';
 import { distanceBetween, toRadians } from './geo';
 
 /** Keeps a flat walk looking flat instead of stretching every bump to the full height. */
@@ -6,10 +6,34 @@ const MIN_PROFILE_RANGE_METERS = 40;
 /** About a pixel of a small chart or thumbnail per point is all that can be seen. */
 const PROFILE_POINTS = 60;
 
+/** A stretch longer than both of these wasn't recorded: nobody knows which way the user went. */
+const GAP_MS = 30_000;
+const GAP_METERS = 30;
+
 type Point = [x: number, y: number];
 
 const toPath = (points: Point[]) =>
   `M${points.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(' L')}`;
+
+/** Splits a route into the stretches that were recorded and the gaps between them. */
+export function splitAtGaps<T extends TimedPosition>(
+  route: T[]
+): { recorded: T[][]; gaps: [T, T][] } {
+  const recorded: T[][] = [];
+  const gaps: [T, T][] = [];
+  let previous: T | null = null;
+  for (const point of route) {
+    const isGap =
+      previous !== null &&
+      point.timestamp - previous.timestamp > GAP_MS &&
+      distanceBetween(previous, point) > GAP_METERS;
+    if (previous && isGap) gaps.push([previous, point]);
+    if (!previous || isGap) recorded.push([]);
+    recorded.at(-1)!.push(point);
+    previous = point;
+  }
+  return { recorded, gaps };
+}
 
 /** An SVG path for a route, centred in a square, with `heading` pointing up. */
 export function getRoutePath(

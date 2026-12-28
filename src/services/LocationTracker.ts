@@ -1,5 +1,6 @@
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
+import { Platform } from 'react-native';
 import { colors } from '../theme';
 import type { LocationSample } from '../types';
 import { log, reportError } from './telemetry';
@@ -63,6 +64,17 @@ export function isTrackingActive(): Promise<boolean> {
 }
 
 /**
+ * Expo always tracks significant location changes on iOS as well. Since iOS 16.4, an app doing both
+ * can be suspended in the background, leaving long gaps, unless it has no distance filter or shows
+ * the location indicator: https://developer.apple.com/forums/thread/726945. The indicator alone may
+ * not be enough (thread 844579), so do both. GPSFilter thins out the extra samples.
+ */
+const PLATFORM_OPTIONS: Location.LocationTaskOptions =
+  Platform.OS === 'ios'
+    ? { showsBackgroundLocationIndicator: true }
+    : { timeInterval: 2500, distanceInterval: 2 }; // Granular enough for tight switchbacks
+
+/**
  * Starts location updates that continue in the background, using a foreground service on Android
  * and the location background mode on iOS. If updates are already running, this restarts them.
  */
@@ -70,8 +82,7 @@ export async function startTracking(): Promise<boolean> {
   try {
     await Location.startLocationUpdatesAsync(LOCATION_TASK_NAME, {
       accuracy: Location.Accuracy.Highest,
-      timeInterval: 2500,
-      distanceInterval: 2, // Granular enough for tight switchbacks
+      ...PLATFORM_OPTIONS,
       foregroundService: {
         notificationTitle: 'Recording Snowshoe Route',
         notificationBody: 'SnowTrails is recording your route',

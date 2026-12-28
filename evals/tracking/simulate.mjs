@@ -17,8 +17,9 @@ const POSITION = {
   typical: { ios: { fast: [2.2, 45], slow: [2.2, 300] }, android: { fast: [2.7, 45], slow: [3.4, 300] } },
   harsh: { ios: { fast: [2.7, 20], slow: [2.2, 300] }, android: { fast: [3.3, 25], slow: [3.4, 300] } },
 };
+// iOS has had no distance filter since the end of 2026, because one can get the app suspended. It was 2 m.
 export const PHONES = {
-  ios: { altFast: [1.4, 10], altSlow: [3, 400], altWhite: 0.15, bias: 6, biasSd: 3, accuracy: 4.7, minMove: 2, minSeconds: 1 },
+  ios: { altFast: [1.4, 10], altSlow: [3, 400], altWhite: 0.15, bias: 6, biasSd: 3, accuracy: 4.7, minMove: 0, minSeconds: 1 },
   android: { altFast: [0.5, 15], altSlow: [4, 400], altWhite: 0.1, bias: -34, biasSd: 3, accuracy: 3.5, minMove: 2, minSeconds: 2.5 },
 };
 
