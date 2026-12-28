@@ -13,7 +13,7 @@ import { bearingBetween, distanceBetween, getBoundsFromCoordinates } from './geo
 import { generateGPX } from './gpxConverter';
 import { isWithinMapBounds } from './mapConfig';
 import { generateRecordingName } from './recordingNameGenerator';
-import { getHeights, getProfilePath, getProfileTop, getRoutePath } from './routeShape';
+import { getHeights, getProfilePath, getProfileTop, getRoutePath, splitAtGaps } from './routeShape';
 import { allTrails, getNearestTrail, getTrail } from './trails';
 import { clampOffset, getFillScale, getFitScale } from './zoom';
 
@@ -201,4 +201,14 @@ test('the map style draws the trails without a signal, because no source has to 
     expect(source).not.toHaveProperty('url');
     expect(source.tiles).toHaveLength(1);
   }
+});
+
+test('splits a route where the phone recorded nothing, but not where the user rested', () => {
+  const at = (meters: number, seconds: number) => coordinateAt(meters, START_TIME + seconds * 1000);
+  const [a, b, rested, afterGap, last] = [at(0, 0), at(5, 5), at(8, 600), at(400, 1000), at(405, 1005)];
+  expect(splitAtGaps([a, b, rested, afterGap, last])).toEqual({
+    recorded: [[a, b, rested], [afterGap, last]],
+    gaps: [[rested, afterGap]],
+  });
+  expect(splitAtGaps([])).toEqual({ recorded: [], gaps: [] });
 });

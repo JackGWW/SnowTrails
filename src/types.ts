@@ -23,6 +23,8 @@ export interface Coordinate extends LocationSample {
 
 export type LatLng = Pick<Coordinate, 'latitude' | 'longitude'>;
 
+export type TimedPosition = LatLng & Pick<Coordinate, 'timestamp'>;
+
 export interface RecordingStats {
   /** Metres. */
   distance: number;

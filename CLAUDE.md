@@ -40,6 +40,8 @@ Locations flow one way: `LocationTracker` → `Recorder` → `TrackProcessor` �
 - **`services/TrackProcessor.ts`** turns samples into route points, distance and climb. `GPSFilter` rejects bad samples and smooths positions. `ElevationTracker` takes height from bundled LiDAR (`TerrainModel`, `data/json/park_terrain.json`), or from the phone outside the park. Change GPS behaviour here, not where samples are used, and run the eval bench before and after. Keep these files free of React and Expo, because the bench runs them in Node.
 - A point's `altitude` is the corrected height above sea level. `rawAltitude` is the phone's reading. Since version 2.3.0 it is measured from the GPS ellipsoid on both platforms, which is about 36 m lower here. Older iPhone recordings are from sea level.
 - **`services/legacyRecordings.ts`** moves recordings from the AsyncStorage format used up to version 2.3.0. Keep it while people may still update from those versions.
+- On iOS, track with no `distanceInterval` and with the location indicator on. Otherwise iOS may suspend the app while the phone is locked, which leaves gaps of many minutes. The simulator doesn't show this: test on a phone.
+- A stretch where nothing was recorded is drawn as dots (`splitAtGaps`), worked out from the points' times, so it also applies to old recordings.
 - Android can't start location tracking from the background. `recorder.reconnect()` resumes it once the UI is showing.
 
 ### Map style

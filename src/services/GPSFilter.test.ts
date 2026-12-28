@@ -45,3 +45,34 @@ test('continues from the anchor after a long pause without seeing a jump', () =>
   filter.reset(anchor);
   expect(filter.processSample(at(300, 3600)).acceptedCoordinate).not.toBeNull();
 });
+
+const poor = { accuracy: 20 };
+
+test('ignores one bad fix after a gap, although its average speed is possible', () => {
+  const filter = new GPSFilter();
+  filter.processSample(at(0, 0));
+  expect(filter.processSample(at(705, 77, poor)).acceptedCoordinate).toBeNull();
+  // Another bad fix much later doesn't confirm it.
+  expect(filter.processSample(at(720, 150, poor)).acceptedCoordinate).toBeNull();
+  expect(filter.processSample(at(60, 160, poor)).acceptedCoordinate).not.toBeNull();
+});
+
+test('accepts a fast move across a gap once later fixes agree', () => {
+  const filter = new GPSFilter();
+  filter.processSample(at(0, 0));
+  const accepted = Array.from(
+    { length: 15 },
+    (_, i) => filter.processSample(at(700 + i * 8, 77 + i, poor)).acceptedCoordinate !== null
+  );
+  expect(accepted.indexOf(true)).toBe(10);
+  expect(accepted.slice(10)).toEqual([true, true, true, true, true]);
+});
+
+test.each([
+  ['walking pace', at(600, 600, poor)],
+  ['a fast move with good accuracy', at(705, 77)],
+])('accepts %s across a gap straight away', (_name, sample) => {
+  const filter = new GPSFilter();
+  filter.processSample(at(0, 0));
+  expect(filter.processSample(sample).acceptedCoordinate).not.toBeNull();
+});

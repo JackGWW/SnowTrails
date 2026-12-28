@@ -4,6 +4,11 @@ import { bearingBetween, distanceBetween, METERS_PER_DEGREE, toRadians } from '.
 const DEFAULT_CONFIG = {
   maxAccuracyMeters: 25, // Reject points with accuracy worse than this
   maxRealisticSpeedMs: 12, // ~43 km/h - reject if implied speed exceeds this
+  // After a gap, one bad fix can be far away and still imply a possible speed. So a jump faster than
+  // a hiker needs good accuracy, or later fixes from the same place.
+  gapSeconds: 10,
+  maxSpeedAcrossGapMs: 3,
+  jumpConfirmationMs: 10000,
   coldStartAccuracyThreshold: 12, // Consider GPS "locked" at this accuracy
   coldStartMaxWaitMs: 30000, // Start anyway after this long, e.g. under dense canopy
   // Position smoothing (constant-velocity Kalman filter)
@@ -55,6 +60,8 @@ export class GPSFilter {
   private lastDisplay: Coordinate | null = null;
   private lastSample: LocationSample | null = null;
   private motion: Motion | null = null;
+  /** The first and latest fixes from a place that is suspiciously far away. */
+  private jump: { first: LocationSample; latest: LocationSample } | null = null;
   /** Whether good accuracy has been seen since the last reset. */
   private gpsLocked = false;
   private waitingSince: number | null = null;
@@ -69,6 +76,7 @@ export class GPSFilter {
     this.lastDisplay = anchor;
     this.lastSample = anchor;
     this.motion = null;
+    this.jump = null;
     this.gpsLocked = false;
     this.waitingSince = null;
   }
@@ -100,13 +108,17 @@ export class GPSFilter {
     return { displayCoordinate: smoothed, acceptedCoordinate: smoothed, isRoutePoint };
   }
 
+  private isPrecise({ accuracy }: LocationSample): boolean {
+    return accuracy === null || accuracy <= this.config.coldStartAccuracyThreshold;
+  }
+
   /** Early fixes can be far off, so wait for good accuracy, but not forever. */
-  private updateLock({ accuracy, timestamp }: LocationSample) {
+  private updateLock(sample: LocationSample) {
     if (this.gpsLocked) return;
+    const { timestamp } = sample;
     this.waitingSince ??= timestamp;
     this.gpsLocked =
-      accuracy === null ||
-      accuracy <= this.config.coldStartAccuracyThreshold ||
+      this.isPrecise(sample) ||
       timestamp - this.waitingSince >= this.config.coldStartMaxWaitMs;
     // Drop the poor early fixes from the smoothed position.
     if (this.gpsLocked) this.motion = null;
@@ -118,7 +130,28 @@ export class GPSFilter {
     const seconds = (sample.timestamp - this.lastSample.timestamp) / 1000;
     if (seconds <= 0) return false;
     if (!this.gpsLocked) return true;
-    return distanceBetween(this.lastSample, sample) / seconds <= this.config.maxRealisticSpeedMs;
+    const { maxRealisticSpeedMs, gapSeconds, maxSpeedAcrossGapMs } = this.config;
+    const speed = distanceBetween(this.lastSample, sample) / seconds;
+    if (speed > maxRealisticSpeedMs) return false;
+    if (seconds > gapSeconds && speed > maxSpeedAcrossGapMs && !this.isPrecise(sample)) {
+      return this.confirmsJump(sample);
+    }
+    this.jump = null;
+    return true;
+  }
+
+  /** Whether fixes have kept coming from the place this one jumped to. */
+  private confirmsJump(sample: LocationSample): boolean {
+    const { maxRealisticSpeedMs, gapSeconds, jumpConfirmationMs } = this.config;
+    const { first, latest } = this.jump ?? { first: sample, latest: sample };
+    const seconds = (sample.timestamp - latest.timestamp) / 1000;
+    const isFollowUp =
+      seconds <= gapSeconds && distanceBetween(latest, sample) <= maxRealisticSpeedMs * seconds;
+    this.jump = { first: isFollowUp ? first : sample, latest: sample };
+    if (sample.timestamp - this.jump.first.timestamp < jumpConfirmationMs) return false;
+    this.jump = null;
+    this.motion = null;
+    return true;
   }
 
   /** Kalman filter: weighs each fix by its accuracy against where the walker was heading. */
