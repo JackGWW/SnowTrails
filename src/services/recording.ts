@@ -6,7 +6,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Battery from 'expo-battery';
 import * as Crypto from 'expo-crypto';
 import parkTerrain from '../../data/json/park_terrain.json';
+import { getDistanceToTrail } from '../utils/trails';
 import { importLegacyRecordings } from './legacyRecordings';
+import * as reminders from './hikeReminders';
 import * as tracker from './LocationTracker';
 import { Recorder } from './Recorder';
 import { RecordingStore } from './RecordingStore';
@@ -40,6 +42,8 @@ export const recorder = new Recorder({
     return level < 0 ? null : level;
   },
   terrainHeightAt: createTerrainLookup(parkTerrain),
+  distanceToTrail: getDistanceToTrail,
+  reminders,
 });
 
 tracker.subscribeToLocationUpdates(recorder.handleLocations);

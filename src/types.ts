@@ -60,6 +60,10 @@ export interface RecordingSession {
   stretchStartedAt: number | null;
   /** The last time anything was recorded. Bounds the elapsed time after a crash. */
   lastActivityAt: number;
+  /** How long it was left on after the hike, if it has been stopped at the hike's end. Otherwise 0. */
+  leftOnMs: number;
+  /** When they last said that they were still hiking. */
+  stillHikingAt: number | null;
 }
 
 /** Whether the map camera follows the user, and whether it also turns with them. */

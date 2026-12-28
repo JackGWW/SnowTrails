@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Alert } from 'react-native';
+import { allowReminders, shouldAskAboutReminders } from '../../services/hikeReminders';
 import { recorder } from '../../services/recording';
 import { uploadRecording } from '../../services/RecordingUploadService';
 import { sampleAt } from '../../test/fixtures';
@@ -27,8 +28,22 @@ jest.mock('../../services/LocationTracker', () => ({
   startTracking: async () => true,
   stopTracking: async () => {},
 }));
+jest.mock('../../services/hikeReminders', () => ({
+  shouldAskAboutReminders: jest.fn(async () => false),
+  allowReminders: jest.fn(async () => {}),
+  REMINDER_TITLE: 'Finished your hike?',
+  REMINDER_TEXT: 'Your recording is still running.',
+  remindIfStill: async () => {},
+  remindAfterDriving: async () => {},
+  cancelReminders: async () => {},
+}));
 jest.mock('../../services/RecordingUploadService', () => ({ uploadRecording: jest.fn() }));
 jest.mock('../map', () => ({ showToast: jest.fn() }));
+
+afterEach(async () => {
+  jest.restoreAllMocks();
+  await act(async () => void (await recorder.discard()));
+});
 
 /** Presses a button and waits for what it started. */
 const press = (name: string) =>
@@ -45,7 +60,7 @@ async function renderPanel() {
       isHidden={false}
       onHeightChange={() => {}}
       onOpenHistory={() => {}}
-      onStarted={() => {}}
+      onHiking={() => {}}
       onSaved={onSaved}
     />
   );
@@ -93,4 +108,68 @@ test('a failed delete says so and keeps the recording', async () => {
 
   expect(showToast).toHaveBeenCalledWith('error', 'Could not delete your recording', expect.any(String));
   expect(recorder.getState().session?.status).toBe('paused');
+});
+
+describe('a recording that was left on', () => {
+  /** Walks for eight minutes, and notices 40 minutes later. */
+  async function leaveOn() {
+    await press('Record route');
+    const start = Date.now();
+    await act(async () => {
+      for (let i = 0; i < 100; i++) {
+        await recorder.handleLocations([sampleAt(i * 10, start + i * 5000)]);
+      }
+      jest.spyOn(Date, 'now').mockReturnValue(start + 40 * 60_000);
+      await recorder.handleLocations([sampleAt(991, start + 40 * 60_000)]);
+    });
+  }
+
+  test('asks whether the hike is over, and only then about saving it', async () => {
+    const onSaved = await renderPanel();
+    await leaveOn();
+    expect(screen.getByText(/^Did you finish at /)).toBeTruthy();
+    expect(screen.queryByText('Delete recording')).toBeNull();
+    expect(recorder.getState().session?.status).toBe('recording');
+
+    await press('Yes, finish');
+    expect(recorder.getState().session?.status).toBe('paused');
+    // The time after the hike isn't counted, on the panel or on the form.
+    expect(screen.getAllByLabelText(/^Time: 8:/)).toHaveLength(2);
+    await press('Close');
+    expect(screen.getByText(/^Finished at /)).toBeTruthy();
+    expect(screen.getByLabelText(/^Time: 8:/)).toBeTruthy();
+
+    await press('Save');
+    await press('Save recording');
+    expect(onSaved).toHaveBeenCalledTimes(1);
+  });
+
+  test('carries on if they are still hiking', async () => {
+    await renderPanel();
+    await leaveOn();
+    await press('Still hiking');
+    expect(screen.queryByText(/^Did you finish/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy();
+  });
+
+  test('can be deleted from the save form', async () => {
+    await renderPanel();
+    await leaveOn();
+    await press('Yes, finish');
+    const alert = jest.spyOn(Alert, 'alert');
+    await act(async () => void fireEvent.press(screen.getAllByText('Delete recording').at(-1)!));
+    const confirm = alert.mock.lastCall?.[2]?.find(({ text }) => text === 'Delete');
+    await act(async () => confirm?.onPress?.());
+    expect(screen.queryByText('Save recording')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Record route' })).toBeTruthy();
+  });
+});
+
+test('offers reminders when the first recording starts', async () => {
+  jest.mocked(shouldAskAboutReminders).mockResolvedValueOnce(true);
+  await renderPanel();
+  await press('Record route');
+  await press('Turn on reminders');
+  expect(allowReminders).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText('Turn on reminders')).toBeNull();
 });

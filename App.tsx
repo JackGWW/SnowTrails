@@ -26,6 +26,7 @@ import LiveMap from './src/components/LiveMap';
 import LoadingScreen from './src/components/loading/LoadingScreen';
 import { toastConfig } from './src/components/map';
 import StaticMap from './src/components/StaticMap';
+import { subscribeToReminderTaps } from './src/services/hikeReminders';
 import { colors, TAB_BAR_HEIGHT, TOP_MARGIN } from './src/theme';
 
 // Hidden by the intro or the loading screen, whichever comes first, once it is there to be seen.
@@ -113,6 +114,15 @@ function TouchTracking({ children }: { children: ReactNode }) {
 function Navigation({ isHidden, ...props }: MapOpeningProps & { isHidden: boolean }) {
   const navigationRef = useNavigationContainerRef<TabParams>();
   const currentRoute = useRef<string>(undefined);
+
+  // The recording is on the live map. Before the tabs are ready, that is where they start anyway.
+  useEffect(
+    () =>
+      subscribeToReminderTaps(() => {
+        if (navigationRef.isReady()) navigationRef.navigate('GPS');
+      }),
+    [navigationRef]
+  );
 
   const handleRouteChange = () => {
     const route = navigationRef.getCurrentRoute()?.name;

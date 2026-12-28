@@ -1,6 +1,6 @@
 import allTrailsJson from '../../data/json/all_trails.json';
 import type { LatLng } from '../types';
-import { toRadians } from './geo';
+import { METERS_PER_DEGREE, toRadians } from './geo';
 
 export interface SteepSection {
   /** Where it is along the trail going up the hill, from 0 to 1. */
@@ -68,6 +68,12 @@ function squaredDistanceTo(id: string, point: LatLng): number {
     nearest = Math.min(nearest, (a.x + t * dx) ** 2 + (a.y + t * dy) ** 2);
   }
   return nearest;
+}
+
+/** How far a point is from the nearest trail of any kind, in metres. */
+export function getDistanceToTrail(point: LatLng): number {
+  const squared = [...trailsById.keys()].map((id) => squaredDistanceTo(id, point));
+  return Math.sqrt(Math.min(...squared)) * METERS_PER_DEGREE;
 }
 
 /** Which of several trails near a tap was meant. */

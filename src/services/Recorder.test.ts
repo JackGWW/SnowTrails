@@ -17,6 +17,9 @@ function createPhone() {
     trackingDelay: 0,
     errors: [] as string[],
     events: [] as unknown[][],
+    /** What the phone will say, or has said. */
+    reminders: [] as unknown[][],
+    metersToTrail: 0,
     terrainHeightAt: undefined as TerrainLookup | undefined,
     store: null as unknown as RecordingStore,
     /** Starts the app. Anything held only in memory by an earlier launch is gone. */
@@ -42,6 +45,12 @@ function createPhone() {
           return phone.battery;
         },
         terrainHeightAt: phone.terrainHeightAt,
+        distanceToTrail: () => phone.metersToTrail,
+        reminders: {
+          remindIfStill: async (at) => void phone.reminders.push(['still', at]),
+          remindAfterDriving: async () => void phone.reminders.push(['drove']),
+          cancelReminders: async () => void phone.reminders.push(['cancel']),
+        },
         now: () => phone.now,
       });
       await recorder.ready;
@@ -147,6 +156,12 @@ test('locations delivered before the recording is restored are not lost', async 
     createId: () => 'unused',
     reportError: () => {},
     track: () => {},
+    distanceToTrail: () => 0,
+    reminders: {
+      remindIfStill: async () => {},
+      remindAfterDriving: async () => {},
+      cancelReminders: async () => {},
+    },
     now: () => phone.now,
   });
   await recorder.handleLocations([sampleAt(60, phone.now)]);
@@ -382,4 +397,228 @@ test('a recording that could not be saved is not reported as saved', async () =>
   jest.spyOn(phone.store, 'finishSession').mockRejectedValueOnce(new Error('disk full'));
   await expect(recorder.finish('Hike')).rejects.toThrow('disk full');
   expect(phone.events).toEqual([['recording_started']]);
+});
+
+describe('a recording that was left on', () => {
+  /** Walks 600 m, sits down for two hours and then drives 5 km. */
+  async function forget(recorder: Recorder, phone: ReturnType<typeof createPhone>) {
+    await recorder.start();
+    await phone.walk(recorder, 0, 600);
+    const hikedUntil = phone.now;
+    phone.now += 2 * HOUR;
+    phone.metersToTrail = 1000;
+    for (let meters = 600; meters <= 5600; meters += 50) {
+      phone.now += 5000;
+      await recorder.handleLocations([sampleAt(meters, phone.now)]);
+    }
+    return hikedUntil;
+  }
+
+  test('is noticed from the clock alone when the phone lies still', async () => {
+    const phone = createPhone();
+    const recorder = await phone.launch();
+    await recorder.start();
+    await phone.walk(recorder, 0, 600);
+    phone.now += HOUR / 4;
+    expect(recorder.getHikeEnd()).toBeNull();
+    phone.now += HOUR / 2;
+    expect(recorder.getHikeEnd()?.reason).toBe('still');
+    await phone.walk(recorder, 605, 1100);
+    expect(recorder.getHikeEnd()).toBeNull();
+  });
+
+  test('sends a reminder on driving off, and takes it back on finishing', async () => {
+    const phone = createPhone();
+    const recorder = await phone.launch();
+    const hikedUntil = await forget(recorder, phone);
+
+    const end = recorder.getHikeEnd()!;
+    expect(end.reason).toBe('drove');
+    expect(Math.abs(end.time - hikedUntil)).toBeLessThan(90_000);
+    expect(phone.reminders.filter(([kind]) => kind === 'drove')).toEqual([['drove']]);
+    expect(phone.events).toContainEqual(['drive_noticed']);
+
+    await recorder.finish('Hike');
+    expect(phone.reminders.at(-1)).toEqual(['cancel']);
+  });
+
+  test('is saved up to the end of the hike', async () => {
+    const phone = createPhone();
+    const recorder = await phone.launch();
+    await forget(recorder, phone);
+    const end = recorder.getHikeEnd()!;
+    await recorder.endHike();
+    expect(phone.isTracking).toBe(false);
+    expect(recorder.getHikeEnd()?.time).toBe(end.time);
+    const route = await recorder.finish('Hike');
+
+    expect(route.stats.distance).toBeGreaterThan(500);
+    expect(route.stats.distance).toBeLessThan(620);
+    expect(route.stats.elapsedTime).toBe(Math.floor((end.time - START_TIME) / 1000));
+    expect(route.coordinates.at(-1)!.timestamp).toBeLessThanOrEqual(end.time);
+    const [summary] = await phone.store.listRecordings();
+    const saved = await phone.store.getRecording(summary!.id);
+    expect(saved).toMatchObject({ stats: route.stats, coordinates: route.coordinates });
+  });
+
+  test('keeps the whole route if saving fails, and if they carry on', async () => {
+    const phone = createPhone();
+    const recorder = await phone.launch();
+    await forget(recorder, phone);
+    const { coordinates } = recorder.getState();
+    jest.spyOn(phone.store, 'finishSession').mockRejectedValueOnce(new Error('disk full'));
+    await expect(recorder.finish('Hike')).rejects.toThrow();
+    expect(recorder.getState().coordinates).toBe(coordinates);
+    expect(recorder.getHikeEnd()?.reason).toBe('drove');
+
+    await recorder.resume();
+    expect(elapsed(recorder, phone.now)).toBe(Math.floor((phone.now - START_TIME) / 1000));
+    const route = await recorder.finish('Hike');
+    expect(route.coordinates).toEqual(coordinates);
+    const [summary] = await phone.store.listRecordings();
+    expect((await phone.store.getRecording(summary!.id))?.coordinates).toEqual(coordinates);
+  });
+
+  test('carries on when they say they are still hiking', async () => {
+    const phone = createPhone();
+    const recorder = await phone.launch();
+    await forget(recorder, phone);
+    const { coordinates } = recorder.getState();
+    recorder.keepRecording();
+    expect(recorder.getHikeEnd()).toBeNull();
+    expect(recorder.getState()).toMatchObject({ session: { status: 'recording' }, coordinates });
+    expect(phone.events).toContainEqual(['hike_end_dismissed', { reason: 'drove' }]);
+    // The old reminders go, and new ones count from now.
+    expect(phone.reminders.slice(-2)).toEqual([['cancel'], ['still', phone.now]]);
+  });
+
+  test('is still noticed after the app was closed', async () => {
+    const phone = createPhone();
+    const before = await phone.launch();
+    await forget(before, phone);
+    const end = before.getHikeEnd()!;
+    phone.now += 5 * HOUR;
+    const after = await phone.launch();
+    expect(after.getState().session?.status).toBe('paused');
+    // Only recorded points are left to work it out from, and not every location.
+    expect(after.getHikeEnd()?.reason).toBe('drove');
+    const { time } = after.getHikeEnd()!;
+    expect(Math.abs(time - end.time)).toBeLessThan(30_000);
+
+    // Now that the recording has been stopped there, that is where it stays.
+    const later = await phone.launch();
+    expect(later.getHikeEnd()?.time).toBe(time);
+    const route = await later.finish('Hike');
+    expect(route.coordinates.at(-1)!.timestamp).toBeLessThanOrEqual(time);
+    expect(route.stats.elapsedTime).toBe(Math.floor((time - START_TIME) / 1000));
+  });
+
+  test('does not ask again after a restart when they said they were still hiking', async () => {
+    const phone = createPhone();
+    const before = await phone.launch();
+    await forget(before, phone);
+    before.keepRecording();
+    phone.metersToTrail = 0;
+    await phone.walk(before, 5605, 6200);
+    phone.now += 5 * 60_000;
+    const after = await phone.launch();
+    expect(after.getState().session?.status).toBe('recording');
+    expect(after.getHikeEnd()).toBeNull();
+
+    // Even when it was too long ago to carry on, nothing is cut from the route.
+    phone.now += 20 * 60_000;
+    const later = await phone.launch();
+    expect(later.getState().session?.status).toBe('paused');
+    expect(later.getHikeEnd()).toBeNull();
+  });
+
+  test('nor when they were driving faster than a route keeps up with', async () => {
+    const phone = createPhone();
+    const before = await phone.launch();
+    await before.start();
+    await phone.walk(before, 0, 600);
+    phone.metersToTrail = 1000;
+    const drive = async (from: number, to: number) => {
+      for (let meters = from; meters <= to; meters += 44) {
+        phone.now += 2000;
+        await before.handleLocations([sampleAt(meters, phone.now)]);
+      }
+    };
+    await drive(600, 2300);
+    expect(before.getHikeEnd()?.reason).toBe('drove');
+    before.keepRecording();
+    // The route only catches up once they stop.
+    for (let i = 0; i < 90; i++) {
+      phone.now += 2000;
+      await before.handleLocations([sampleAt(2300, phone.now)]);
+    }
+    expect((await phone.launch()).getHikeEnd()).toBeNull();
+  });
+
+  test('a phone whose clock is slow loses nothing when paused', async () => {
+    const phone = createPhone();
+    const recorder = await phone.launch();
+    await recorder.start();
+    await phone.walk(recorder, 0, 600);
+    phone.now -= 2 * 60_000;
+    await recorder.pause();
+    expect((await phone.launch()).getHikeEnd()).toBeNull();
+  });
+
+  test('an old location after resuming is not a long rest', async () => {
+    const phone = createPhone();
+    const recorder = await phone.launch();
+    await recorder.start();
+    await phone.walk(recorder, 0, 600);
+    await recorder.pause();
+    phone.now += HOUR;
+    await recorder.resume();
+    await recorder.handleLocations([sampleAt(605, phone.now - (40 * HOUR) / 60)]);
+    await phone.walk(recorder, 605, 610);
+    expect(recorder.getHikeEnd()).toBeNull();
+  });
+
+  test('sends no reminders before the hike, not even after a pause', async () => {
+    const phone = createPhone();
+    const recorder = await phone.launch();
+    await recorder.start();
+    await phone.walk(recorder, 0, 50);
+    await recorder.pause();
+    await recorder.resume();
+    phone.metersToTrail = 1000;
+    for (let meters = 50; meters <= 5000; meters += 50) {
+      phone.now += 5000;
+      await recorder.handleLocations([sampleAt(meters, phone.now)]);
+    }
+    expect(recorder.getHikeEnd()).toBeNull();
+    expect(phone.reminders).toEqual([['cancel']]);
+  });
+
+  test('does not upload the drive home when it is deleted', async () => {
+    const phone = createPhone();
+    const recorder = await phone.launch();
+    await forget(recorder, phone);
+    const { time } = recorder.getHikeEnd()!;
+    const route = await recorder.discard();
+    expect(route!.coordinates.at(-1)!.timestamp).toBeLessThanOrEqual(time);
+  });
+
+  test('counts only the time since it was resumed as lying still', async () => {
+    const phone = createPhone();
+    const recorder = await phone.launch();
+    await recorder.start();
+    await phone.walk(recorder, 0, 600);
+    await recorder.pause();
+    phone.now += 3 * HOUR;
+    await recorder.resume();
+    // Nor does closing the app bring back the time before it.
+    expect((await phone.launch()).getHikeEnd()).toBeNull();
+    await phone.walk(recorder, 605, 700);
+    expect(recorder.getHikeEnd()).toBeNull();
+    phone.now += HOUR;
+    expect(recorder.getHikeEnd()?.reason).toBe('still');
+    const { stats } = await recorder.finish('Hike');
+    expect(stats.elapsedTime).toBeLessThan(720);
+    expect(stats.elapsedTime).toBeGreaterThan(600);
+  });
 });

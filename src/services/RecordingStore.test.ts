@@ -15,6 +15,8 @@ const session: RecordingSession = {
   accumulatedMs: 0,
   stretchStartedAt: START_TIME,
   lastActivityAt: START_TIME + 5000,
+  leftOnMs: 60_000,
+  stillHikingAt: START_TIME + 2000,
 };
 
 const saved = (id: string, date: number): Recording => ({

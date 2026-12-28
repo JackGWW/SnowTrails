@@ -39,6 +39,11 @@ export function formatLength(meters: number): { value: string; unit: 'm' | 'km' 
     : { value: (meters / 1000).toFixed(1), unit: 'km' };
 }
 
+/** For example "9:30 AM". */
+export function formatClockTime(timestamp: number): string {
+  return new Date(timestamp).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+}
+
 /** For example "Monday, Jan 5 at 9:30 AM", or "Jan 5, 2025 at 9:30 AM" in another year. */
 export function formatRecordingDate(timestamp: number, now = Date.now()): string {
   const date = new Date(timestamp);
@@ -49,6 +54,5 @@ export function formatRecordingDate(timestamp: number, now = Date.now()): string
     day: 'numeric',
     year: isThisYear ? undefined : 'numeric',
   });
-  const time = date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-  return `${day} at ${time}`;
+  return `${day} at ${formatClockTime(timestamp)}`;
 }

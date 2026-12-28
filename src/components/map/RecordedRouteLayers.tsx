@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react';
 import Mapbox from '@rnmapbox/maps';
+import { useHikeEnd } from '../../hooks/useHikeEnd';
 import { useRecording } from '../../hooks/useRecording';
 import { colors } from '../../theme';
 import type { LatLng, TimedPosition } from '../../types';
@@ -76,16 +77,23 @@ function RouteLayer({ id, coordinates, style }: RouteLayerProps) {
   );
 }
 
-/** The route being recorded, drawn all the way to where the user is now. */
+/** The route being recorded, up to where the user is now or where the hike ended. */
 export function LiveRouteLayer() {
   const { session, coordinates, currentPosition } = useRecording();
+  const hikeEnd = useHikeEnd();
+  const route = hikeEnd
+    ? coordinates.filter(({ timestamp }) => timestamp <= hikeEnd.time)
+    : coordinates;
   const isAhead =
-    session?.status === 'recording' && currentPosition !== null && coordinates.length > 0;
+    !hikeEnd &&
+    session?.status === 'recording' &&
+    currentPosition !== null &&
+    coordinates.length > 0;
 
   return (
     <RouteLayer
       id="recorded-route"
-      coordinates={isAhead ? [...coordinates, currentPosition] : coordinates}
+      coordinates={isAhead ? [...route, currentPosition] : route}
       style={solidStyle}
     />
   );

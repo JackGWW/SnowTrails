@@ -1,5 +1,5 @@
 /**
- * Exports the app icon and the splash screen's logo from the drawings in assets/logo. Run it again
+ * Exports the app icon, the splash screen's logo and Android's notification icon from the drawings in assets/logo. Run it again
  * after changing one, with the path to Chrome if it isn't in the usual place:
  *
  *   node scripts/export_logo.mjs [chrome]
@@ -12,17 +12,19 @@ import path from 'node:path';
 const ASSETS = path.resolve(import.meta.dirname, '../assets');
 const CHROME = process.argv[2] ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const SIZE = 1024;
+/** Every drawing is SIZE pixels wide, and exported at this scale. */
 const EXPORTS = {
-  'icon.svg': 'icon.png',
-  'iconForeground.svg': 'icon_foreground.png',
-  'splashLogo.svg': 'splashLogo.png',
+  'icon.svg': { output: 'icon.png', scale: 1 },
+  'iconForeground.svg': { output: 'icon_foreground.png', scale: 1 },
+  'splashLogo.svg': { output: 'splashLogo.png', scale: 1 },
+  'notificationIcon.svg': { output: 'notificationIcon.png', scale: 96 / SIZE },
 };
 
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'snowtrails-logo-'));
-for (const [drawing, output] of Object.entries(EXPORTS)) {
+for (const [drawing, { output, scale }] of Object.entries(EXPORTS)) {
   const svg = fs.readFileSync(path.join(ASSETS, 'logo', drawing), 'utf8');
   const page = path.join(folder, `${drawing}.html`);
-  fs.writeFileSync(page, `<style>body{margin:0}svg{display:block}</style>${svg}`);
+  fs.writeFileSync(page, `<style>body{margin:0}svg{display:block;width:${SIZE * scale}px;height:${SIZE * scale}px}</style>${svg}`);
   execFileSync(
     CHROME,
     [
@@ -31,7 +33,7 @@ for (const [drawing, output] of Object.entries(EXPORTS)) {
       '--default-background-color=00000000',
       '--force-device-scale-factor=1',
       `--user-data-dir=${path.join(folder, 'profile')}`,
-      `--window-size=${SIZE},${SIZE}`,
+      `--window-size=${SIZE * scale},${SIZE * scale}`,
       `--screenshot=${path.join(ASSETS, output)}`,
       `file://${page}`,
     ],

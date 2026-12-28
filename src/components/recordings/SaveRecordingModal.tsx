@@ -4,6 +4,7 @@ import { PostHogMaskView } from 'posthog-react-native';
 import { colors } from '../../theme';
 import type { LatLng, RecordingStats } from '../../types';
 import { Button, RouteThumbnail, SheetHeader, SheetModal, StatsRow } from '../ui';
+import DeleteLink from './DeleteLink';
 import { toStats } from './recordingStats';
 
 interface Props {
@@ -12,6 +13,7 @@ interface Props {
   stats: RecordingStats;
   route: LatLng[];
   onSave: (name: string) => void;
+  onDelete: () => void;
   onCancel: () => void;
   isSaving: boolean;
   hasFailed: boolean;
@@ -23,6 +25,7 @@ export default function SaveRecordingModal({
   stats,
   route,
   onSave,
+  onDelete,
   onCancel,
   isSaving,
   hasFailed,
@@ -67,6 +70,7 @@ export default function SaveRecordingModal({
         onPress={() => onSave(name.trim() || defaultName)}
         disabled={isSaving}
       />
+      {!isSaving && <DeleteLink onPress={onDelete} />}
     </SheetModal>
   );
 }
