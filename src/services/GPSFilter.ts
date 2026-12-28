@@ -83,7 +83,9 @@ export class GPSFilter {
 
   processSample(sample: LocationSample): FilterResult {
     const { accuracy } = sample;
-    const isAccurate = accuracy === null || accuracy <= this.config.maxAccuracyMeters;
+    // iOS marks an invalid position with a negative accuracy.
+    const isAccurate =
+      accuracy === null || (accuracy >= 0 && accuracy <= this.config.maxAccuracyMeters);
     if (!isAccurate || !this.isPlausible(sample)) {
       return { displayCoordinate: this.lastDisplay, acceptedCoordinate: null, isRoutePoint: false };
     }

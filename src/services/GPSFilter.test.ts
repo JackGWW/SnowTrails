@@ -24,6 +24,12 @@ test('ignores inaccurate fixes, even for display', () => {
   });
 });
 
+test('ignores a position the phone marks as invalid', () => {
+  const filter = new GPSFilter();
+  filter.processSample(at(0, 0));
+  expect(filter.processSample(at(5, 5, { accuracy: -1 })).acceptedCoordinate).toBeNull();
+});
+
 test('does not record impossible jumps', () => {
   const filter = new GPSFilter();
   filter.processSample(at(0, 0));

@@ -46,10 +46,10 @@ function RouteLayer({ id, coordinates, style }: RouteLayerProps) {
       shape={{
         type: 'FeatureCollection',
         features: [
-          // A lone point between two gaps gets a dot of its own, from the line's round ends.
-          ...recorded.map((points) =>
-            toFeature(points.length > 1 ? points : [...points, ...points], false)
-          ),
+          // A lone point has no line of its own: the dots on either side meet there.
+          ...recorded
+            .filter((points) => points.length > 1)
+            .map((points) => toFeature(points, false)),
           ...gaps.map((ends) => toFeature(ends, true)),
         ],
       }}
