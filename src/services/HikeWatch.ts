@@ -111,6 +111,21 @@ export class HikeWatch {
     this.updateHiking(sample);
   }
 
+  /** When the hike ended, if they have driven off since. Unlike resting, that doesn't take a clock. */
+  get droveAt(): number | null {
+    const end = this.getEnd(0);
+    return end?.reason === 'drove' ? end.time : null;
+  }
+
+  /** Carries on from a drive that was noticed before the app was closed. */
+  resumeDrive(endedAt: number) {
+    this.hasBegun = this.hasDriven = true;
+    this.rodeAt = endedAt;
+    this.restedAt = null;
+    // The drive has moved them since the last recorded point.
+    this.walkingFrom = this.farSince = null;
+  }
+
   /** Takes the time, because Android phones report nothing while they lie still. */
   getEnd(now: number): HikeEnd | null {
     if (!this.hasHiked) return null;

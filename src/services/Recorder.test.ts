@@ -572,6 +572,33 @@ describe('a recording that was left on', () => {
     expect(after.getHikeEnd()?.reason).toBe('drove');
   });
 
+  test('still asks after a restart during a drive that the route leaves out', async () => {
+    const phone = createPhone();
+    const before = await phone.launch();
+    await before.start();
+    await phone.walk(before, 0, 600);
+    phone.metersToTrail = 1000;
+    const drive = async (recorder: Recorder, from: number, to: number) => {
+      for (let meters = from; meters <= to; meters += 44) {
+        phone.now += 2000;
+        await recorder.handleLocations([sampleAt(meters, phone.now)]);
+      }
+    };
+    await drive(before, 600, 2700);
+    const end = before.getHikeEnd();
+    expect(end?.reason).toBe('drove');
+    const after = await phone.launch();
+    expect(after.getHikeEnd()).toEqual(end);
+    await drive(after, 2700, 5000);
+    expect(after.getHikeEnd()).toEqual(end);
+    expect(phone.reminders.filter(([kind]) => kind === 'drove')).toHaveLength(1);
+
+    phone.metersToTrail = 0;
+    await phone.walk(after, 5000, 5700);
+    expect(after.getHikeEnd()).toBeNull();
+    expect((await phone.launch()).getHikeEnd()).toBeNull();
+  });
+
   test('a phone whose clock is slow loses nothing when paused', async () => {
     const phone = createPhone();
     const recorder = await phone.launch();

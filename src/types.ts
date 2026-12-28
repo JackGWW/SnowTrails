@@ -62,6 +62,11 @@ export interface RecordingSession {
   lastActivityAt: number;
   /** How long it was left on after the hike, if it has been stopped at the hike's end. Otherwise 0. */
   leftOnMs: number;
+  /**
+   * When the hike ended, if they have since driven off. The route can't tell after a restart,
+   * because it lacks many of the fixes from a drive.
+   */
+  droveAt: number | null;
   /** The last time they said that they were still hiking, and what had made it look otherwise. */
   stillHiking: { at: number; reason: 'still' | 'drove' } | null;
 }

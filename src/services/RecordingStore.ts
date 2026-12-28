@@ -39,6 +39,7 @@ const MIGRATIONS = [
    ) WITHOUT ROWID;`,
   `ALTER TABLE points ADD COLUMN raw_altitude REAL;`,
   `ALTER TABLE recordings ADD COLUMN left_on_ms INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE recordings ADD COLUMN drove_at INTEGER;
    ALTER TABLE recordings ADD COLUMN still_hiking_at INTEGER;
    ALTER TABLE recordings ADD COLUMN still_hiking_reason TEXT;`,
 ];
@@ -59,6 +60,7 @@ interface RecordingRow {
   stretch_started_at: number | null;
   last_activity_at: number;
   left_on_ms: number;
+  drove_at: number | null;
   still_hiking_at: number | null;
   still_hiking_reason: 'still' | 'drove' | null;
 }
@@ -155,6 +157,7 @@ export class RecordingStore {
         stretchStartedAt: row.stretch_started_at,
         lastActivityAt: row.last_activity_at,
         leftOnMs: row.left_on_ms,
+        droveAt: row.drove_at,
         stillHiking:
           row.still_hiking_at !== null && row.still_hiking_reason !== null
             ? { at: row.still_hiking_at, reason: row.still_hiking_reason }
@@ -174,8 +177,8 @@ export class RecordingStore {
       await this.db.runAsync(
         `INSERT INTO recordings (id, status, started_at, distance, elevation_gain, accumulated_ms,
                                  stretch_started_at, last_activity_at, left_on_ms,
-                                 still_hiking_at, still_hiking_reason)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                 drove_at, still_hiking_at, still_hiking_reason)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (id) DO UPDATE SET
            status = excluded.status,
            distance = excluded.distance,
@@ -184,6 +187,7 @@ export class RecordingStore {
            stretch_started_at = excluded.stretch_started_at,
            last_activity_at = excluded.last_activity_at,
            left_on_ms = excluded.left_on_ms,
+           drove_at = excluded.drove_at,
            still_hiking_at = excluded.still_hiking_at,
            still_hiking_reason = excluded.still_hiking_reason`,
         session.id,
@@ -195,6 +199,7 @@ export class RecordingStore {
         session.stretchStartedAt,
         session.lastActivityAt,
         session.leftOnMs,
+        session.droveAt,
         session.stillHiking?.at ?? null,
         session.stillHiking?.reason ?? null
       );

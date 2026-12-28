@@ -224,6 +224,7 @@ export class Recorder {
       insert(at, () => watch.dismiss(at, reason === 'drove'));
     }
     for (const step of steps) step.run();
+    if (session.droveAt !== null) watch.resumeDrive(session.droveAt);
     return watch;
   }
 
@@ -283,6 +284,7 @@ export class Recorder {
           stretchStartedAt: now,
           lastActivityAt: now,
           leftOnMs: 0,
+          droveAt: null,
           stillHiking: null,
         },
       });
@@ -305,9 +307,14 @@ export class Recorder {
   private async stopAt(time: number, reason?: PauseReason): Promise<void> {
     if (this.state.session?.status !== 'recording') return;
     const end = this.findHikeEnd(time);
-    this.ended = end;
-    if (end) this.updateSession({ leftOnMs: time - end.time });
-    await this.pauseAt(end?.time ?? time, reason);
+    if (end && end.time < time) {
+      this.ended = end;
+      this.updateSession({ leftOnMs: time - end.time });
+      await this.pauseAt(end.time, reason);
+    } else {
+      this.ended = null;
+      await this.pauseAt(time, reason);
+    }
   }
 
   /** Leave out the reason when pausing is only a step in finishing the recording. */
@@ -346,6 +353,7 @@ export class Recorder {
         stretchStartedAt: now,
         lastActivityAt: now,
         leftOnMs: 0,
+        droveAt: null,
       });
       this.deps.track('recording_resumed');
       this.remindIfStill();
@@ -374,17 +382,19 @@ export class Recorder {
     const { stretchStartedAt } = session;
     this.watchForEnd(samples.filter(({ timestamp }) => timestamp >= (stretchStartedAt ?? 0)));
 
+    const { droveAt } = this.watch;
     if (added.length === 0) {
       this.setState({
         ...this.state,
-        session: { ...session, distance, elevationGain },
+        session: { ...session, distance, elevationGain, droveAt },
         currentPosition,
       });
+      if (droveAt !== session.droveAt) await this.save();
       return;
     }
     this.setState({
       ...this.state,
-      session: { ...session, distance, elevationGain, lastActivityAt: this.now() },
+      session: { ...session, distance, elevationGain, droveAt, lastActivityAt: this.now() },
       coordinates: [...this.state.coordinates, ...added],
       currentPosition,
     });
@@ -392,11 +402,9 @@ export class Recorder {
   };
 
   private watchForEnd(samples: LocationSample[]) {
-    // Driving doesn't depend on the time.
-    const hasDriven = () => this.watch.getEnd(0)?.reason === 'drove';
-    const hadDriven = hasDriven();
+    const hadDriven = this.watch.droveAt !== null;
     for (const sample of samples) this.watch.add(sample);
-    if (hasDriven() && !hadDriven) {
+    if (this.watch.droveAt !== null && !hadDriven) {
       this.deps.track('drive_noticed');
       void this.deps.reminders.remindAfterDriving();
     }
@@ -430,7 +438,7 @@ export class Recorder {
     this.deps.track('hike_end_dismissed', { reason: end.reason });
     void this.deps.reminders.cancelReminders();
     this.remindIfStill();
-    this.updateSession({ stillHiking: { at: now, reason: end.reason } });
+    this.updateSession({ droveAt: null, stillHiking: { at: now, reason: end.reason } });
     void this.save();
   }
 

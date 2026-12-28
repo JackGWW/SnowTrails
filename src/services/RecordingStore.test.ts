@@ -16,6 +16,7 @@ const session: RecordingSession = {
   stretchStartedAt: START_TIME,
   lastActivityAt: START_TIME + 5000,
   leftOnMs: 60_000,
+  droveAt: START_TIME + 1000,
   stillHiking: { at: START_TIME + 2000, reason: 'drove' },
 };
 
