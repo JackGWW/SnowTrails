@@ -1,0 +1,14 @@
+appId: com.jgwwilliams.snowtrails
+---
+- extendedWaitUntil: { visible: "Get started", timeout: 90000 }
+- tapOn: "Get started"
+- extendedWaitUntil: { visible: { text: "I agree", enabled: true }, timeout: 30000 }
+- tapOn: "I agree"
+- extendedWaitUntil: { visible: "Open the map", timeout: 20000 }
+- tapOn: "Open the map"
+- extendedWaitUntil: { visible: "Record route", timeout: 60000 }
+- tapOn: "Record route"
+- extendedWaitUntil: { visible: "Turn on reminders", timeout: 20000 }
+- tapOn: "Turn on reminders"
+- tapOn: { text: "Allow", optional: true }
+- extendedWaitUntil: { visible: "Pause", timeout: 20000 }

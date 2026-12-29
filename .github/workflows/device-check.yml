@@ -1,0 +1,83 @@
+# Temporary: runs the app on a simulator and emulators, to look at the lock screen card.
+name: Device check
+on:
+  push:
+    branches: [claude/dazzling-bohr-obah4j]
+    paths: [".github/device-check/**", ".github/workflows/device-check.yml"]
+permissions:
+  contents: read
+env:
+  SENTRY_DISABLE_AUTO_UPLOAD: "true"
+  MAESTRO_CLI_NO_ANALYTICS: "1"
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "21" }
+      - run: corepack enable && yarn install --immutable
+      - name: Turn off telemetry and uploads
+        run: |
+          sed -i '' "s#dsn: '[^']*'#dsn: undefined, enabled: false#; s#Amplitude.init('[^']*', undefined, {#Amplitude.init('none', undefined, { optOut: true,#" src/services/telemetry.ts
+          sed -i '' "s#^const ENDPOINT = .*#const ENDPOINT = 'http://127.0.0.1:9/upload';#" src/services/RecordingUploadService.ts
+          grep -q "enabled: false" src/services/telemetry.ts && grep -q optOut src/services/telemetry.ts && grep -q "127.0.0.1:9" src/services/RecordingUploadService.ts
+      - run: npx expo prebuild --platform ios --no-install && cd ios && pod install
+      - name: Build
+        run: |
+          cd ios
+          set -o pipefail
+          xcodebuild -workspace SnowTrails.xcworkspace -scheme SnowTrails -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 CODE_SIGN_IDENTITY=- > /tmp/build.log 2>&1 || { grep -E "error:|BUILD" /tmp/build.log | tail -30; exit 1; }
+          ls build/Build/Products/Release-iphonesimulator/SnowTrails.app/PlugIns
+      - run: curl -fsSL https://get.maestro.mobile.dev | bash && echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Run
+        run: |
+          UDID=$(xcrun simctl list devices available | grep "iPhone 17 Pro (" | tail -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID"
+          xcrun simctl install booted ios/build/Build/Products/Release-iphonesimulator/SnowTrails.app
+          bash .github/device-check/ios.sh
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["android-36.1", "android-37.0"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17" }
+      - run: corepack enable && yarn install --immutable
+      - name: Turn off telemetry and uploads
+        run: |
+          sed -i "s#dsn: '[^']*'#dsn: undefined, enabled: false#; s#Amplitude.init('[^']*', undefined, {#Amplitude.init('none', undefined, { optOut: true,#" src/services/telemetry.ts
+          sed -i "s#^const ENDPOINT = .*#const ENDPOINT = 'http://127.0.0.1:9/upload';#" src/services/RecordingUploadService.ts
+          grep -q "enabled: false" src/services/telemetry.ts && grep -q optOut src/services/telemetry.ts && grep -q "127.0.0.1:9" src/services/RecordingUploadService.ts
+      - run: npx expo prebuild --platform android --no-install
+      - name: Build
+        run: |
+          cd android
+          ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --console=plain > /tmp/build.log 2>&1 || { grep -vE "^> Task|^$" /tmp/build.log | tail -40; exit 1; }
+          find . -name "*.apk" -size +5M
+      - run: curl -fsSL https://get.maestro.mobile.dev | bash && echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Start the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          SDK=$ANDROID_HOME/cmdline-tools/latest/bin
+          $SDK/sdkmanager --list 2>/dev/null | grep -oE "system-images;android-3[67][^ ]*x86_64" | sort -u
+          IMAGE=$($SDK/sdkmanager --list 2>/dev/null | grep -oE "system-images;${{ matrix.image }};google_apis[^ ]*;x86_64" | sort -u | head -1)
+          echo "Using $IMAGE"
+          yes | $SDK/sdkmanager "$IMAGE" emulator platform-tools > /dev/null
+          echo no | $SDK/avdmanager create avd -n test -k "$IMAGE" -d pixel_7
+          nohup $ANDROID_HOME/emulator/emulator -avd test -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 4096 -cores 4 > /tmp/emulator.log 2>&1 &
+          timeout 400 $ANDROID_HOME/platform-tools/adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
+          sleep 15
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+      - run: which convert || sudo apt-get install -y imagemagick
+      - run: bash .github/device-check/android.sh "$PWD/android/app/build/outputs/apk/release/app-release.apk"
