@@ -666,3 +666,19 @@ describe('a recording that was left on', () => {
     expect(stats.elapsedTime).toBeGreaterThan(600);
   });
 });
+
+test('restarts tracking to post the notification again, but only while recording', async () => {
+  const phone = createPhone();
+  const recorder = await phone.launch();
+  await recorder.repostNotification();
+  expect(phone.isTracking).toBe(false);
+
+  await recorder.start();
+  phone.isTracking = false;
+  await recorder.repostNotification();
+  expect(phone.isTracking).toBe(true);
+
+  await recorder.pause();
+  await recorder.repostNotification();
+  expect(phone.isTracking).toBe(false);
+});

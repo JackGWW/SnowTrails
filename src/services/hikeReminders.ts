@@ -42,6 +42,23 @@ export const REMINDER_TEXT = 'Your recording is still running.';
 /** iOS refuses reminders from an app that isn't allowed to send them. */
 const isAllowed = async () => (await Notifications.getPermissionsAsync()).granted;
 
+let wasAllowed: boolean | null = null;
+
+/**
+ * Whether they were allowed since the last call, by our question or in the phone's settings. Never
+ * rejects.
+ */
+export async function haveBecomeAllowed(): Promise<boolean> {
+  try {
+    const before = wasAllowed;
+    wasAllowed = await isAllowed();
+    return before === false && wasAllowed;
+  } catch (error) {
+    reportError(error, { service: 'hikeReminders', operation: 'check-permission' });
+    return false;
+  }
+}
+
 const content = (reason: 'still' | 'drove') => ({
   title: REMINDER_TITLE,
   body: REMINDER_TEXT,

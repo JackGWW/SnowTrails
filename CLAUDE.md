@@ -44,6 +44,17 @@ Locations flow one way: `LocationTracker` → `Recorder` → `TrackProcessor` �
 - A stretch where nothing was recorded is drawn as dots (`splitAtGaps`), worked out from the points' times, so it also applies to old recordings.
 - Android can't start location tracking from the background. `recorder.reconnect()` resumes it once the UI is showing.
 
+### On the lock screen
+
+While there is a recording, the lock screen shows its distance, time and climb. `services/RecordingCard.ts` decides what it says and when to update it, and `systemCard` shows it, with a version for each platform.
+
+- **iOS** shows a Live Activity, made with `expo-widgets`. Its layout, `HikeActivity.tsx`, runs in the widget extension and not in the app, from the text of the function. So it can't use anything declared outside that function, and changing it only takes an update, not a build.
+- iOS only lets an app on screen start one, and ends it after 8 hours, so shortly before that the card is replaced if the app is on screen, and otherwise removed until it is. The app can update it from the background. If the app stops running, the card stays, so after 10 minutes without an update it says "Interrupted". Its figures use the system's rounded font, because `expo-widgets` can't bundle ours.
+- **Android** already requires a notification for the location service. `modules/recording-notification` posts one with figures under the same id, because `expo-location` can't change its own from the background. From Android 16 on it is a Live Update, which rules out custom layouts and coloured backgrounds. From Android 17 on it shows the figures side by side.
+- Android shows none of this without the permission for notifications, which `ReminderSheet` asks for. Once it is given, `recording.ts` has the notification posted again.
+- Neither platform gets back a card that the user swiped away, except on Android after the app was closed or the hike was paused or resumed.
+- `expo-widgets` and `@expo/ui` are left out of Android builds in `package.json`. Only import them in files that iOS alone uses.
+
 ### Forgotten recordings
 
 About one in thirteen recordings made with the app was left on after the hike, for up to 21 hours, and most of those include a drive.
@@ -75,7 +86,7 @@ Merging to `master` deploys to production through `.github/workflows/eas-deploy.
 
 - Each platform deploys on its own, so check both jobs.
 - Once a version is live on the App Store, Apple rejects more builds of it. Raise `version` in `app.json` before the next native change.
-- iOS builds need a valid provisioning profile. CI can't renew an expired one: run `eas credentials -p ios` and sign in to Apple.
+- iOS builds need a valid provisioning profile. CI can't renew an expired one: run `eas credentials -p ios` and sign in to Apple. The Live Activity is a separate target, `ExpoWidgetsTarget`, with a profile of its own. It shares an app group with the app, so changing that group changes both profiles. The `simulator` build profile needs none.
 
 ### Store listings
 

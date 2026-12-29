@@ -73,6 +73,13 @@
           "enableRemoteNotifications": false
         }
       ],
+      [
+        "expo-widgets",
+        {
+          "bundleIdentifier": "com.jgwwilliams.snowtrails.widgets",
+          "groupIdentifier": "group.com.jgwwilliams.snowtrails"
+        }
+      ],
       "@rnmapbox/maps",
       "expo-image",
       "expo-status-bar",
