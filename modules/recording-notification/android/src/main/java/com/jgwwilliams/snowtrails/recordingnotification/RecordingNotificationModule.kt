@@ -51,6 +51,7 @@ class RecordingNotificationModule : Module() {
   /** Until the service's notification has been seen. */
   private var isServiceNew = true
   private var waiting: Job? = null
+  private var pausedContent: String? = null
 
   override fun definition() = ModuleDefinition {
     Name("RecordingNotification")
@@ -68,6 +69,7 @@ class RecordingNotificationModule : Module() {
       synchronized(this@RecordingNotificationModule) {
         waiting?.cancel()
         isServiceNew = true
+        pausedContent = null
         cancelOwn(taskName)
       }
     }
@@ -75,6 +77,7 @@ class RecordingNotificationModule : Module() {
 
   /** Waits in the background, so that pausing or finishing doesn't have to wait as well. */
   private fun showRecording(card: HikeCard, taskName: String) {
+    pausedContent = null
     manager.cancel(PAUSED_ID)
     if (post(card, taskName) || !isServiceNew || !manager.areNotificationsEnabled()) return
     waiting = appContext.backgroundCoroutineScope.launch {
@@ -99,8 +102,12 @@ class RecordingNotificationModule : Module() {
   private fun showPaused(card: HikeCard, taskName: String) {
     isServiceNew = true
     cancelOwn(taskName, except = PAUSED_ID)
+    val content = "${card.status} ${card.distance} ${card.climb} ${card.time}"
+    // They have swiped it away.
+    if (content == pausedContent && active(taskName).none { it.id == PAUSED_ID }) return
     val channel = manager.notificationChannels.find { it.id.endsWith(":$taskName") } ?: return
     manager.notify(PAUSED_ID, build(card, channel.id))
+    if (manager.areNotificationsEnabled()) pausedContent = content
   }
 
   /**

@@ -30,7 +30,8 @@ jest.mock('../../services/LocationTracker', () => ({
 }));
 jest.mock('../../services/hikeReminders', () => ({
   shouldAskAboutReminders: jest.fn(async () => false),
-  allowReminders: jest.fn(async () => true),
+  allowReminders: jest.fn(async () => {}),
+  haveBecomeAllowed: async () => false,
   REMINDER_TITLE: 'Finished your hike?',
   REMINDER_TEXT: 'Your recording is still running.',
   remindIfStill: async () => {},

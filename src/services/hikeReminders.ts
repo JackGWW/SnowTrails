@@ -42,6 +42,23 @@ export const REMINDER_TEXT = 'Your recording is still running.';
 /** iOS refuses reminders from an app that isn't allowed to send them. */
 const isAllowed = async () => (await Notifications.getPermissionsAsync()).granted;
 
+let wasAllowed: boolean | null = null;
+
+/**
+ * Whether they were allowed since the last call, by our question or in the phone's settings. Never
+ * rejects.
+ */
+export async function haveBecomeAllowed(): Promise<boolean> {
+  try {
+    const before = wasAllowed;
+    wasAllowed = await isAllowed();
+    return before === false && wasAllowed;
+  } catch (error) {
+    reportError(error, { service: 'hikeReminders', operation: 'check-permission' });
+    return false;
+  }
+}
+
 const content = (reason: 'still' | 'drove') => ({
   title: REMINDER_TITLE,
   body: REMINDER_TEXT,
@@ -121,8 +138,8 @@ export async function shouldAskAboutReminders(): Promise<boolean> {
   }
 }
 
-/** Returns whether they are allowed now. Never rejects. */
-export async function allowReminders(): Promise<boolean> {
+/** Never rejects. */
+export async function allowReminders(): Promise<void> {
   try {
     const { granted } = await Notifications.requestPermissionsAsync({
       ios: { allowAlert: true, allowSound: true, allowBadge: false },
@@ -132,10 +149,8 @@ export async function allowReminders(): Promise<boolean> {
     const from = scheduledFrom;
     scheduledFrom = null;
     if (granted && from !== null) await remindIfStill(from);
-    return granted;
   } catch (error) {
     reportError(error, { service: 'hikeReminders', operation: 'ask-permission' });
-    return false;
   }
 }
 

@@ -51,11 +51,14 @@ export function keepCardUpdated({
   let shown: { key: string | null; status: string | null; at: number } | null = null;
   let lastTask: Promise<unknown> = Promise.resolve();
   let hasReportedError = false;
+  let isReady = false;
 
   const run = (operation: string, task: () => Promise<void>) => {
     lastTask = lastTask.then(task).catch((error) => {
       if (!hasReportedError) reportError(error, operation);
       hasReportedError = true;
+      // Try again next time.
+      shown = null;
     });
   };
 
@@ -77,13 +80,14 @@ export function keepCardUpdated({
 
   // Before that, there may be a recording that hasn't been read yet, with its card still showing.
   void recorder.ready.then(() => {
+    isReady = true;
     update();
     recorder.subscribe(update);
   });
 
   return {
     refresh() {
-      if (!shown || !recorder.getState().session) return;
+      if (!isReady || (shown && !recorder.getState().session)) return;
       shown = null;
       update();
     },

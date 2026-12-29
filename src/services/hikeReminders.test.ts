@@ -2,6 +2,7 @@ import * as Notifications from 'expo-notifications';
 import {
   allowReminders,
   cancelReminders,
+  haveBecomeAllowed,
   remindAfterDriving,
   remindIfStill,
   shouldAskAboutReminders,
@@ -120,4 +121,12 @@ test('notices the reminder that opened the app', () => {
   respond({ reason: 'still' });
   subscribeToReminderTaps(onTap);
   expect(onTap).toHaveBeenCalledTimes(1);
+});
+
+test('notices once that they have become allowed', async () => {
+  const refuse = { granted: false, canAskAgain: true } as Notifications.NotificationPermissionsStatus;
+  jest.mocked(Notifications.getPermissionsAsync).mockResolvedValueOnce(refuse);
+  await haveBecomeAllowed();
+  expect(await haveBecomeAllowed()).toBe(true);
+  expect(await haveBecomeAllowed()).toBe(false);
 });

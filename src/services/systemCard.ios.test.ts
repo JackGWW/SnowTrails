@@ -106,6 +106,13 @@ test('replaces the card before iOS ends it and leaves it behind', async () => {
   expect(start).toHaveBeenCalledTimes(2);
 });
 
+test('does not bring back a swiped card on a long recording', async () => {
+  await systemCard.show(card);
+  jest.advanceTimersByTime(9 * HOUR);
+  await systemCard.show(card);
+  expect(start).toHaveBeenCalledTimes(1);
+});
+
 test('removes the card at the end', async () => {
   setShowing(true);
   await systemCard.hide();

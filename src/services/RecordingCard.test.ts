@@ -65,7 +65,10 @@ async function openApp(restored: RecordingSession | null = null) {
         app.calls.push(card);
         if (app.failure) throw app.failure;
       },
-      hide: async () => void app.calls.push('hide'),
+      hide: async () => {
+        app.calls.push('hide');
+        if (app.failure) throw app.failure;
+      },
     },
     reportError: (_error, operation) => app.errors.push(operation),
     now: () => app.now,
@@ -190,4 +193,15 @@ test('shows the card again when the phone may have lost it', async () => {
   await app.refresh();
   expect(app.calls.at(-1)).toBe('hide');
   expect(app.calls).toHaveLength(3);
+});
+
+test('tries again to remove a card', async () => {
+  const app = await openApp(session);
+  await app.ready();
+  app.failure = new Error('Still there');
+  await app.change(null);
+  app.failure = null;
+  app.calls = [];
+  await app.refresh();
+  expect(app.calls).toEqual(['hide']);
 });

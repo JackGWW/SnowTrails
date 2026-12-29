@@ -5,7 +5,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Battery from 'expo-battery';
 import * as Crypto from 'expo-crypto';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import parkTerrain from '../../data/json/park_terrain.json';
 import { getDistanceToTrail } from '../utils/trails';
 import { importLegacyRecordings } from './legacyRecordings';
@@ -63,9 +63,14 @@ const card = keepCardUpdated({
   system: systemCard,
   reportError: reportRecordingError,
 });
-// iOS may not have let the app start the card before.
-AppState.addEventListener('change', (state) => {
-  if (state === 'active') card.refresh();
+void reminders.haveBecomeAllowed();
+AppState.addEventListener('change', async (state) => {
+  if (state !== 'active') return;
+  if (Platform.OS === 'android' && (await reminders.haveBecomeAllowed())) {
+    await recorder.repostNotification();
+  }
+  // iOS may not have let the app start the card before.
+  card.refresh();
 });
 
 /** Settles when recordings from older versions are in the store. Never rejects. */

@@ -13,13 +13,14 @@ import { log } from './telemetry';
 const STALE_MS = 10 * 60 * 1000;
 /**
  * iOS ends a card after 8 hours, but can leave it on the lock screen for 4 more, where the app can't
- * change or remove it. So replace it, or at least remove it, before that.
+ * change or remove it. So replace it, or at least remove it, before that. That takes an update, so
+ * after a long break or a crash, iOS may still leave one behind.
  */
 const MAX_AGE_MS = 7.75 * 60 * 60 * 1000;
 
 /**
- * When this recording's card was started. If there is no card any more, they have swiped it away,
- * and it shouldn't come back, not even after the app was closed.
+ * When this recording's card was started. If there is no card any more, they have swiped it away, or
+ * iOS has ended it. Don't start another, which they don't want, or which would show up next to it.
  */
 const STARTED_AT_KEY = 'live-activity-started-at';
 
@@ -39,14 +40,17 @@ export const systemCard: SystemCard = {
     };
     const staleDate = card.isRecording ? new Date(now + STALE_MS) : undefined;
     const startedAt = Storage.getItemSync(STARTED_AT_KEY);
-    const isTooOld = startedAt !== null && now - Number(startedAt) > MAX_AGE_MS;
     const [current] = HikeActivity.getInstances();
-    if (current && !isTooOld) {
-      await current.update(props, staleDate);
+    if (current) {
+      if (now - Number(startedAt ?? now) < MAX_AGE_MS) {
+        await current.update(props, staleDate);
+        return;
+      }
+      await current.end('immediate');
+      Storage.removeItemSync(STARTED_AT_KEY);
+    } else if (startedAt !== null) {
       return;
     }
-    if (current) await current.end('immediate');
-    else if (startedAt !== null && !isTooOld) return;
 
     // iOS only lets an app that is on screen start one.
     if (AppState.currentState !== 'active') return;
