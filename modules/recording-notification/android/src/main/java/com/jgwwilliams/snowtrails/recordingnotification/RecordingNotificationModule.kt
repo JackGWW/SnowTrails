@@ -165,6 +165,9 @@ class RecordingNotificationModule : Module() {
     return Notification.Builder.recoverBuilder(context, notification)
       .setContentTitle(card.status)
       .setContentText(null)
+      // Otherwise the time is there twice.
+      .setShowWhen(false)
+      .setUsesChronometer(false)
       .setStyle(
         Notification.MetricStyle()
           .addMetric(Metric(Metric.FixedText(card.distance, "km"), "Distance"))
