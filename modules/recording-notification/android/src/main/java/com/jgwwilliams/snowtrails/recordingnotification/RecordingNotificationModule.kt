@@ -2,6 +2,7 @@ package com.jgwwilliams.snowtrails.recordingnotification
 
 import android.app.Notification
 import android.app.Notification.Metric
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -95,7 +96,7 @@ class RecordingNotificationModule : Module() {
   private fun post(card: HikeCard, taskName: String): Boolean {
     val service = findServiceNotification(taskName) ?: return false
     isServiceNew = false
-    manager.notify(service.id, build(card, service.notification.channelId))
+    manager.notify(service.id, build(card))
     return true
   }
 
@@ -105,8 +106,7 @@ class RecordingNotificationModule : Module() {
     val content = "${card.status} ${card.distance} ${card.climb} ${card.time}"
     // They have swiped it away.
     if (content == pausedContent && active(taskName).none { it.id == PAUSED_ID }) return
-    val channel = manager.notificationChannels.find { it.id.endsWith(":$taskName") } ?: return
-    manager.notify(PAUSED_ID, build(card, channel.id))
+    manager.notify(PAUSED_ID, build(card))
     if (manager.areNotificationsEnabled()) pausedContent = content
   }
 
@@ -119,20 +119,36 @@ class RecordingNotificationModule : Module() {
 
   private fun findServiceNotification(taskName: String) = active(taskName).find { it.isFromService }
 
-  /** expo-location names the channel after the task. */
+  /** In our channel, or still in the one that expo-location names after the task. */
   private fun active(taskName: String): List<StatusBarNotification> =
-    manager.activeNotifications.filter { it.notification.channelId?.endsWith(":$taskName") == true }
+    manager.activeNotifications.filter {
+      val channel = it.notification.channelId ?: return@filter false
+      channel == CHANNEL_ID || channel.endsWith(":$taskName")
+    }
 
   private val StatusBarNotification.isFromService: Boolean
     get() = notification.flags and Notification.FLAG_FOREGROUND_SERVICE != 0
 
   /**
+   * expo-location's channel has a low importance, and Android leaves those off the lock screen unless
+   * asked to show silent notifications. An app can't raise the importance of an existing channel.
+   */
+  private fun createChannel() {
+    val channel = NotificationChannel(CHANNEL_ID, "Recording", NotificationManager.IMPORTANCE_DEFAULT)
+    channel.setSound(null, null)
+    channel.enableVibration(false)
+    channel.setShowBadge(false)
+    manager.createNotificationChannel(channel)
+  }
+
+  /**
    * Android only makes it a Live Update, at the top of the lock screen and in the status bar, with a
    * standard layout, a title and no coloured background.
    */
-  private fun build(card: HikeCard, channelId: String): Notification {
+  private fun build(card: HikeCard): Notification {
+    createChannel()
     val figures = "${card.distance} km · ${card.climb} m climb"
-    val notification = NotificationCompat.Builder(context, channelId)
+    val notification = NotificationCompat.Builder(context, CHANNEL_ID)
       .setSmallIcon(findIcon())
       .setColor(Color.parseColor(card.color))
       .setContentTitle(figures)
@@ -195,6 +211,7 @@ class RecordingNotificationModule : Module() {
 
   private companion object {
     const val PAUSED_ID = 1
+    const val CHANNEL_ID = "recording-card"
 
     /** From Android 12 on, a service's notification can take 10 seconds to show. */
     const val SERVICE_WAIT_SECONDS = 12
