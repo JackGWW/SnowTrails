@@ -1,4 +1,4 @@
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, StyleSheet, Text, View } from 'react-native';
 import { REMINDER_TEXT, REMINDER_TITLE } from '../../services/hikeReminders';
 import { colors, shadows } from '../../theme';
 import { Button, SheetHeader, SheetModal } from '../ui';
@@ -9,12 +9,18 @@ interface Props {
   onDecline: () => void;
 }
 
+/** Android also needs the permission to show the recording on the lock screen. iOS doesn't. */
+const MESSAGE =
+  Platform.OS === 'android'
+    ? 'Get a reminder when your hike is over, and see it on your lock screen until then.'
+    : 'Get a reminder when your hike is over.';
+
 /** Comes before the system's own question, which doesn't say what the notifications are for. */
 export default function ReminderSheet({ visible, onAccept, onDecline }: Props) {
   return (
     <SheetModal visible={visible} onClose={onDecline}>
       <SheetHeader title="Forget to stop?" onClose={onDecline} />
-      <Text style={styles.message}>Get a reminder when your hike is over.</Text>
+      <Text style={styles.message}>{MESSAGE}</Text>
 
       <View style={styles.stage}>
         <View style={styles.notification} accessible>

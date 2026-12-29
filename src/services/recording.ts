@@ -11,7 +11,9 @@ import { importLegacyRecordings } from './legacyRecordings';
 import * as reminders from './hikeReminders';
 import * as tracker from './LocationTracker';
 import { Recorder } from './Recorder';
+import { keepCardUpdated } from './RecordingCard';
 import { RecordingStore } from './RecordingStore';
+import { systemCard } from './systemCard';
 import { reportError, track } from './telemetry';
 import { createTerrainLookup } from './TerrainModel';
 
@@ -47,6 +49,7 @@ export const recorder = new Recorder({
 });
 
 tracker.subscribeToLocationUpdates(recorder.handleLocations);
+keepCardUpdated({ recorder, system: systemCard, reportError: reportRecordingError });
 
 /** Settles when recordings from older versions are in the store. Never rejects. */
 export const legacyImport: Promise<void> = getRecordingStore()

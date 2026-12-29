@@ -24,4 +24,13 @@ jest.mock('posthog-react-native', () => {
     PostHogMaskView: passThrough,
   };
 });
+// Native code that only exists in a build.
+jest.mock('expo-widgets', () => ({
+  createLiveActivity: (name: string, layout: string) => ({
+    name,
+    layout,
+    start: jest.fn(),
+    getInstances: jest.fn(() => []),
+  }),
+}));
 jest.mock('expo-sqlite', () => jest.requireActual('./src/test/sqlite'));

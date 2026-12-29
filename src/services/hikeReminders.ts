@@ -121,8 +121,8 @@ export async function shouldAskAboutReminders(): Promise<boolean> {
   }
 }
 
-/** Never rejects. */
-export async function allowReminders(): Promise<void> {
+/** Returns whether they are allowed now. Never rejects. */
+export async function allowReminders(): Promise<boolean> {
   try {
     const { granted } = await Notifications.requestPermissionsAsync({
       ios: { allowAlert: true, allowSound: true, allowBadge: false },
@@ -132,8 +132,10 @@ export async function allowReminders(): Promise<void> {
     const from = scheduledFrom;
     scheduledFrom = null;
     if (granted && from !== null) await remindIfStill(from);
+    return granted;
   } catch (error) {
     reportError(error, { service: 'hikeReminders', operation: 'ask-permission' });
+    return false;
   }
 }
 

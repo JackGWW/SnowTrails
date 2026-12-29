@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Linking } from 'react-native';
+import { Alert, Linking, Platform } from 'react-native';
 import { useHikeEnd } from '../../hooks/useHikeEnd';
 import { useElapsedSeconds, useRecording } from '../../hooks/useRecording';
 import { allowReminders, shouldAskAboutReminders } from '../../services/hikeReminders';
@@ -80,6 +80,12 @@ export default function RecordingPanel({
     } else {
       showToast('error', 'Failed to start recording', 'Could not start location tracking');
     }
+  };
+
+  const handleAllowReminders = async () => {
+    setIsAskingAboutReminders(false);
+    const isAllowed = await allowReminders();
+    if (isAllowed && Platform.OS === 'android') await recorder.repostNotification();
   };
 
   const handleResume = async () => {
@@ -175,10 +181,7 @@ export default function RecordingPanel({
       )}
       <ReminderSheet
         visible={isAskingAboutReminders}
-        onAccept={() => {
-          setIsAskingAboutReminders(false);
-          void allowReminders();
-        }}
+        onAccept={() => void handleAllowReminders()}
         onDecline={() => {
           setIsAskingAboutReminders(false);
           track('reminders_declined');

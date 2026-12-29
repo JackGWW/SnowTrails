@@ -1,11 +1,10 @@
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
-import { colors } from '../theme';
 import type { LocationSample } from '../types';
 import { log, reportError } from './telemetry';
 
-const LOCATION_TASK_NAME = 'snowtrails-location-tracking';
+export const LOCATION_TASK_NAME = 'snowtrails-location-tracking';
 
 /** The OS may stop running us once this settles, so it should cover any saving. */
 type LocationListener = (samples: LocationSample[]) => Promise<void>;
@@ -83,10 +82,10 @@ export async function startTracking(): Promise<boolean> {
     await Location.startLocationUpdatesAsync(LOCATION_TASK_NAME, {
       accuracy: Location.Accuracy.Highest,
       ...PLATFORM_OPTIONS,
+      // Replaced by systemCard as soon as there are figures to show.
       foregroundService: {
-        notificationTitle: 'Recording Snowshoe Route',
+        notificationTitle: 'Recording',
         notificationBody: 'SnowTrails is recording your route',
-        notificationColor: colors.ink,
       },
       pausesUpdatesAutomatically: false,
       activityType: Location.ActivityType.Fitness,

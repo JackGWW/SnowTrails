@@ -256,6 +256,16 @@ export class Recorder {
     });
   }
 
+  /**
+   * Call this once notifications are allowed. Android threw away the one that shows the recording
+   * if it was posted before that, and only posts it again along with new location updates.
+   */
+  repostNotification(): Promise<void> {
+    return this.exclusive(async () => {
+      if (this.state.session?.status === 'recording') await this.deps.tracker.startTracking();
+    });
+  }
+
   start(): Promise<StartResult> {
     return this.exclusive(async () => {
       if (this.state.session) return 'started';
