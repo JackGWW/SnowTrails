@@ -8,5 +8,6 @@ registerHooks({
     next(specifier.startsWith('.') && !extname(specifier) ? `${specifier}.ts` : specifier, context),
 });
 
-export const { TrackProcessor } = await import('../../src/services/TrackProcessor.ts');
+export const { TrackProcessor, measureRoute } = await import('../../src/services/TrackProcessor.ts');
 export const { createTerrainLookup, DELTA_ZERO } = await import('../../src/services/TerrainModel.ts');
+export const { HikeWatch, STILL_MS } = await import('../../src/services/HikeWatch.ts');

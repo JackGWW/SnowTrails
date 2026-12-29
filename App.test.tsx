@@ -22,6 +22,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   default: { getItem: jest.fn(), setItem: jest.fn(async () => {}) },
 }));
 jest.mock('./src/services/recording', () => ({}));
+jest.mock('./src/services/hikeReminders', () => ({ subscribeToReminderTaps: () => () => {} }));
 jest.mock('./src/components/map', () => ({ toastConfig: {} }));
 jest.mock('./src/components/StaticMap', () => () => null);
 jest.mock('./src/components/intro/IntroSlider', () => {

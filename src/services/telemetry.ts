@@ -12,6 +12,7 @@ import * as Updates from 'expo-updates';
 import PostHog, { type LogAttributes } from 'posthog-react-native';
 import type { LocationMode, RecordingSession } from '../types';
 import type { RouteProperties } from '../utils/routeProperties';
+import type { HikeEnd } from './HikeWatch';
 
 const SERVICE_NAME = 'snowtrails-app';
 
@@ -66,6 +67,16 @@ export type TelemetryEvents = {
   recording_resumed: undefined;
   recording_resume_failed: undefined;
   recording_recovered: { status: RecordingSession['status']; minutes_since_activity: number };
+  /** Someone drove away with the recording still on. */
+  drive_noticed: undefined;
+  /** The question before the system's own. It is only asked once. */
+  reminders_declined: undefined;
+  reminders_answered: { is_granted: boolean };
+  reminder_opened: { reason: HikeEnd['reason'] };
+  /** They kept recording after being told that the hike had ended. */
+  hike_end_dismissed: { reason: HikeEnd['reason'] };
+  /** The end of a recording was left out when it was saved. */
+  recording_trimmed: { reason: HikeEnd['reason'] | null; removed_s: number; removed_m: number };
   save_form_opened: undefined;
   save_form_cancelled: undefined;
   recording_saved: RecordingProperties;
@@ -87,8 +98,11 @@ export type TelemetryEvents = {
   legacy_recordings_imported: { imported_count: number; failed_count: number };
 };
 
-/** `stale` is a recording left behind by a closed app. `tracking-failed` is GPS not restarting. */
-export type PauseReason = 'user' | 'stale' | 'tracking-failed';
+/**
+ * `hike-ended` is agreeing that the hike is over. `stale` is a recording left behind by a closed app.
+ * `tracking-failed` is GPS not restarting.
+ */
+export type PauseReason = 'user' | 'hike-ended' | 'stale' | 'tracking-failed';
 
 type TrackArguments = {
   [E in keyof TelemetryEvents]: TelemetryEvents[E] extends undefined

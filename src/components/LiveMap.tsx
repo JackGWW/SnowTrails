@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Mapbox from '@rnmapbox/maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   INITIAL_VIEW,
+  useHikeEnd,
   useMapCamera,
   useMapOpening,
   useMapStyle,
@@ -102,6 +103,28 @@ export default function LiveMap({ isUncovered, onReady }: Props) {
     const timer = setTimeout(() => setSelectedTrail(null), CARD_WHILE_RECORDING_MS);
     return () => clearTimeout(timer);
   }, [selectedTrail, isRecordingActive]);
+
+  // They may be far away by now, and it is the hike that they are asked to save.
+  const hikeEndedAt = useHikeEnd()?.time ?? null;
+  const wasFollowing = useRef(false);
+  const showHike = useEffectEvent((endedAt: number) => {
+    if (history.viewMode !== 'hidden') return;
+    wasFollowing.current ||= camera.isFollowing;
+    camera.showRoute(recorder.getRouteUntil(endedAt)?.coordinates ?? []);
+  });
+  const followAgain = useEffectEvent(() => {
+    const isRecording = recorder.getState().session?.status === 'recording';
+    if (wasFollowing.current && isRecording && history.viewMode === 'hidden') {
+      camera.followWithCompass();
+    }
+    wasFollowing.current = false;
+  });
+  useEffect(() => {
+    if (!isUncovered) return;
+    if (hikeEndedAt !== null) showHike(hikeEndedAt);
+    // They hiked on after all.
+    else followAgain();
+  }, [isUncovered, hikeEndedAt]);
 
   const handleUserLocation = (location: Mapbox.Location) => {
     if (!user.handleUpdate(location)) camera.stopFollowing();
@@ -265,7 +288,7 @@ export default function LiveMap({ isUncovered, onReady }: Props) {
         isHidden={isShowingDetails}
         onHeightChange={setPanelHeight}
         onOpenHistory={openHistory}
-        onStarted={camera.followWithCompass}
+        onHiking={camera.followWithCompass}
         onSaved={handleSaved}
       />
 

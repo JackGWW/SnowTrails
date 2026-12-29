@@ -1,9 +1,10 @@
-import type { Coordinate, LocationSample, RecordingSession, RecordingStats } from '../types';
+import type { Coordinate, LatLng, LocationSample, RecordingSession, RecordingStats } from '../types';
 import { toRouteProperties } from '../utils/routeProperties';
+import { HikeWatch, type HikeEnd } from './HikeWatch';
 import type { RecordingStore } from './RecordingStore';
 import type { PauseReason, RecordingProperties, Track } from './telemetry';
 import type { TerrainLookup } from './TerrainModel';
-import { TrackProcessor } from './TrackProcessor';
+import { measureRoute, TrackProcessor } from './TrackProcessor';
 
 /**
  * After an unexpected exit, an active recording carries on if its last point is this recent. Any
@@ -29,6 +30,9 @@ export interface FinishedRoute {
   stats: RecordingStats;
 }
 
+/** Why is null if the app has been closed since. */
+export type RecordedHikeEnd = { time: number; reason: HikeEnd['reason'] | null };
+
 export type StartResult = 'started' | 'permission-denied' | 'tracking-failed';
 
 export interface RecorderDependencies {
@@ -47,6 +51,14 @@ export interface RecorderDependencies {
   /** From 0 to 1, or null if the phone won't say. */
   getBatteryLevel?: () => Promise<number | null>;
   terrainHeightAt?: TerrainLookup;
+  /** In metres. */
+  distanceToTrail: (point: LatLng) => number;
+  /** For people who forget to stop recording. None of these may reject. */
+  reminders: {
+    remindIfStill(arrivedAt: number): Promise<void>;
+    remindAfterDriving(): Promise<void>;
+    cancelReminders(): Promise<void>;
+  };
   now?: () => number;
 }
 
@@ -79,6 +91,13 @@ export class Recorder {
   private state = IDLE;
   private readonly subscribers = new Set<() => void>();
   private track: TrackProcessor;
+  /** Covers the time since the recording was started or last resumed. */
+  private watch: HikeWatch;
+  /**
+   * Set while the recording is stopped at the end of the hike, and not when they noticed. What came
+   * after it is kept until they save, so that they can still resume.
+   */
+  private ended: RecordedHikeEnd | null = null;
   private samples = NO_SAMPLES;
   private batteryAtStart: Promise<number | null> = Promise.resolve(null);
 
@@ -94,8 +113,9 @@ export class Recorder {
   readonly ready: Promise<unknown>;
 
   constructor(private readonly deps: RecorderDependencies) {
-    this.now = deps.now ?? Date.now;
+    this.now = deps.now ?? (() => Date.now());
     this.track = new TrackProcessor({ terrainHeightAt: deps.terrainHeightAt });
+    this.watch = new HikeWatch(deps.distanceToTrail);
     this.ready = this.exclusive(() => this.restoreOnce());
   }
 
@@ -154,6 +174,7 @@ export class Recorder {
     }
 
     const { session, coordinates } = restored;
+    this.watch = this.watchAgain(session, coordinates);
     this.savedCount = coordinates.length;
     this.track = new TrackProcessor({
       terrainHeightAt: this.deps.terrainHeightAt,
@@ -170,10 +191,47 @@ export class Recorder {
     });
 
     if (session.status === 'paused') {
+      if (session.leftOnMs > 0) {
+        this.ended = { time: session.lastActivityAt, reason: null };
+        this.setState({ ...this.state });
+      }
       if (isTracking) await this.deps.tracker.stopTracking();
     } else if (this.now() - session.lastActivityAt > MAX_RECOVERY_GAP_MS) {
-      await this.pauseAt(session.lastActivityAt, 'stale');
+      await this.stopAt(session.lastActivityAt, 'stale');
+    } else {
+      this.remindIfStill();
     }
+  }
+
+  /** Goes through the route again, to know what the watch knew before the app was closed. */
+  private watchAgain(session: RecordingSession, coordinates: Coordinate[]): HikeWatch {
+    const { stretchStartedAt, stillHiking } = session;
+    let watch = new HikeWatch(this.deps.distanceToTrail);
+    const steps = coordinates.map((point) => ({
+      time: point.timestamp,
+      run: () => watch.add(point),
+    }));
+    const insert = (time: number | null, run: () => void) => {
+      if (time === null) return;
+      const next = steps.findIndex((step) => step.time >= time);
+      steps.splice(next < 0 ? steps.length : next, 0, { time, run });
+    };
+    insert(stretchStartedAt, () => {
+      watch = new HikeWatch(this.deps.distanceToTrail, watch.hasHiked);
+    });
+    if (stillHiking) {
+      const { at, reason } = stillHiking;
+      insert(at, () => watch.dismiss(at, reason === 'drove'));
+    }
+    for (const step of steps) step.run();
+    if (session.droveAt !== null) watch.resumeDrive(session.droveAt);
+    return watch;
+  }
+
+  /** Nobody has finished a hike that hasn't begun. */
+  private remindIfStill() {
+    const { arrivedAt, hasHiked } = this.watch;
+    if (hasHiked) void this.deps.reminders.remindIfStill(arrivedAt ?? this.now());
   }
 
   /**
@@ -191,7 +249,7 @@ export class Recorder {
       const { session, wasRecovered } = this.state;
       if (wasRecovered && session?.status === 'recording') {
         if (!(await this.deps.tracker.startTracking())) {
-          await this.pauseAt(session.lastActivityAt, 'tracking-failed');
+          await this.stopAt(session.lastActivityAt, 'tracking-failed');
         }
       }
       return true;
@@ -206,6 +264,8 @@ export class Recorder {
 
       const now = this.now();
       this.track = new TrackProcessor({ terrainHeightAt: this.deps.terrainHeightAt });
+      this.watch = new HikeWatch(this.deps.distanceToTrail);
+      this.ended = null;
       this.samples = NO_SAMPLES;
       this.batteryAtStart = this.readBattery();
       this.savedCount = 0;
@@ -223,6 +283,9 @@ export class Recorder {
           accumulatedMs: 0,
           stretchStartedAt: now,
           lastActivityAt: now,
+          leftOnMs: 0,
+          droveAt: null,
+          stillHiking: null,
         },
       });
       this.deps.track('recording_started');
@@ -233,6 +296,25 @@ export class Recorder {
 
   pause(): Promise<void> {
     return this.exclusive(() => this.pauseAt(this.now(), 'user'));
+  }
+
+  /** They have finished the hike, so the recording stops where it ended. */
+  endHike(): Promise<void> {
+    return this.exclusive(() => this.stopAt(this.now(), 'hike-ended'));
+  }
+
+  /** Stops at this time, or when the hike ended if that was before it. */
+  private async stopAt(time: number, reason?: PauseReason): Promise<void> {
+    if (this.state.session?.status !== 'recording') return;
+    const end = this.findHikeEnd(time);
+    if (end && end.time < time) {
+      this.ended = end;
+      this.updateSession({ leftOnMs: time - end.time });
+      await this.pauseAt(end.time, reason);
+    } else {
+      this.ended = null;
+      await this.pauseAt(time, reason);
+    }
   }
 
   /** Leave out the reason when pausing is only a step in finishing the recording. */
@@ -248,6 +330,7 @@ export class Recorder {
       lastActivityAt: time,
     });
     if (reason) this.deps.track('recording_paused', { reason });
+    void this.deps.reminders.cancelReminders();
     await Promise.all([this.save(), this.deps.tracker.stopTracking()]);
   }
 
@@ -259,10 +342,21 @@ export class Recorder {
 
       // Continue from the last recorded point, so that moving while paused isn't seen as a GPS jump.
       this.track.resume(this.state.coordinates.at(-1));
+      this.watch = new HikeWatch(this.deps.distanceToTrail, this.watch.hasHiked);
       this.samples = { ...this.samples, lastTimestamp: null };
       const now = this.now();
-      this.updateSession({ status: 'recording', stretchStartedAt: now, lastActivityAt: now });
+      const accumulatedMs = this.state.session.accumulatedMs + this.state.session.leftOnMs;
+      this.ended = null;
+      this.updateSession({
+        status: 'recording',
+        accumulatedMs,
+        stretchStartedAt: now,
+        lastActivityAt: now,
+        leftOnMs: 0,
+        droveAt: null,
+      });
       this.deps.track('recording_resumed');
+      this.remindIfStill();
       await this.save();
       return true;
     });
@@ -284,44 +378,133 @@ export class Recorder {
       if (result.recordedCoordinate) added.push(result.recordedCoordinate);
       ({ distance, elevationGain } = result);
     }
+    // Phones can start with an old location, from while the recording was paused.
+    const { stretchStartedAt } = session;
+    this.watchForEnd(samples.filter(({ timestamp }) => timestamp >= (stretchStartedAt ?? 0)));
 
+    const { droveAt } = this.watch;
     if (added.length === 0) {
       this.setState({
         ...this.state,
-        session: { ...session, distance, elevationGain },
+        session: { ...session, distance, elevationGain, droveAt },
         currentPosition,
       });
+      if (droveAt !== session.droveAt) await this.save();
       return;
     }
     this.setState({
       ...this.state,
-      session: { ...session, distance, elevationGain, lastActivityAt: this.now() },
+      session: { ...session, distance, elevationGain, droveAt, lastActivityAt: this.now() },
       coordinates: [...this.state.coordinates, ...added],
       currentPosition,
     });
     await this.save();
   };
 
-  /** Saves the recording. If this rejects, the recording is still here and can be saved again. */
+  private watchForEnd(samples: LocationSample[]) {
+    const hadDriven = this.watch.droveAt !== null;
+    for (const sample of samples) this.watch.add(sample);
+    if (this.watch.droveAt !== null && !hadDriven) {
+      this.deps.track('drive_noticed');
+      void this.deps.reminders.remindAfterDriving();
+    }
+    this.remindIfStill();
+  }
+
+  /**
+   * When the hike ended, if the recording went on for long after it. While recording, that is only
+   * how it looks. Once stopped, the recording ends there.
+   */
+  getHikeEnd(): RecordedHikeEnd | null {
+    if (this.state.session?.status === 'recording') return this.findHikeEnd(this.now());
+    return this.ended;
+  }
+
+  private findHikeEnd(now: number): HikeEnd | null {
+    const { coordinates } = this.state;
+    const end = this.watch.getEnd(now);
+    // Without a route before it, there would be nothing left to save.
+    const second = coordinates[1];
+    return end && second && second.timestamp <= end.time ? end : null;
+  }
+
+  /** They are still hiking, so the hike's end was wrong. */
+  keepRecording() {
+    if (this.state.session?.status !== 'recording') return;
+    const now = this.now();
+    const end = this.findHikeEnd(now);
+    if (!end) return;
+    this.watch.dismiss(now);
+    this.deps.track('hike_end_dismissed', { reason: end.reason });
+    void this.deps.reminders.cancelReminders();
+    this.remindIfStill();
+    this.updateSession({ droveAt: null, stillHiking: { at: now, reason: end.reason } });
+    void this.save();
+  }
+
+  /** What the recording would be if it had been stopped at this time, since it last resumed. */
+  getRouteUntil(time: number): FinishedRoute | null {
+    const { session } = this.state;
+    if (!session) return null;
+    const coordinates = this.state.coordinates.filter(({ timestamp }) => timestamp <= time);
+    const elapsedMs =
+      session.stretchStartedAt === null
+        ? session.accumulatedMs - (session.lastActivityAt - time)
+        : session.accumulatedMs + (time - session.stretchStartedAt);
+    const measured = measureRoute(coordinates, this.deps.terrainHeightAt);
+    return {
+      coordinates,
+      startedAt: session.startedAt,
+      stats: {
+        // Measuring again can come out slightly higher.
+        distance: Math.min(measured.distance, session.distance),
+        elevationGain: Math.min(measured.elevationGain, session.elevationGain),
+        elapsedTime: Math.floor(Math.max(0, elapsedMs) / 1000),
+      },
+    };
+  }
+
+  /**
+   * Saves the recording, leaving out everything after the end of the hike. If this rejects, the whole
+   * recording is still here and can be saved again.
+   */
   finish(name: string): Promise<FinishedRoute> {
     return this.exclusive(async () => {
-      await this.pauseAt(this.now());
+      await this.stopAt(this.now());
       const { session } = this.state;
       if (!session) throw new Error('There is no recording to save');
+      const { ended } = this;
+      const trimmed = ended && this.getRouteUntil(ended.time);
 
       await this.inOrder(async () => {
         await this.writeProgress();
-        await (await this.deps.openStore()).finishSession(session.id, name);
+        const store = await this.deps.openStore();
+        await store.finishSession(
+          session.id,
+          name,
+          trimmed ? { stats: trimmed.stats, pointCount: trimmed.coordinates.length } : undefined
+        );
       });
-      this.reportEnd('recording_saved', session);
-      return this.clear();
+      if (ended && trimmed) {
+        this.deps.track('recording_trimmed', {
+          reason: ended.reason,
+          removed_s: Math.round(session.leftOnMs / 1000),
+          removed_m: Math.round(session.distance - trimmed.stats.distance),
+        });
+      }
+      this.reportEnd('recording_saved', session, trimmed ?? undefined);
+      const whole = this.clear();
+      return trimmed ?? whole;
     });
   }
 
-  /** Throws the recording away. If this rejects, the recording is still here. */
+  /**
+   * Throws the recording away. If this rejects, the recording is still here. The route it returns
+   * is uploaded, so it leaves out the drive home.
+   */
   discard(): Promise<FinishedRoute | null> {
     return this.exclusive(async () => {
-      await this.pauseAt(this.now());
+      await this.stopAt(this.now());
       const { session } = this.state;
       if (!session) return null;
 
@@ -329,13 +512,16 @@ export class Recorder {
         await (await this.deps.openStore()).deleteRecording(session.id);
       });
       this.reportEnd('recording_discarded', session);
-      return this.clear();
+      const trimmed = this.ended && this.getRouteUntil(this.ended.time);
+      const whole = this.clear();
+      return trimmed ?? whole;
     });
   }
 
   private clear(): FinishedRoute {
     const { session, coordinates } = this.state;
     if (!session) throw new Error('There is no recording to clear');
+    this.ended = null;
     this.setState(IDLE);
     return {
       coordinates,
@@ -373,21 +559,32 @@ export class Recorder {
   }
 
   /** Doesn't wait for the battery level, because the user is waiting for their recording. */
-  private reportEnd(event: 'recording_saved' | 'recording_discarded', session: RecordingSession) {
-    const properties = this.describe(session);
+  private reportEnd(
+    event: 'recording_saved' | 'recording_discarded',
+    session: RecordingSession,
+    saved: Pick<FinishedRoute, 'stats' | 'coordinates'> = {
+      stats: this.getStats(session),
+      coordinates: this.state.coordinates,
+    }
+  ) {
+    const properties = this.describe(saved);
     void Promise.all([this.batteryAtStart, this.readBattery()]).then(([before, after]) => {
       const used = before === null || after === null ? null : Math.round((before - after) * 100);
       this.deps.track(event, { ...properties, battery_used_percent: used });
     });
   }
 
-  private describe(
-    session: RecordingSession
-  ): Omit<RecordingProperties, 'battery_used_percent'> {
+  private describe({
+    stats,
+    coordinates,
+  }: Pick<FinishedRoute, 'stats' | 'coordinates'>): Omit<
+    RecordingProperties,
+    'battery_used_percent'
+  > {
     const { count, accuracyTotal, accuracyCount, longestGapMs } = this.samples;
     return {
-      ...toRouteProperties(this.getStats(session)),
-      point_count: this.state.coordinates.length,
+      ...toRouteProperties(stats),
+      point_count: coordinates.length,
       sample_count: count,
       average_accuracy_m: accuracyCount > 0 ? Math.round(accuracyTotal / accuracyCount) : null,
       longest_gap_s: Math.round(longestGapMs / 1000),

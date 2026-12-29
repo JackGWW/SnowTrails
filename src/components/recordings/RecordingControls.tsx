@@ -1,16 +1,24 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, SCREEN_MARGIN } from '../../theme';
+import { formatClockTime } from '../../utils/formatters';
 import type { RecordingSession, RecordingStats } from '../../types';
 import { BottomPanel, Button, StatsRow } from '../ui';
+import DeleteLink from './DeleteLink';
 import { toStats } from './recordingStats';
 
 interface Props {
   /** Null when nothing is being recorded. */
   status: RecordingSession['status'] | null;
+  /** Up to the end of the hike, if it has ended. */
   stats: RecordingStats;
+  /** When the hike ended, if the recording was left on after it. While recording, that is a guess. */
+  hikeEndedAt: number | null;
   onStart: () => void;
   onPause: () => void;
   onResume: () => void;
+  /** The answers to whether the hike is over. */
+  onStillHiking: () => void;
+  onEndHike: () => void;
   onFinish: () => void;
   onDelete: () => void;
   onOpenHistory: () => void;
@@ -21,9 +29,12 @@ interface Props {
 export default function RecordingControls({
   status,
   stats,
+  hikeEndedAt,
   onStart,
   onPause,
   onResume,
+  onStillHiking,
+  onEndHike,
   onFinish,
   onDelete,
   onOpenHistory,
@@ -47,40 +58,31 @@ export default function RecordingControls({
     );
   }
 
-  const isPaused = status === 'paused';
-
-  return (
-    <BottomPanel onHeightChange={onHeightChange}>
-      <View style={styles.status}>
-        <View style={[styles.dot, isPaused && styles.pausedDot]} />
-        <Text style={[styles.statusText, isPaused && styles.pausedText]}>
-          {isPaused ? 'Paused' : 'Recording'}
+  if (status === 'recording' && hikeEndedAt !== null) {
+    return (
+      <BottomPanel onHeightChange={onHeightChange}>
+        <Status label="Still recording" isActive />
+        <Text style={styles.question} accessibilityRole="header" accessibilityLiveRegion="polite">
+          Did you finish at {formatClockTime(hikeEndedAt)}?
         </Text>
-      </View>
-      <StatsRow stats={toStats(stats)} size="large" />
+        <View style={styles.buttons}>
+          <Button
+            label="Still hiking"
+            variant="secondary"
+            onPress={onStillHiking}
+            style={styles.button}
+          />
+          <Button label="Yes, finish" onPress={onEndHike} style={styles.button} />
+        </View>
+      </BottomPanel>
+    );
+  }
 
-      {isPaused ? (
-        <>
-          <View style={styles.buttons}>
-            <Button
-              label="Resume"
-              icon="play"
-              variant="secondary"
-              onPress={onResume}
-              style={styles.button}
-            />
-            <Button label="Finish" icon="checkmark" onPress={onFinish} style={styles.button} />
-          </View>
-          <Pressable
-            onPress={onDelete}
-            accessibilityRole="button"
-            accessibilityLabel="Delete recording"
-            style={({ pressed }) => [styles.delete, pressed && styles.deletePressed]}
-          >
-            <Text style={styles.deleteText}>Delete recording</Text>
-          </Pressable>
-        </>
-      ) : (
+  if (status === 'recording') {
+    return (
+      <BottomPanel onHeightChange={onHeightChange}>
+        <Status label="Recording" isActive />
+        <StatsRow stats={toStats(stats)} size="large" />
         <View style={styles.buttons}>
           <Button
             label="Pause"
@@ -90,8 +92,43 @@ export default function RecordingControls({
             style={styles.button}
           />
         </View>
-      )}
+      </BottomPanel>
+    );
+  }
+
+  return (
+    <BottomPanel onHeightChange={onHeightChange}>
+      <Status
+        label={hikeEndedAt === null ? 'Paused' : `Finished at ${formatClockTime(hikeEndedAt)}`}
+        isActive={false}
+      />
+      <StatsRow stats={toStats(stats)} size="large" />
+      <View style={styles.buttons}>
+        <Button
+          label="Resume"
+          icon="play"
+          variant="secondary"
+          onPress={onResume}
+          style={styles.button}
+        />
+        <Button
+          label={hikeEndedAt === null ? 'Finish' : 'Save'}
+          icon="checkmark"
+          onPress={onFinish}
+          style={styles.button}
+        />
+      </View>
+      <DeleteLink onPress={onDelete} />
     </BottomPanel>
+  );
+}
+
+function Status({ label, isActive }: { label: string; isActive: boolean }) {
+  return (
+    <View style={styles.status}>
+      <View style={[styles.dot, !isActive && styles.inactiveDot]} />
+      <Text style={[styles.statusText, !isActive && styles.inactiveText]}>{label}</Text>
+    </View>
   );
 }
 
@@ -121,7 +158,7 @@ const styles = StyleSheet.create({
     borderRadius: 5,
     backgroundColor: colors.red,
   },
-  pausedDot: {
+  inactiveDot: {
     backgroundColor: colors.slate,
   },
   statusText: {
@@ -129,8 +166,13 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.red,
   },
-  pausedText: {
+  inactiveText: {
     color: colors.slate,
+  },
+  question: {
+    fontFamily: fonts.bold,
+    fontSize: 26,
+    color: colors.ink,
   },
   buttons: {
     marginTop: 14,
@@ -139,21 +181,5 @@ const styles = StyleSheet.create({
   },
   button: {
     flex: 1,
-  },
-  delete: {
-    minHeight: 44,
-    marginTop: 6,
-    marginBottom: -8,
-    paddingHorizontal: 16,
-    alignSelf: 'center',
-    justifyContent: 'center',
-  },
-  deletePressed: {
-    opacity: 0.6,
-  },
-  deleteText: {
-    fontFamily: fonts.bold,
-    fontSize: 15,
-    color: colors.red,
   },
 });

@@ -1,12 +1,16 @@
 import { useState } from 'react';
 import { Alert, Linking } from 'react-native';
+import { useHikeEnd } from '../../hooks/useHikeEnd';
 import { useElapsedSeconds, useRecording } from '../../hooks/useRecording';
+import { allowReminders, shouldAskAboutReminders } from '../../services/hikeReminders';
 import { recorder, reportRecordingError } from '../../services/recording';
 import { uploadRecording } from '../../services/RecordingUploadService';
 import { track } from '../../services/telemetry';
+import type { RecordingStats } from '../../types';
 import { generateRecordingName } from '../../utils/recordingNameGenerator';
 import { showToast } from '../map';
 import RecordingControls from './RecordingControls';
+import ReminderSheet from './ReminderSheet';
 import SaveRecordingModal from './SaveRecordingModal';
 
 interface Props {
@@ -16,7 +20,8 @@ interface Props {
   isHidden: boolean;
   onHeightChange: (height: number) => void;
   onOpenHistory: () => void;
-  onStarted: () => void;
+  /** They are on the move, so the map should go with them. */
+  onHiking: () => void;
   onSaved: () => void;
 }
 
@@ -26,20 +31,23 @@ export default function RecordingPanel({
   isHidden,
   onHeightChange,
   onOpenHistory,
-  onStarted,
+  onHiking,
   onSaved,
 }: Props) {
   const { session, coordinates } = useRecording();
   const elapsedTime = useElapsedSeconds(session);
+  const hikeEnd = useHikeEnd();
   const [isSaveOpen, setIsSaveOpen] = useState(false);
+  const [isAskingAboutReminders, setIsAskingAboutReminders] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [hasSaveFailed, setHasSaveFailed] = useState(false);
 
-  const stats = {
+  const stats: RecordingStats = {
     distance: session?.distance ?? 0,
     elevationGain: session?.elevationGain ?? 0,
     elapsedTime,
   };
+  const hike = hikeEnd && recorder.getRouteUntil(hikeEnd.time);
 
   const handleStart = async () => {
     if (!canStart) {
@@ -49,7 +57,8 @@ export default function RecordingPanel({
     }
     const result = await recorder.start();
     if (result === 'started') {
-      onStarted();
+      onHiking();
+      if (await shouldAskAboutReminders()) setIsAskingAboutReminders(true);
       return;
     }
     track('recording_start_failed', { reason: result });
@@ -88,6 +97,7 @@ export default function RecordingPanel({
         onPress: async () => {
           try {
             const route = await recorder.discard();
+            setIsSaveOpen(false);
             if (route) void uploadRecording(route);
           } catch (error) {
             reportRecordingError(error, 'discard');
@@ -102,6 +112,11 @@ export default function RecordingPanel({
     track('save_form_opened');
     setHasSaveFailed(false);
     setIsSaveOpen(true);
+  };
+
+  const handleEndHike = async () => {
+    await recorder.endHike();
+    openSaveForm();
   };
 
   const cancelSave = () => {
@@ -129,10 +144,16 @@ export default function RecordingPanel({
       {!isHidden && (
         <RecordingControls
           status={session?.status ?? null}
-          stats={stats}
+          stats={hike?.stats ?? stats}
+          hikeEndedAt={hikeEnd?.time ?? null}
           onStart={handleStart}
           onPause={() => void recorder.pause()}
           onResume={handleResume}
+          onStillHiking={() => {
+            recorder.keepRecording();
+            onHiking();
+          }}
+          onEndHike={handleEndHike}
           onFinish={openSaveForm}
           onDelete={handleDelete}
           onOpenHistory={onOpenHistory}
@@ -143,14 +164,26 @@ export default function RecordingPanel({
         <SaveRecordingModal
           visible={isSaveOpen}
           defaultName={generateRecordingName(session.startedAt)}
-          stats={stats}
-          route={coordinates}
+          stats={hike?.stats ?? stats}
+          route={hike?.coordinates ?? coordinates}
           onSave={handleSave}
+          onDelete={handleDelete}
           onCancel={cancelSave}
           isSaving={isSaving}
           hasFailed={hasSaveFailed}
         />
       )}
+      <ReminderSheet
+        visible={isAskingAboutReminders}
+        onAccept={() => {
+          setIsAskingAboutReminders(false);
+          void allowReminders();
+        }}
+        onDecline={() => {
+          setIsAskingAboutReminders(false);
+          track('reminders_declined');
+        }}
+      />
     </>
   );
 }

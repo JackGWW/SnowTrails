@@ -22,6 +22,20 @@ Without recordings, the simulated sets still run.
   stops and signal loss. App 2.2.3 is as wrong on them (+76% climb) as on real ones (+77% and +89%).
 - Every second recording is **held out**. Tune on the tuning half only.
 
+## Forgotten recordings
+
+`node evals/tracking/forgotten.mjs` replays the recordings through `src/services/HikeWatch.ts`. It lists the ones
+that look forgotten, and counts the people who would have been asked and then went on hiking. In December 2026:
+13 and 1 of 190. It also checks that cutting a route short gives the same distance and climb as recording it did.
+
+Recordings don't say when people really finished, and leave out the worst fixes. So it also adds endings to finished
+hikes: GPS that wanders indoors (as recorded, and much worse), moving about the lodge, and driving home. All were
+noticed, and the time was usually right to within 3 minutes. Someone moving about a large lodge can be 10 to 20
+minutes late. Last, it makes sure that long lunches, starting early and GPS jumps rarely look like the end.
+
+Two real recordings show what it can't tell. Someone who skis next to the trails after their hike is given the end of
+the skiing, and someone who walks around town for hours is only noticed when they drive.
+
 ## Limits
 
 - The terrain method and the reference both use this LiDAR, so real-recording climb scores favour it. The

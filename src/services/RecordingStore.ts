@@ -1,5 +1,12 @@
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
-import type { Coordinate, LatLng, Recording, RecordingSession, RecordingSummary } from '../types';
+import type {
+  Coordinate,
+  LatLng,
+  Recording,
+  RecordingSession,
+  RecordingStats,
+  RecordingSummary,
+} from '../types';
 
 /**
  * Recordings live in one table whether they are in progress or saved, and each GPS point is a row
@@ -31,6 +38,10 @@ const MIGRATIONS = [
      PRIMARY KEY (recording_id, seq)
    ) WITHOUT ROWID;`,
   `ALTER TABLE points ADD COLUMN raw_altitude REAL;`,
+  `ALTER TABLE recordings ADD COLUMN left_on_ms INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE recordings ADD COLUMN drove_at INTEGER;
+   ALTER TABLE recordings ADD COLUMN still_hiking_at INTEGER;
+   ALTER TABLE recordings ADD COLUMN still_hiking_reason TEXT;`,
 ];
 
 /** Each call to SQLite is slow, and importing old recordings adds thousands of points at once. */
@@ -48,6 +59,10 @@ interface RecordingRow {
   accumulated_ms: number;
   stretch_started_at: number | null;
   last_activity_at: number;
+  left_on_ms: number;
+  drove_at: number | null;
+  still_hiking_at: number | null;
+  still_hiking_reason: 'still' | 'drove' | null;
 }
 
 const toSummary = (row: RecordingRow): RecordingSummary => ({
@@ -141,6 +156,12 @@ export class RecordingStore {
         accumulatedMs: row.accumulated_ms,
         stretchStartedAt: row.stretch_started_at,
         lastActivityAt: row.last_activity_at,
+        leftOnMs: row.left_on_ms,
+        droveAt: row.drove_at,
+        stillHiking:
+          row.still_hiking_at !== null && row.still_hiking_reason !== null
+            ? { at: row.still_hiking_at, reason: row.still_hiking_reason }
+            : null,
       },
       coordinates: await this.getPoints(row.id),
     };
@@ -155,15 +176,20 @@ export class RecordingStore {
     return this.write(async () => {
       await this.db.runAsync(
         `INSERT INTO recordings (id, status, started_at, distance, elevation_gain, accumulated_ms,
-                                 stretch_started_at, last_activity_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                                 stretch_started_at, last_activity_at, left_on_ms,
+                                 drove_at, still_hiking_at, still_hiking_reason)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (id) DO UPDATE SET
            status = excluded.status,
            distance = excluded.distance,
            elevation_gain = excluded.elevation_gain,
            accumulated_ms = excluded.accumulated_ms,
            stretch_started_at = excluded.stretch_started_at,
-           last_activity_at = excluded.last_activity_at`,
+           last_activity_at = excluded.last_activity_at,
+           left_on_ms = excluded.left_on_ms,
+           drove_at = excluded.drove_at,
+           still_hiking_at = excluded.still_hiking_at,
+           still_hiking_reason = excluded.still_hiking_reason`,
         session.id,
         session.status,
         session.startedAt,
@@ -171,15 +197,38 @@ export class RecordingStore {
         session.elevationGain,
         session.accumulatedMs,
         session.stretchStartedAt,
-        session.lastActivityAt
+        session.lastActivityAt,
+        session.leftOnMs,
+        session.droveAt,
+        session.stillHiking?.at ?? null,
+        session.stillHiking?.reason ?? null
       );
       await this.insertPoints(session.id, newPoints, firstIndex);
     });
   }
 
-  /** Turns the session into a saved recording. */
-  finishSession(id: string, name: string): Promise<void> {
+  /** Turns the session into a saved recording, or only its first points if `trimTo` is given. */
+  finishSession(
+    id: string,
+    name: string,
+    trimTo?: { stats: RecordingStats; pointCount: number }
+  ): Promise<void> {
     return this.write(async () => {
+      if (trimTo) {
+        const { stats, pointCount } = trimTo;
+        await this.db.runAsync(
+          `UPDATE recordings SET distance = ?, elevation_gain = ?, accumulated_ms = ? WHERE id = ?`,
+          stats.distance,
+          stats.elevationGain,
+          stats.elapsedTime * 1000,
+          id
+        );
+        await this.db.runAsync(
+          'DELETE FROM points WHERE recording_id = ? AND seq >= ?',
+          id,
+          pointCount
+        );
+      }
       const { changes } = await this.db.runAsync(
         `UPDATE recordings SET status = 'saved', name = ?, stretch_started_at = NULL WHERE id = ?`,
         name,

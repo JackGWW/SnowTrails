@@ -82,3 +82,24 @@ export class TrackProcessor {
     };
   }
 }
+
+/** Distance and climb of an already recorded route, for when only part of it is kept. */
+export function measureRoute(
+  coordinates: Coordinate[],
+  terrainHeightAt?: TerrainLookup
+): { distance: number; elevationGain: number } {
+  const elevation = new ElevationTracker(terrainHeightAt);
+  let anchor = coordinates[0];
+  let distance = 0;
+  let elevationGain = 0;
+  for (const point of coordinates) {
+    const step = distanceBetween(anchor!, point);
+    if (step >= DISTANCE_STEP_METERS) {
+      distance += step;
+      anchor = point;
+    }
+    // Recordings from before raw altitudes were kept only have the one.
+    elevationGain = elevation.add({ ...point, altitude: point.rawAltitude ?? point.altitude }).gain;
+  }
+  return { distance, elevationGain };
+}
