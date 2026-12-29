@@ -11,6 +11,9 @@ appId: com.jgwwilliams.snowtrails
       - waitForAnimationToEnd: { timeout: 3000 }
 - extendedWaitUntil: { visible: "Open the map", timeout: 20000 }
 - tapOn: "Open the map"
+- extendedWaitUntil: { visible: "Record route|Turn on", timeout: 60000 }
+- waitForAnimationToEnd: { timeout: 8000 }
+- tapOn: { text: "Turn on", optional: true }
 - extendedWaitUntil: { visible: "Record route", timeout: 60000 }
 - tapOn: "Record route"
 - tapOn: { text: "Turn on", optional: true }
