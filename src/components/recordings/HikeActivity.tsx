@@ -94,8 +94,10 @@ function HikeActivity(card: HikeActivityProps, { isStale }: LiveActivityEnvironm
       <Text
         modifiers={[
           font({ size: 14, weight: 'semibold' }),
-          foregroundStyle(statusColor),
+          foregroundStyle(isRecording ? colors.text : colors.label),
           lineLimit(1),
+          // There is less room next to the camera.
+          minimumScaleFactor(0.7),
         ]}
       >
         {status}

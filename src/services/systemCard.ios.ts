@@ -1,4 +1,5 @@
 /** Shows the hike as a Live Activity, on the lock screen and in the Dynamic Island. */
+import Storage from 'expo-sqlite/kv-store';
 import { AppState } from 'react-native';
 import HikeActivity from '../components/recordings/HikeActivity';
 import { colors } from '../theme';
@@ -10,41 +11,57 @@ import { log } from './telemetry';
  * recorder doesn't carry on by itself either.
  */
 const STALE_MS = 10 * 60 * 1000;
+/**
+ * iOS ends a card after 8 hours, but can leave it on the lock screen for 4 more, where the app can't
+ * change or remove it. So replace it, or at least remove it, before that.
+ */
+const MAX_AGE_MS = 7.75 * 60 * 60 * 1000;
 
-/** Once per recording, or someone who has swiped the card away would get it back. */
-let canStart = true;
+/**
+ * When this recording's card was started. If there is no card any more, they have swiped it away,
+ * and it shouldn't come back, not even after the app was closed.
+ */
+const STARTED_AT_KEY = 'live-activity-started-at';
+
+let hasLoggedFailure = false;
 
 export const systemCard: SystemCard = {
   async show(card: HikeCard) {
+    const now = Date.now();
     const props = {
       ...card,
       colors: {
-        background: colors.ink,
+        background: colors.splash,
         text: colors.white,
-        label: colors.outline,
+        label: colors.splashSnow,
         recording: colors.redOnDark,
       },
     };
-    const staleDate = card.isRecording ? new Date(Date.now() + STALE_MS) : undefined;
+    const staleDate = card.isRecording ? new Date(now + STALE_MS) : undefined;
+    const startedAt = Storage.getItemSync(STARTED_AT_KEY);
+    const isTooOld = startedAt !== null && now - Number(startedAt) > MAX_AGE_MS;
     const [current] = HikeActivity.getInstances();
-    if (current) {
-      canStart = false;
+    if (current && !isTooOld) {
       await current.update(props, staleDate);
       return;
     }
+    if (current) await current.end('immediate');
+    else if (startedAt !== null && !isTooOld) return;
+
     // iOS only lets an app that is on screen start one.
-    if (!canStart || AppState.currentState === 'background') return;
-    canStart = false;
+    if (AppState.currentState !== 'active') return;
     try {
       HikeActivity.start(props, undefined, staleDate);
+      Storage.setItemSync(STARTED_AT_KEY, String(now));
     } catch (error) {
-      // Live Activities can be turned off in the phone's settings.
-      log('info', `Live Activity not started: ${String(error)}`);
+      // Live Activities can be turned off in the phone's settings, and on again during the hike.
+      if (!hasLoggedFailure) log('info', `Live Activity not started: ${String(error)}`);
+      hasLoggedFailure = true;
     }
   },
 
   async hide() {
-    canStart = true;
+    Storage.removeItemSync(STARTED_AT_KEY);
     await Promise.all(HikeActivity.getInstances().map((activity) => activity.end('immediate')));
   },
 };

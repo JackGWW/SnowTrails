@@ -23,11 +23,13 @@ export interface SystemCard {
 
 /** Small changes wait for each other this long, to go easy on the battery. */
 const MIN_UPDATE_MS = 10 * 1000;
-/**
- * Even without a change, to tell iOS that we are still recording, and because restarting the
- * location updates on Android puts back a notification without figures.
- */
+/** Even without a change, to tell iOS that we are still recording. */
 const REFRESH_MS = 30 * 1000;
+
+interface RecordingCard {
+  /** Shows the card again, in case the phone has lost it or put something else in its place. */
+  refresh(): void;
+}
 
 interface Dependencies {
   recorder: Pick<Recorder, 'ready' | 'subscribe' | 'getState' | 'getHikeEnd' | 'getRouteUntil'>;
@@ -40,7 +42,12 @@ interface Dependencies {
  * Keeps the card on the lock screen the same as the recording. It has no timer of its own, because
  * those don't run reliably with the phone locked: every location is a chance to update.
  */
-export function keepCardUpdated({ recorder, system, reportError, now = Date.now }: Dependencies) {
+export function keepCardUpdated({
+  recorder,
+  system,
+  reportError,
+  now = Date.now,
+}: Dependencies): RecordingCard {
   let shown: { key: string | null; status: string | null; at: number } | null = null;
   let lastTask: Promise<unknown> = Promise.resolve();
   let hasReportedError = false;
@@ -73,6 +80,14 @@ export function keepCardUpdated({ recorder, system, reportError, now = Date.now 
     update();
     recorder.subscribe(update);
   });
+
+  return {
+    refresh() {
+      if (!shown || !recorder.getState().session) return;
+      shown = null;
+      update();
+    },
+  };
 }
 
 function describe(recorder: Dependencies['recorder'], now: number): HikeCard | null {

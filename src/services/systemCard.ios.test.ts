@@ -4,6 +4,19 @@ import type { HikeCard } from './RecordingCard';
 import { systemCard } from './systemCard.ios';
 
 jest.mock('./telemetry', () => ({ log: jest.fn() }));
+jest.mock('expo-sqlite/kv-store', () => {
+  const values = new Map<string, string>();
+  return {
+    __esModule: true,
+    default: {
+      getItemSync: (key: string) => values.get(key) ?? null,
+      setItemSync: (key: string, value: string) => void values.set(key, value),
+      removeItemSync: (key: string) => void values.delete(key),
+    },
+  };
+});
+
+const HOUR = 60 * 60 * 1000;
 
 const card: HikeCard = {
   isRecording: true,
@@ -22,6 +35,7 @@ const setShowing = (isShowing: boolean) =>
   getInstances.mockReturnValue((isShowing ? [showing] : []) as never);
 
 beforeEach(async () => {
+  jest.useFakeTimers();
   AppState.currentState = 'active';
   setShowing(false);
   await systemCard.hide();
@@ -64,11 +78,32 @@ test('waits for the app to be on screen to start one', async () => {
   expect(start).toHaveBeenCalledTimes(1);
 });
 
-test('recording carries on with Live Activities turned off', async () => {
+test('starts one once Live Activities are turned on during the hike', async () => {
   start.mockImplementationOnce(() => {
     throw new Error('Not allowed');
   });
   await expect(systemCard.show(card)).resolves.toBeUndefined();
+  await systemCard.show(card);
+  expect(start).toHaveBeenCalledTimes(2);
+});
+
+test('replaces the card before iOS ends it and leaves it behind', async () => {
+  await systemCard.show(card);
+  setShowing(true);
+  jest.advanceTimersByTime(7 * HOUR);
+  await systemCard.show(card);
+  expect(showing.end).not.toHaveBeenCalled();
+
+  jest.advanceTimersByTime(HOUR);
+  AppState.currentState = 'background';
+  await systemCard.show(card);
+  expect(showing.end).toHaveBeenCalledWith('immediate');
+  expect(start).toHaveBeenCalledTimes(1);
+
+  setShowing(false);
+  AppState.currentState = 'active';
+  await systemCard.show(card);
+  expect(start).toHaveBeenCalledTimes(2);
 });
 
 test('removes the card at the end', async () => {

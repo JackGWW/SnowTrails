@@ -20,7 +20,7 @@ export const colors = {
   woods: '#DDE9E6',
   white: '#FFFFFF',
   red: '#CF2F2B',
-  /** For small things on `ink`, where `red` is too dark to read. */
+  /** For small things on `splash` or black, where `red` is too dark to see. */
   redOnDark: '#FF7A73',
   green: '#2E8B57',
   scrim: 'rgba(19, 41, 61, 0.34)',

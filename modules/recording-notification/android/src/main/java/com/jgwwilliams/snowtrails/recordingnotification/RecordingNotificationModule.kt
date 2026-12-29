@@ -12,13 +12,15 @@ import android.service.notification.StatusBarNotification
 import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import expo.modules.kotlin.exception.Exceptions
-import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
 import java.time.Instant
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 class HikeCard : Record {
   @Field val isRecording: Boolean = false
@@ -46,34 +48,56 @@ class RecordingNotificationModule : Module() {
   /** Before Android 8, expo-location records without a notification. */
   private val hasChannels = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
 
+  /** Until the service's notification has been seen. */
+  private var isServiceNew = true
+  private var waiting: Job? = null
+
   override fun definition() = ModuleDefinition {
     Name("RecordingNotification")
 
-    AsyncFunction("show") Coroutine { card: HikeCard, taskName: String ->
-      if (!hasChannels) return@Coroutine
-      if (card.isRecording) showRecording(card, taskName) else showPaused(card, taskName)
+    AsyncFunction("show") { card: HikeCard, taskName: String ->
+      if (!hasChannels) return@AsyncFunction
+      synchronized(this@RecordingNotificationModule) {
+        waiting?.cancel()
+        if (card.isRecording) showRecording(card, taskName) else showPaused(card, taskName)
+      }
     }
 
     AsyncFunction("hide") { taskName: String ->
-      if (hasChannels) cancelOwn(taskName)
+      if (!hasChannels) return@AsyncFunction
+      synchronized(this@RecordingNotificationModule) {
+        waiting?.cancel()
+        isServiceNew = true
+        cancelOwn(taskName)
+      }
     }
   }
 
-  private suspend fun showRecording(card: HikeCard, taskName: String) {
-    var service = findServiceNotification(taskName)
-    var attempts = 0
-    // The service may only just have been started.
-    while (service == null && attempts++ < 5) {
-      delay(200)
-      service = findServiceNotification(taskName)
-    }
+  /** Waits in the background, so that pausing or finishing doesn't have to wait as well. */
+  private fun showRecording(card: HikeCard, taskName: String) {
     manager.cancel(PAUSED_ID)
-    // They have swiped it away, or don't allow notifications.
-    if (service == null) return
+    if (post(card, taskName) || !isServiceNew || !manager.areNotificationsEnabled()) return
+    waiting = appContext.backgroundCoroutineScope.launch {
+      repeat(SERVICE_WAIT_SECONDS) {
+        delay(1000)
+        synchronized(this@RecordingNotificationModule) {
+          if (!isActive || post(card, taskName)) return@launch
+        }
+      }
+      isServiceNew = false
+    }
+  }
+
+  /** Returns false if there is nothing to replace: it isn't there yet, or they swiped it away. */
+  private fun post(card: HikeCard, taskName: String): Boolean {
+    val service = findServiceNotification(taskName) ?: return false
+    isServiceNew = false
     manager.notify(service.id, build(card, service.notification.channelId))
+    return true
   }
 
   private fun showPaused(card: HikeCard, taskName: String) {
+    isServiceNew = true
     cancelOwn(taskName, except = PAUSED_ID)
     val channel = manager.notificationChannels.find { it.id.endsWith(":$taskName") } ?: return
     manager.notify(PAUSED_ID, build(card, channel.id))
@@ -161,5 +185,8 @@ class RecordingNotificationModule : Module() {
 
   private companion object {
     const val PAUSED_ID = 1
+
+    /** From Android 12 on, a service's notification can take 10 seconds to show. */
+    const val SERVICE_WAIT_SECONDS = 12
   }
 }

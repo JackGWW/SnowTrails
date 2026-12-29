@@ -5,6 +5,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Battery from 'expo-battery';
 import * as Crypto from 'expo-crypto';
+import { AppState } from 'react-native';
 import parkTerrain from '../../data/json/park_terrain.json';
 import { getDistanceToTrail } from '../utils/trails';
 import { importLegacyRecordings } from './legacyRecordings';
@@ -34,7 +35,15 @@ export function getRecordingStore(): Promise<RecordingStore> {
 
 export const recorder = new Recorder({
   openStore: getRecordingStore,
-  tracker,
+  tracker: {
+    ...tracker,
+    async startTracking() {
+      const isStarted = await tracker.startTracking();
+      // On Android, this has put back the notification without figures.
+      card.refresh();
+      return isStarted;
+    },
+  },
   createId: () => Crypto.randomUUID(),
   reportError: reportRecordingError,
   track,
@@ -49,7 +58,15 @@ export const recorder = new Recorder({
 });
 
 tracker.subscribeToLocationUpdates(recorder.handleLocations);
-keepCardUpdated({ recorder, system: systemCard, reportError: reportRecordingError });
+const card = keepCardUpdated({
+  recorder,
+  system: systemCard,
+  reportError: reportRecordingError,
+});
+// iOS may not have let the app start the card before.
+AppState.addEventListener('change', (state) => {
+  if (state === 'active') card.refresh();
+});
 
 /** Settles when recordings from older versions are in the store. Never rejects. */
 export const legacyImport: Promise<void> = getRecordingStore()

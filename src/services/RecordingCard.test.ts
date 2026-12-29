@@ -43,7 +43,7 @@ async function openApp(restored: RecordingSession | null = null) {
       await settle();
     },
   };
-  keepCardUpdated({
+  const card = keepCardUpdated({
     recorder: {
       ready: new Promise<void>((resolve) => (markReady = resolve)),
       subscribe: (onChange) => {
@@ -71,7 +71,12 @@ async function openApp(restored: RecordingSession | null = null) {
     now: () => app.now,
   });
   await settle();
-  return app;
+  return Object.assign(app, {
+    async refresh() {
+      card.refresh();
+      await settle();
+    },
+  });
 }
 
 const settle = () => new Promise(setImmediate);
@@ -171,4 +176,18 @@ test('reports a failure once, and carries on', async () => {
   app.failure = null;
   await app.change(null);
   expect(app.calls.at(-1)).toBe('hide');
+});
+
+test('shows the card again when the phone may have lost it', async () => {
+  const app = await openApp(session);
+  await app.refresh();
+  // Not before the recording has been read.
+  expect(app.calls).toEqual([]);
+  await app.ready();
+  await app.refresh();
+  expect(app.calls).toHaveLength(2);
+  await app.change(null);
+  await app.refresh();
+  expect(app.calls.at(-1)).toBe('hide');
+  expect(app.calls).toHaveLength(3);
 });
