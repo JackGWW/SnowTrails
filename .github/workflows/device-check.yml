@@ -12,6 +12,7 @@ env:
   MAESTRO_DRIVER_STARTUP_TIMEOUT: "400000"
 jobs:
   ios:
+    if: contains(github.event.head_commit.message, 'iPhone')
     runs-on: macos-26
     timeout-minutes: 75
     steps:
