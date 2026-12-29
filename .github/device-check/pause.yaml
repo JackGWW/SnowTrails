@@ -1,5 +1,0 @@
-appId: com.jgwwilliams.snowtrails
----
-- extendedWaitUntil: { visible: "Pause", timeout: 20000 }
-- tapOn: "Pause"
-- extendedWaitUntil: { visible: "Resume", timeout: 20000 }

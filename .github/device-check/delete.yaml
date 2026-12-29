@@ -1,6 +1,0 @@
-appId: com.jgwwilliams.snowtrails
----
-- extendedWaitUntil: { visible: "Delete recording", timeout: 20000 }
-- tapOn: "Delete recording"
-- tapOn: { text: "Delete|DELETE" }
-- extendedWaitUntil: { visible: "Record route", timeout: 20000 }
