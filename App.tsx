@@ -25,7 +25,9 @@ import IntroSlider from './src/components/intro/IntroSlider';
 import LiveMap from './src/components/LiveMap';
 import LoadingScreen from './src/components/loading/LoadingScreen';
 import { toastConfig } from './src/components/map';
-import StaticMap from './src/components/StaticMap';
+import RoutesScreen from './src/components/routes/RoutesScreen';
+import { useGuide } from './src/hooks/useGuide';
+import { guide } from './src/services/guide';
 import { subscribeToReminderTaps } from './src/services/hikeReminders';
 import { colors, TAB_BAR_HEIGHT, TOP_MARGIN } from './src/theme';
 
@@ -34,7 +36,7 @@ void SplashScreen.preventAutoHideAsync();
 
 const INTRO_SEEN_KEY = 'first_time';
 
-type TabParams = { GPS: undefined; Map: undefined };
+type TabParams = { GPS: undefined; Routes: undefined };
 
 const Tab = createBottomTabNavigator<TabParams>();
 
@@ -52,16 +54,17 @@ interface MapOpeningProps {
   onMapReady: () => void;
 }
 
-const SCREEN_NAMES: Record<string, string> = { GPS: 'Live Map', Map: 'Trail Map' };
+const SCREEN_NAMES: Record<string, string> = { GPS: 'Live Map', Routes: 'Routes' };
 
 function TabNavigator({ isUncovered, onMapReady }: MapOpeningProps) {
   const insets = useSafeAreaInsets();
+  const isViewingRoute = useGuide(({ viewed }) => viewed !== null);
 
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
         tabBarIcon: ({ focused, color, size }) => {
-          const icon = route.name === 'GPS' ? 'navigate' : 'map';
+          const icon = route.name === 'GPS' ? 'navigate' : 'trail-sign';
           return (
             <Ionicons name={focused ? icon : `${icon}-outline`} size={size} color={color} />
           );
@@ -77,6 +80,8 @@ function TabNavigator({ isUncovered, onMapReady }: MapOpeningProps) {
           height: TAB_BAR_HEIGHT + insets.bottom,
           // The panels above it have a shadow of their own.
           elevation: 0,
+          // A route's details take up the whole screen, and have a way back of their own.
+          display: isViewingRoute ? 'none' : 'flex',
         },
         tabBarLabelStyle: {
           fontSize: 12,
@@ -87,15 +92,31 @@ function TabNavigator({ isUncovered, onMapReady }: MapOpeningProps) {
     >
       <Tab.Screen
         name='GPS'
-        options={{ tabBarLabel: 'Live map' }}
+        options={{ tabBarLabel: 'Map' }}
       >
-        {() => <LiveMap isUncovered={isUncovered} onReady={onMapReady} />}
+        {({ navigation }) => (
+          <LiveMap
+            isUncovered={isUncovered}
+            onReady={onMapReady}
+            onBackToRoutes={() => navigation.navigate('Routes')}
+          />
+        )}
       </Tab.Screen>
       <Tab.Screen
-        name='Map'
-        component={StaticMap}
-        options={{ tabBarLabel: 'Trail map' }}
-      />
+        name='Routes'
+        options={{ tabBarLabel: 'Routes' }}
+      >
+        {({ navigation }) => (
+          <RoutesScreen
+            // The details are on the map.
+            onOpen={(route) => {
+              guide.view({ route, isReversed: false });
+              track('route_viewed', { route_id: route.id, from: 'list' });
+              navigation.navigate('GPS');
+            }}
+          />
+        )}
+      </Tab.Screen>
     </Tab.Navigator>
   );
 }
@@ -119,6 +140,7 @@ function Navigation({ isHidden, ...props }: MapOpeningProps & { isHidden: boolea
   useEffect(
     () =>
       subscribeToReminderTaps(() => {
+        guide.closeView();
         if (navigationRef.isReady()) navigationRef.navigate('GPS');
       }),
     [navigationRef]

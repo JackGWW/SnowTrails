@@ -44,10 +44,54 @@ export function useMapCamera(cameraRef: RefObject<Mapbox.Camera | null>) {
   const hasMovedMap = useRef(false);
   /** Whether the map has been put to use, so that a late location must not move it. */
   const isInUse = useRef(false);
-  const [mode, setMode] = useState<LocationMode>('off');
+  const [mode, setModeState] = useState<LocationMode>('off');
+  /** The same, for what happens before the next render. */
+  const currentMode = useRef<LocationMode>('off');
   const [is3D, setIs3D] = useState(false);
 
+  const moveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const setMode = (next: LocationMode) => {
+    currentMode.current = next;
+    setModeState(next);
+  };
   const stopFollowing = () => setMode('off');
+
+  /**
+   * Fits a route on the screen. Pass `panelHeight` for a past route shown above the panel that is
+   * open now. Without it, there is room for a details panel that is about to open.
+   */
+  const showRoute = (
+    coordinates: LatLng[],
+    { panelHeight }: { panelHeight?: number } = {}
+  ) => {
+    const bounds = getBoundsFromCoordinates(coordinates, MIN_ROUTE_SPAN_METERS);
+    if (!bounds) return;
+    isInUse.current = true;
+    stopFollowing();
+    clearTimeout(moveTimer.current);
+    moveTimer.current = setTimeout(() => {
+      cameraRef.current?.fitBounds(
+        bounds.northEast,
+        bounds.southWest,
+        [
+          insets.top + TOP_SPACE + (panelHeight === undefined ? 0 : NAME_SPACE),
+          ROUTE_SIDE_PADDING,
+          panelHeight === undefined
+            ? Math.min(PANEL_SPACE, windowHeight * PANEL_SCREEN_FRACTION)
+            : panelHeight + LOGO_SPACE,
+          ROUTE_SIDE_PADDING,
+        ],
+        ANIMATION_MS
+      );
+    }, STOP_FOLLOWING_DELAY_MS);
+  };
+
+  /** Remembers the current view so that restoreView can return to it. */
+  const saveView = () => {
+    isInUse.current = true;
+    savedViewRef.current = { mode: currentMode.current, view: viewRef.current };
+  };
 
   return {
     mode,
@@ -109,42 +153,25 @@ export function useMapCamera(cameraRef: RefObject<Mapbox.Camera | null>) {
       track('live_map_moved');
     },
 
-    /**
-     * Fits a route on the screen. Pass `panelHeight` for a past route shown above the panel that is
-     * open now. Without it, there is room for a details panel that is about to open.
-     */
-    showRoute(coordinates: LatLng[], { panelHeight }: { panelHeight?: number } = {}) {
-      const bounds = getBoundsFromCoordinates(coordinates, MIN_ROUTE_SPAN_METERS);
-      if (!bounds) return;
-      isInUse.current = true;
-      stopFollowing();
-      setTimeout(() => {
-        cameraRef.current?.fitBounds(
-          bounds.northEast,
-          bounds.southWest,
-          [
-            insets.top + TOP_SPACE + (panelHeight === undefined ? 0 : NAME_SPACE),
-            ROUTE_SIDE_PADDING,
-            panelHeight === undefined
-              ? Math.min(PANEL_SPACE, windowHeight * PANEL_SCREEN_FRACTION)
-              : panelHeight + LOGO_SPACE,
-            ROUTE_SIDE_PADDING,
-          ],
-          ANIMATION_MS
-        );
-      }, STOP_FOLLOWING_DELAY_MS);
-    },
+    showRoute,
+    saveView,
 
-    /** Remembers the current view so that restoreView can return to it. */
-    saveView() {
-      isInUse.current = true;
-      savedViewRef.current = { mode, view: viewRef.current };
+    /**
+     * Shows a route to someone the map was following, until restoreView. Returns whether it was.
+     */
+    leaveUser(coordinates: LatLng[], options: { panelHeight?: number }) {
+      if (currentMode.current === 'off') return false;
+      saveView();
+      showRoute(coordinates, options);
+      return true;
     },
 
     restoreView() {
       const saved = savedViewRef.current;
       if (!saved) return;
       savedViewRef.current = null;
+      // It may be only just about to move away from it.
+      clearTimeout(moveTimer.current);
 
       // When following the user, the camera finds its own way back.
       if (saved.mode === 'off' && saved.view) {

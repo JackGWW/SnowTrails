@@ -12,8 +12,8 @@ interface Props {
 /** Android also needs the permission to show the recording on the lock screen. iOS doesn't. */
 const MESSAGE =
   Platform.OS === 'android'
-    ? 'Get a reminder when your hike is over, and see it on your lock screen until then.'
-    : 'Get a reminder when your hike is over.';
+    ? 'Get a reminder when your hike is over or if you leave your route, and see your hike on the lock screen.'
+    : 'Get a reminder when your hike is over, or if you leave your route.';
 
 /** Comes before the system's own question, which doesn't say what the notifications are for. */
 export default function ReminderSheet({ visible, onAccept, onDecline }: Props) {

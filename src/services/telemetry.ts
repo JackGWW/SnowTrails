@@ -12,6 +12,7 @@ import * as Updates from 'expo-updates';
 import PostHog, { type LogAttributes } from 'posthog-react-native';
 import type { LocationMode, RecordingSession } from '../types';
 import type { RouteProperties } from '../utils/routeProperties';
+import type { RouteLevel } from '../utils/trailNetwork';
 import type { HikeEnd } from './HikeWatch';
 
 const SERVICE_NAME = 'snowtrails-app';
@@ -59,6 +60,28 @@ export type TelemetryEvents = {
   trail_map_zoomed: { gesture: 'pinch' | 'double-tap'; zoom: number };
   map_3d_toggled: { is_3d: boolean };
   trail_viewed: { trail_id: string; trail_name: string };
+  paper_map_opened: undefined;
+
+  /** Null when the filter was cleared. */
+  routes_filtered: { level: RouteLevel | null };
+  routes_place_chosen: { place: string };
+  route_viewed: { route_id: string; from: 'list' | 'map' };
+  route_reversed: { route_id: string };
+  /** Drawn on the map without following it. */
+  route_shown: { route_id: string };
+  route_started: {
+    route_id: string;
+    is_reversed: boolean;
+    /** Whether they were at its start, part of the way along it, or somewhere else on the trails. */
+    from: 'start' | 'here' | 'elsewhere';
+  };
+  /** They went another way than the route that they were following. */
+  route_left: { route_id: string };
+  way_back_shown: { destination: string; is_gentle: boolean; was_chosen: boolean };
+  way_back_refused: { reason: 'off-trails' };
+  following_stopped: { kind: 'route' | 'back'; percent_done: number };
+  /** They dragged along a chart to see where on the map it is. Once for each time it is shown. */
+  elevation_explored: { chart: 'route' | 'following' | 'trail' | 'recording' };
   bounds_disabled: undefined;
 
   recording_started: undefined;
@@ -72,7 +95,7 @@ export type TelemetryEvents = {
   /** The question before the system's own. It is only asked once. */
   reminders_declined: undefined;
   reminders_answered: { is_granted: boolean };
-  reminder_opened: { reason: HikeEnd['reason'] };
+  reminder_opened: { reason: HikeEnd['reason'] | 'off-route' };
   /** They kept recording after being told that the hike had ended. */
   hike_end_dismissed: { reason: HikeEnd['reason'] };
   /** The end of a recording was left out when it was saved. */

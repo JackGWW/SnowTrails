@@ -10,8 +10,13 @@ type LineStyle = NonNullable<ComponentProps<typeof Mapbox.LineLayer>['style']>;
 
 const trailLabels = trailLabelsJson as GeoJSON.FeatureCollection;
 
-/** Recorded routes are drawn just below this layer, so that trail names stay readable. */
+/** The line to follow is drawn just below this layer, so that trail names stay readable. */
 export const TRAIL_LABELS_LAYER = 'trail-labels-layer';
+/**
+ * Draws nothing. Recorded routes go below it, and the line to follow above it. Otherwise the order
+ * would depend on which was added last, and a way back over their own track could be covered by it.
+ */
+export const ABOVE_RECORDED_LAYER = 'above-recorded-layer';
 
 /** Generous, because people tap with gloves on. The nearest trail in it is chosen. */
 const HITBOX_POINTS = 36;
@@ -109,6 +114,7 @@ export default function TrailsLayer({ selectedId, isDimmed, onSelect }: Props) {
       </Mapbox.ShapeSource>
 
       <Mapbox.ShapeSource id="trail-labels-source" shape={trailLabels}>
+        <Mapbox.LineLayer id={ABOVE_RECORDED_LAYER} style={{ visibility: 'none' }} />
         <Mapbox.SymbolLayer
           id={TRAIL_LABELS_LAYER}
           minZoomLevel={14.4}

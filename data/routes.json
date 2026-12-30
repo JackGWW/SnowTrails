@@ -1,0 +1,215 @@
+{
+  "places": [
+    {
+      "id": "alpine",
+      "name": "Alpine",
+      "at": [44.52317, -80.3483],
+      "isClubhouse": true
+    },
+    {
+      "id": "craigleith",
+      "name": "Craigleith",
+      "at": [44.51855, -80.33928],
+      "isClubhouse": true
+    },
+    {
+      "id": "georgian-peaks",
+      "name": "Georgian Peaks",
+      "at": [44.53524, -80.37788],
+      "isClubhouse": true
+    },
+    {
+      "id": "dorothy-drive",
+      "name": "Dorothy Drive",
+      "at": [44.53157, -80.39086],
+      "isClubhouse": false
+    }
+  ],
+  "paths": [
+    {
+      "from": [44.52205, -80.34665],
+      "to": [44.52317, -80.3483]
+    }
+  ],
+  "routes": [
+    {
+      "id": "shortcut-loop",
+      "name": "Shortcut Loop",
+      "place": "alpine",
+      "description": "Short, with one sharp climb and an easy walk back down Northside Trail.",
+      "trails": ["to-river", "shortcut", "northside-trail", "to-south"]
+    },
+    {
+      "id": "bit-of-river-route",
+      "name": "A Bit of River Route",
+      "place": "alpine",
+      "description": "Beside the stream for as long as you like. Turn round when you've had enough.",
+      "trails": ["to-river", "river-route"],
+      "turnBackAt": [44.51906, -80.35778]
+    },
+    {
+      "id": "northside-and-back",
+      "name": "Northside and Back",
+      "place": "alpine",
+      "description": "Steady all the way up, then the same easy trail home.",
+      "trails": ["to-south", "northside-trail"],
+      "turnBackAt": [44.52434, -80.35979]
+    },
+    {
+      "id": "river-route-and-back",
+      "name": "River Route and Back",
+      "place": "alpine",
+      "description": "Follow the stream up to the top, then follow it down again.",
+      "trails": ["to-river", "river-route"],
+      "turnBackAt": [44.51501, -80.3605]
+    },
+    {
+      "id": "express-up-switchback-down",
+      "name": "Express Up, Switchback Down",
+      "place": "alpine",
+      "description": "Get the climbing over with, then take the winding way home.",
+      "trails": ["the-link", "alpine-express", "top-traverse", "the-switchback", "ski-across", "the-link"]
+    },
+    {
+      "id": "blue-bird-and-back",
+      "name": "Blue Bird and Back",
+      "place": "alpine",
+      "description": "Nothing steep either way. The last stretch home is the way you came.",
+      "trails": ["to-south", "northside-trail", "blue-bird", "lost-loop", "northside-trail", "to-south"]
+    },
+    {
+      "id": "switchback-and-river",
+      "name": "Switchback and River",
+      "place": "alpine",
+      "description": "Wind up one side of the ski runs and follow the stream down the other.",
+      "trails": ["the-link", "ski-across", "the-switchback", "enchanted-forest", "robin-s-run", "river-route", "to-river"]
+    },
+    {
+      "id": "enchanted-forest-loop",
+      "name": "Enchanted Forest Loop",
+      "place": "alpine",
+      "description": "The Switchback, a wander through the trees, then River Route home.",
+      "trails": ["the-link", "ski-across", "the-switchback", "enchanted-forest", "bruce-trail", "river-route", "to-river"]
+    },
+    {
+      "id": "ridge-run-and-crossover",
+      "name": "Ridge Run and Crossover",
+      "place": "alpine",
+      "description": "One hard push off River Route, then easier all the way round.",
+      "trails": ["to-river", "river-route", "ridge-run", "crossover", "lost-loop", "northside-trail", "to-south"]
+    },
+    {
+      "id": "over-the-hill-loop",
+      "name": "Over The Hill Loop",
+      "place": "alpine",
+      "description": "Punishing at first, and pleasant for the rest of the way.",
+      "trails": ["to-river", "over-the-hill", "crossover", "lost-loop", "northside-trail", "to-south"]
+    },
+    {
+      "id": "sweet-steeps-loop",
+      "name": "Sweet Steeps Loop",
+      "place": "alpine",
+      "description": "Very steep early on, with The Glades to recover in.",
+      "trails": ["to-south", "sweet-steeps", "the-glades", "lost-loop", "northside-trail", "to-south"]
+    },
+    {
+      "id": "downward-dog-and-bluff",
+      "name": "Downward Dog and the Bluff",
+      "place": "alpine",
+      "description": "Up beside the river, a brutal finish, then along the edge of the bluff.",
+      "trails": ["to-river", "river-route", "downward-dog", "bruce-trail", "connector", "crossover", "lost-loop", "northside-trail", "to-south"]
+    },
+    {
+      "id": "whole-bluff",
+      "name": "The Whole Bluff",
+      "place": "alpine",
+      "description": "Nearly 3km along the edge, past the lookout bench. Pack a snack.",
+      "trails": ["to-river", "river-route", "bruce-trail", "lost-loop", "northside-trail", "to-south"]
+    },
+    {
+      "id": "loree-forest-long-way",
+      "name": "Loree Forest, the Long Way",
+      "place": "alpine",
+      "description": "The biggest loop from Alpine. Most of it is flat once you're up.",
+      "trails": ["to-river", "river-route", "ridge-run", "bruce-trail", "bruce-trail-loop", "loree-forest", "lost-loop", "northside-trail", "to-south"]
+    },
+    {
+      "id": "across-craigleith-and-back",
+      "name": "Across Craigleith and Back",
+      "place": "craigleith",
+      "description": "The flattest hike here, along the bottom of the ski hill.",
+      "trails": ["across-craigleith"],
+      "turnBackAt": [44.51496, -80.33133]
+    },
+    {
+      "id": "backstairs-and-switchback",
+      "name": "Backstairs and Switchback",
+      "place": "craigleith",
+      "description": "Up the staircase, along the top and down the winding way.",
+      "trails": ["to-craigleith-north-lodge", "backstairs", "top-traverse", "the-switchback", "to-craigleith-north-lodge"]
+    },
+    {
+      "id": "lovers-loop-properly",
+      "name": "Lover's Loop, Properly",
+      "place": "craigleith",
+      "description": "It isn't a loop by itself. Add Backstairs and it is.",
+      "trails": ["to-craigleith-north-lodge", "lover-s-loop", "top-traverse", "backstairs", "to-craigleith-north-lodge"]
+    },
+    {
+      "id": "south-ascent-loop",
+      "name": "South Ascent Loop",
+      "place": "craigleith",
+      "description": "A big climb, done first. Backstairs brings you home.",
+      "trails": ["across-craigleith", "south-ascent", "top-traverse", "backstairs", "to-craigleith-north-lodge"]
+    },
+    {
+      "id": "forest-from-craigleith",
+      "name": "Forest from Craigleith",
+      "place": "craigleith",
+      "description": "Up The Switchback, round the forest at the top, and back the same way.",
+      "trails": ["to-craigleith-north-lodge", "the-switchback", "enchanted-forest", "bruce-trail", "farm-road", "top-traverse", "the-switchback", "to-craigleith-north-lodge"]
+    },
+    {
+      "id": "yellow-up-pink-down",
+      "name": "Yellow Up, Pink Down",
+      "place": "georgian-peaks",
+      "description": "Up the one with the most steep climbing, down the steepest of them all.",
+      "trails": ["to-trailhead", "yellow-trail", "pink-trail", "to-trailhead"]
+    },
+    {
+      "id": "yellow-up-orange-down",
+      "name": "Yellow Up, Orange Down",
+      "place": "georgian-peaks",
+      "description": "A lot of climbing, over quickly. Light Blue Trail is your breather.",
+      "trails": ["to-trailhead", "yellow-trail", "light-blue-trail", "orange-trail", "to-trailhead"]
+    },
+    {
+      "id": "blue-up-orange-down",
+      "name": "Blue Up, Orange Down",
+      "place": "georgian-peaks",
+      "description": "The long way up and the short way down.",
+      "trails": ["to-trailhead", "blue-trail", "bruce-trail-loop", "orange-trail", "to-trailhead"]
+    },
+    {
+      "id": "loree-from-georgian-peaks",
+      "name": "Loree from Georgian Peaks",
+      "place": "georgian-peaks",
+      "description": "Blue Trail up, a flat forest walk at the top, and Orange Trail down.",
+      "trails": ["to-trailhead", "blue-trail", "bruce-trail-loop", "loree-forest", "bruce-trail", "bruce-trail-loop", "orange-trail", "to-trailhead"]
+    },
+    {
+      "id": "green-up-red-down",
+      "name": "Green Up, Red Down",
+      "place": "dorothy-drive",
+      "description": "Both start at the same spot. This way round, the hard part's first.",
+      "trails": ["to-red-trail", "green-trail", "red-trail", "to-red-trail"]
+    },
+    {
+      "id": "blue-up-red-down",
+      "name": "Blue Up, Red Down",
+      "place": "dorothy-drive",
+      "description": "A long climb on Blue Trail, then the easier way down.",
+      "trails": ["to-red-trail", "blue-trail", "bruce-trail-loop", "yellow-trail", "red-trail", "to-red-trail"]
+    }
+  ]
+}

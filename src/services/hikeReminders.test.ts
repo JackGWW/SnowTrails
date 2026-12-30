@@ -2,7 +2,9 @@ import * as Notifications from 'expo-notifications';
 import {
   allowReminders,
   cancelReminders,
+  clearOffRoute,
   haveBecomeAllowed,
+  notifyOffRoute,
   remindAfterDriving,
   remindIfStill,
   shouldAskAboutReminders,
@@ -84,6 +86,19 @@ test('a reminder that fails is reported, and does not stop the next', async () =
   expect(schedule).toHaveBeenCalledTimes(2);
 });
 
+test('tells them that they left their route, unless they turned notifications off', async () => {
+  await notifyOffRoute();
+  expect(scheduledIds()).toEqual(['off-route']);
+  await clearOffRoute();
+  expect(Notifications.dismissNotificationAsync).toHaveBeenCalledWith('off-route');
+
+  jest.mocked(Notifications.getPermissionsAsync).mockResolvedValueOnce({
+    granted: false,
+  } as Notifications.NotificationPermissionsStatus);
+  await notifyOffRoute();
+  expect(schedule).toHaveBeenCalledTimes(1);
+});
+
 test('waits for permission, and then catches up', async () => {
   const refuse = { granted: false, canAskAgain: true } as Notifications.NotificationPermissionsStatus;
   jest.mocked(Notifications.getPermissionsAsync).mockResolvedValueOnce(refuse);
@@ -121,6 +136,9 @@ test('notices the reminder that opened the app', () => {
   respond({ reason: 'still' });
   subscribeToReminderTaps(onTap);
   expect(onTap).toHaveBeenCalledTimes(1);
+  respond({ reason: 'off-route' });
+  subscribeToReminderTaps(onTap);
+  expect(onTap).toHaveBeenCalledTimes(2);
 });
 
 test('notices once that they have become allowed', async () => {

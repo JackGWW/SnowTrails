@@ -24,7 +24,10 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 jest.mock('./src/services/recording', () => ({}));
 jest.mock('./src/services/hikeReminders', () => ({ subscribeToReminderTaps: () => () => {} }));
 jest.mock('./src/components/map', () => ({ toastConfig: {} }));
-jest.mock('./src/components/StaticMap', () => () => null);
+jest.mock('./src/services/guide', () => ({
+  guide: { subscribe: () => () => {}, getState: () => ({ viewed: null }) },
+}));
+jest.mock('./src/components/routes/RoutesScreen', () => () => null);
 jest.mock('./src/components/intro/IntroSlider', () => {
   const { View } = jest.requireActual('react-native');
   return function Mock(props: object) {

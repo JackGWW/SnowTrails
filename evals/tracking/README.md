@@ -36,6 +36,14 @@ minutes late. Last, it makes sure that long lunches, starting early and GPS jump
 Two real recordings show what it can't tell. Someone who skis next to the trails after their hike is given the end of
 the skiing, and someone who walks around town for hours is only noticed when they drive.
 
+## Leaving a route
+
+`node evals/tracking/off_route.mjs` replays walks along known trails as if they were followed as a route, and counts the
+people who would have been told that they left it (`src/services/OffRouteWatch.ts`). In December 2026: 1 of 211, who
+really did walk 250 m away from it. Poor GPS, jumps and being 100 m off for a minute add none. Only resting
+for 20 minutes with GPS that drifts by 35 m does, for 3. It also takes every wrong turn on the suggested routes, with
+simulated GPS: all were noticed, usually 2 minutes after getting 60 m away. Being late is fine here, and being wrong isn't.
+
 ## Limits
 
 - The terrain method and the reference both use this LiDAR, so real-recording climb scores favour it. The

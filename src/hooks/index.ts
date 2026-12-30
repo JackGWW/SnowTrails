@@ -1,4 +1,7 @@
 export { useRecording, useElapsedSeconds } from './useRecording';
+export { useBackButton } from './useBackButton';
+export { useGuide } from './useGuide';
+export { useGuideOnMap } from './useGuideOnMap';
 export { useHikeEnd } from './useHikeEnd';
 export { INITIAL_VIEW, useMapCamera } from './useMapCamera';
 export { useMapOpening } from './useMapOpening';
@@ -7,3 +10,4 @@ export { usePendingUploads } from './usePendingUploads';
 export { useUserLocation } from './useUserLocation';
 export { useRecordingHistory } from './useRecordingHistory';
 export { useRoutePreview } from './useRoutePreview';
+export { useTrailCard } from './useTrailCard';

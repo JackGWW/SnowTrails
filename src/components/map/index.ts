@@ -1,4 +1,6 @@
 export { default as BenchMarker } from './BenchMarker';
+export { default as ExploredSpot, type ExploredSpotHandle } from './ExploredSpot';
+export { default as GuideLineLayer, FollowedLineLayer } from './GuideLineLayer';
 export { default as MapControlButtons } from './MapControlButtons';
 export { default as MapKey } from './MapKey';
 export { default as OverlayPill } from './OverlayPill';
@@ -6,5 +8,7 @@ export { default as StatusBarFade } from './StatusBarFade';
 export { default as SteepChevrons } from './SteepChevrons';
 export { default as TrailCard } from './TrailCard';
 export { default as TrailsLayer } from './TrailsLayer';
+export { default as TurnBanner, TURN_BANNER_SPACE } from './TurnBanner';
+export { default as WayBackPanel } from './WayBackPanel';
 export { LiveRouteLayer, OverlayRouteLayer, HistoryRouteLayer } from './RecordedRouteLayers';
 export { toastConfig, showToast } from './ToastConfig';

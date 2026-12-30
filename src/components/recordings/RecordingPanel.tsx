@@ -1,19 +1,26 @@
-import { useState } from 'react';
+import { useImperativeHandle, useState, type Ref } from 'react';
 import { Alert, Linking } from 'react-native';
+import { useGuide } from '../../hooks/useGuide';
 import { useHikeEnd } from '../../hooks/useHikeEnd';
 import { useElapsedSeconds, useRecording } from '../../hooks/useRecording';
 import { allowReminders, shouldAskAboutReminders } from '../../services/hikeReminders';
 import { recorder, reportRecordingError } from '../../services/recording';
 import { uploadRecording } from '../../services/RecordingUploadService';
 import { track } from '../../services/telemetry';
-import type { RecordingStats } from '../../types';
+import type { LatLng, RecordingStats } from '../../types';
 import { generateRecordingName } from '../../utils/recordingNameGenerator';
 import { showToast } from '../map';
 import RecordingControls from './RecordingControls';
 import ReminderSheet from './ReminderSheet';
 import SaveRecordingModal from './SaveRecordingModal';
 
+export interface RecordingPanelHandle {
+  /** Makes sure that it is recording, whether or not it was before. Returns whether it is. */
+  start: () => Promise<boolean>;
+}
+
 interface Props {
+  ref?: Ref<RecordingPanelHandle>;
   /** Recording can only start on the trail map. */
   canStart: boolean;
   /** Makes way for another panel. Recording carries on. */
@@ -23,20 +30,25 @@ interface Props {
   /** They are on the move, so the map should go with them. */
   onHiking: () => void;
   onSaved: () => void;
+  /** Shows where on the map a place on the chart is, while they drag along it. */
+  onExplore: (spot: LatLng | null) => void;
 }
 
 /** Everything for making a recording: the buttons, the live stats and the save form. */
 export default function RecordingPanel({
+  ref,
   canStart,
   isHidden,
   onHeightChange,
   onOpenHistory,
   onHiking,
   onSaved,
+  onExplore,
 }: Props) {
   const { session, coordinates } = useRecording();
   const elapsedTime = useElapsedSeconds(session);
   const hikeEnd = useHikeEnd();
+  const line = useGuide((state) => state.line);
   const [isSaveOpen, setIsSaveOpen] = useState(false);
   const [isAskingAboutReminders, setIsAskingAboutReminders] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -49,17 +61,17 @@ export default function RecordingPanel({
   };
   const hike = hikeEnd && recorder.getRouteUntil(hikeEnd.time);
 
-  const handleStart = async () => {
+  const handleStart = async (): Promise<boolean> => {
     if (!canStart) {
       track('recording_start_failed', { reason: 'outside-map' });
       showToast('info', 'Outside map area', 'Recording is only available within the trail area');
-      return;
+      return false;
     }
     const result = await recorder.start();
     if (result === 'started') {
       onHiking();
       if (await shouldAskAboutReminders()) setIsAskingAboutReminders(true);
-      return;
+      return true;
     }
     track('recording_start_failed', { reason: result });
     if (result === 'permission-denied') {
@@ -80,13 +92,22 @@ export default function RecordingPanel({
     } else {
       showToast('error', 'Failed to start recording', 'Could not start location tracking');
     }
+    return false;
   };
 
-  const handleResume = async () => {
-    if (await recorder.resume()) return;
+  const handleResume = async (): Promise<boolean> => {
+    if (await recorder.resume()) return true;
     track('recording_resume_failed');
     showToast('error', 'Failed to resume recording');
+    return false;
   };
+
+  useImperativeHandle(ref, () => ({
+    async start() {
+      if (!session) return handleStart();
+      return session.status === 'recording' || handleResume();
+    },
+  }));
 
   const handleDelete = () => {
     Alert.alert('Delete Recording', 'Delete this recording? This cannot be undone.', [
@@ -146,9 +167,10 @@ export default function RecordingPanel({
           status={session?.status ?? null}
           stats={hike?.stats ?? stats}
           hikeEndedAt={hikeEnd?.time ?? null}
-          onStart={handleStart}
+          line={line}
+          onStart={() => void handleStart()}
           onPause={() => void recorder.pause()}
-          onResume={handleResume}
+          onResume={() => void handleResume()}
           onStillHiking={() => {
             recorder.keepRecording();
             onHiking();
@@ -158,6 +180,7 @@ export default function RecordingPanel({
           onDelete={handleDelete}
           onOpenHistory={onOpenHistory}
           onHeightChange={onHeightChange}
+          onExplore={onExplore}
         />
       )}
       {session && (

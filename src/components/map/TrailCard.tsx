@@ -1,18 +1,23 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { colors } from '../../theme';
+import type { LatLng } from '../../types';
 import { formatElevation, formatLength } from '../../utils/formatters';
-import type { Trail } from '../../utils/trails';
+import { measureLine } from '../../utils/geo';
+import { getUphillCoordinates, type Trail } from '../../utils/trails';
 import { BottomPanel, ElevationChart, SheetHeader, StatsRow } from '../ui';
 
 interface Props {
   trail: Trail;
   onClose: () => void;
   onHeightChange: (height: number) => void;
+  /** Shows where on the map a place on the chart is. */
+  onExplore: (spot: LatLng | null) => void;
 }
 
 /** The tapped trail's name, what it is like, its length and its climb. */
-export default function TrailCard({ trail, onClose, onHeightChange }: Props) {
+export default function TrailCard({ trail, onClose, onHeightChange, onExplore }: Props) {
   const { trailName, color, description, isHill, steepSections, details, profile } = trail;
+  const line = measureLine(getUphillCoordinates(trail));
 
   return (
     <BottomPanel onHeightChange={onHeightChange}>
@@ -36,11 +41,16 @@ export default function TrailCard({ trail, onClose, onHeightChange }: Props) {
       {profile && (
         <View style={styles.chart}>
           <ElevationChart
+            key={trail.id}
             heights={profile}
             color={color}
             steepSections={steepSections}
             startLabel={isHill ? 'Bottom' : 'Start'}
             endLabel={isHill ? 'Top' : 'End'}
+            explore={{
+              chart: 'trail',
+              onMove: (fraction) => onExplore(fraction === null ? null : line.getPointAt(fraction)),
+            }}
           />
         </View>
       )}

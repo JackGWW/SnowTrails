@@ -10,10 +10,25 @@ interface Props {
   onPress: () => void;
   onClear: () => void;
   topOffset: number;
+  /** For taps, since the name can be a recording's. */
+  phLabel: string;
+  hint: string;
+  clearLabel: string;
+  /** Dashed, like a past recording on the map. */
+  isDashed?: boolean;
 }
 
-/** Shows which past recording is laid over the map. Blue, like the route, because it is the user's own. */
-export default function OverlayPill({ name, onPress, onClear, topOffset }: Props) {
+/** Shows which past recording or suggested route is laid over the map. */
+export default function OverlayPill({
+  name,
+  onPress,
+  onClear,
+  topOffset,
+  phLabel,
+  hint,
+  clearLabel,
+  isDashed = false,
+}: Props) {
   return (
     <Animated.View
       style={[styles.position, { top: topOffset }]}
@@ -23,15 +38,17 @@ export default function OverlayPill({ name, onPress, onClear, topOffset }: Props
       <View style={styles.pill}>
         <Pressable
           onPress={onPress}
-          ph-label="Overlay name"
+          ph-label={phLabel}
           accessibilityRole="button"
-          accessibilityHint="Shows this route on the map"
+          accessibilityHint={hint}
           style={({ pressed }) => [styles.name, pressed && styles.pressed]}
         >
-          <View style={styles.dashes}>
-            <View style={styles.dash} />
-            <View style={styles.dash} />
-          </View>
+          {isDashed && (
+            <View style={styles.dashes}>
+              <View style={styles.dash} />
+              <View style={styles.dash} />
+            </View>
+          )}
           <Text style={styles.text} numberOfLines={1} maxFontSizeMultiplier={1.3}>
             {name}
           </Text>
@@ -39,7 +56,7 @@ export default function OverlayPill({ name, onPress, onClear, topOffset }: Props
         <Pressable
           onPress={onClear}
           accessibilityRole="button"
-          accessibilityLabel="Remove past route"
+          accessibilityLabel={clearLabel}
           style={({ pressed }) => [styles.close, pressed && styles.pressed]}
         >
           <Ionicons name="close" size={20} color={colors.white} />

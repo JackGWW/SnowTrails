@@ -18,9 +18,10 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { colors, fonts, SHEET_RADIUS, shadows } from '../../theme';
-import type { HistoryViewMode, Recording, RecordingSummary } from '../../types';
+import type { HistoryViewMode, LatLng, Recording, RecordingSummary } from '../../types';
 import { formatRecordingDate } from '../../utils/formatters';
-import { getHeights } from '../../utils/routeShape';
+import { measureLine } from '../../utils/geo';
+import { getHeights, trimToHeights } from '../../utils/routeShape';
 import { Button, ElevationChart, IconButton, SheetHeader, StatsRow } from '../ui';
 import RecordingListItem from './RecordingListItem';
 import { toStats } from './recordingStats';
@@ -53,6 +54,8 @@ interface Props {
   onDelete: (id: string) => void;
   onAddAsOverlay: (recording: Recording) => void;
   onDetailHeightChange: (height: number) => void;
+  /** Shows where on the map a place on the chart is. */
+  onExplore: (spot: LatLng | null) => void;
 }
 
 function HistoryBottomSheet({
@@ -66,9 +69,11 @@ function HistoryBottomSheet({
   onDelete,
   onAddAsOverlay,
   onDetailHeightChange,
+  onExplore,
 }: Props) {
   const [detailContentHeight, setDetailContentHeight] = useState(ESTIMATED_DETAIL_HEIGHT);
   const heights = selectedRecording && getHeights(selectedRecording.coordinates);
+  const line = measureLine(trimToHeights(selectedRecording?.coordinates ?? []));
 
   // Sheet heights
   const LIST_HEIGHT = SCREEN_HEIGHT * LIST_SCREEN_FRACTION;
@@ -264,14 +269,20 @@ function HistoryBottomSheet({
             <StatsRow stats={toStats(selectedRecording.stats)} />
             {heights && (
               <ElevationChart
+                key={selectedRecording.id}
                 heights={heights}
                 color={colors.blue}
                 startLabel="Start"
                 endLabel="End"
+                explore={{
+                  chart: 'recording',
+                  onMove: (fraction) =>
+                    onExplore(fraction === null ? null : line.getPointAt(fraction)),
+                }}
               />
             )}
             <Button
-              label="Show on live map"
+              label="Show on map"
               icon="layers-outline"
               variant="secondary"
               onPress={() => onAddAsOverlay(selectedRecording)}

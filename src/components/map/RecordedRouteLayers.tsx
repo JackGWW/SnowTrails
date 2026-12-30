@@ -5,7 +5,7 @@ import { useRecording } from '../../hooks/useRecording';
 import { colors } from '../../theme';
 import type { LatLng, TimedPosition } from '../../types';
 import { splitAtGaps } from '../../utils/routeShape';
-import { TRAIL_LABELS_LAYER } from './TrailsLayer';
+import { ABOVE_RECORDED_LAYER } from './TrailsLayer';
 
 type LineStyle = NonNullable<ComponentProps<typeof Mapbox.LineLayer>['style']>;
 
@@ -57,19 +57,19 @@ function RouteLayer({ id, coordinates, style }: RouteLayerProps) {
     >
       <Mapbox.LineLayer
         id={`${id}-gaps`}
-        belowLayerID={TRAIL_LABELS_LAYER}
+        belowLayerID={ABOVE_RECORDED_LAYER}
         filter={['get', 'isGap']}
         style={gapStyle}
       />
       <Mapbox.LineLayer
         id={`${id}-casing`}
-        belowLayerID={TRAIL_LABELS_LAYER}
+        belowLayerID={ABOVE_RECORDED_LAYER}
         filter={['!', ['get', 'isGap']]}
         style={{ lineColor: colors.white, lineWidth: 11, lineCap: 'round', lineJoin: 'round' }}
       />
       <Mapbox.LineLayer
         id={`${id}-line`}
-        belowLayerID={TRAIL_LABELS_LAYER}
+        belowLayerID={ABOVE_RECORDED_LAYER}
         filter={['!', ['get', 'isGap']]}
         style={{ lineColor: colors.blue, lineCap: 'round', lineJoin: 'round', ...style }}
       />

@@ -15,10 +15,12 @@ In a worktree under `.claude/worktrees`, a package missing from `node_modules` i
 
 TypeScript in strict mode. `App.tsx` shows the intro once, then two tabs:
 
-- **`LiveMap.tsx`**: GPS tracking, recording, history. The "doing" screen.
-- **`StaticMap.tsx`**: a pan and zoom image of the paper map. The "browsing" screen.
+- **`LiveMap.tsx`**, the Map tab: GPS tracking, recording, history, the way back. The map is what the app is for. A suggested route opens here too, in `RouteSheet`, so that there is only ever one Mapbox map.
+- **`routes/RoutesScreen.tsx`**, the Routes tab: suggested routes to pick from. It stays a side feature: no search, no route building.
 
-`LiveMap.tsx` only puts pieces together. Map layers and controls live in `src/components/map/`, recording UI in `src/components/recordings/`, shared buttons, sheets and charts in `src/components/ui/`, and behaviour in `src/hooks/`. Add to those rather than growing `LiveMap.tsx`.
+`StaticMap.tsx`, a picture of the paper map, opens from the Map key.
+
+`LiveMap.tsx` only puts pieces together. Map layers and controls live in `src/components/map/`, recording UI in `src/components/recordings/`, suggested routes in `src/components/routes/`, shared buttons, sheets and charts in `src/components/ui/`, and behaviour in `src/hooks/`. Add to those rather than growing `LiveMap.tsx`.
 
 ### Opening the app
 
@@ -48,7 +50,7 @@ Locations flow one way: `LocationTracker` → `Recorder` → `TrackProcessor` �
 
 While there is a recording, the lock screen shows its distance, time and climb. `services/RecordingCard.ts` decides what it says and when to update it, and `systemCard` shows it, with a version for each platform.
 
-- **iOS** shows a Live Activity, made with `expo-widgets`. Its layout, `HikeActivity.tsx`, runs in the widget extension and not in the app, from the text of the function. So it can't use anything declared outside that function, and changing it only takes an update, not a build.
+- **iOS** shows a Live Activity, made with `expo-widgets`. Its layout, `HikeActivity.tsx`, runs in the widget extension and not in the app, from the text of the function. So it can't use anything declared outside that function, and changing it only takes an update, not a build. That is also why it holds the app icon's walker as text, which `scripts/export_logo.mjs` writes there.
 - iOS only lets an app on screen start one, and ends it after 8 hours, so shortly before that the card is replaced if the app is on screen, and otherwise removed until it is. The app can update it from the background. If the app stops running, the card stays, so after 10 minutes without an update it says "Interrupted". Its figures use the system's rounded font, because `expo-widgets` can't bundle ours.
 - **Android** already requires a notification for the location service. `modules/recording-notification` posts one with figures under the same id, because `expo-location` can't change its own from the background. From Android 16 on it is a Live Update, which rules out custom layouts and coloured backgrounds. From Android 17 on it shows the figures side by side.
 - Android shows none of this without the permission for notifications, which `ReminderSheet` asks for. Once it is given, `recording.ts` has the notification posted again.
@@ -64,6 +66,16 @@ About one in thirteen recordings made with the app was left on after the hike, f
 - Nothing is cut or stopped without the user: the recording panel first asks only whether the hike is over. "Still hiking" (`Recorder.keepRecording`) carries on, and "Yes, finish" (`Recorder.endHike`) stops the recording at that time. Saving or deleting it is a separate step, on the save form. What came after is kept until `Recorder.finish` trims it, so resuming brings it back. Only the route uploaded after deleting a recording is trimmed without asking.
 - These are local notifications. Keep `enableRemoteNotifications` off in `app.json`: push notifications need a new iOS provisioning profile, which CI can't make.
 
+### Routes and the way back
+
+- **`services/RouteGuide.ts`** knows which route someone looks at, which line they follow and how far along it they are. Like `Recorder`, it is a plain class outside React. `services/guide.ts` creates the one instance, and components read it with `useGuide`. While recording it takes its positions from the recorder, and otherwise from the map. It runs inside the recorder's updates, so `guide.ts` catches its errors: nothing in it may stop a recording.
+- `utils/trailNetwork.ts` has the network of stretches between junctions, and `utils/walk.ts` joins stretches into a `Walk`, which everything else works with: `wayBack.ts` finds the quickest way, `turns.ts` the directions, and `progress.ts` where someone is along it. A walk can use a trail twice, so that also depends on which way they are going.
+- "Way back" asks nothing first. It goes to where the recording started, or without one to the quickest clubhouse, but to Alpine if that is hardly any slower. It draws a new line if they go another way.
+- A route and the way back guide people alike: from anywhere on the trails, and again from where they are when they go another way. Someone who isn't on the route gets an `approach` first, which is the way to its start, or back onto it (`findRejoin`). Away from the trails there is no telling the way, so a route can only be shown on the map there. It starts by itself if they start recording at its start or along it.
+- Someone who leaves the route while recording gets one notification, and another only if they were back on it for a while. It takes having been on it first, so nobody gets it on the way to its start, and it stops for good once they have finished. `services/OffRouteWatch.ts` decides that, and is meant to be late rather than wrong: run `node evals/tracking/off_route.mjs` before and after changing it. The way back has none, because it draws a new line instead. Neither phone shows it while the app is on screen.
+- Dragging along an elevation chart shows that place on the map, for every chart: `ElevationChart` has `explore`, and `ExploredSpot` keeps the dot, so that the rest of the map isn't drawn again with every move. If the map was following them, it shows the whole trail or route meanwhile, and then follows them again.
+- A followed route is kept in `expo-sqlite/kv-store` while recording, and comes back when the recording is recovered.
+
 ### Map style
 
 `src/components/map/winterStyle.json` is generated by `node scripts/build_map_style.mjs` from the summer style in Mapbox Studio. Change the script, not the JSON. Trails, names and steepness are drawn by the app on top of it. Mapbox's terms require its logo and credit to stay visible.
@@ -78,7 +90,7 @@ Tapping the "Map key" sheet's title three times turns off the map bounds, for te
 
 ### Trail data is made at build time
 
-`data/json/*.json` is generated from `data/Trails.gpx`. Do **not** edit the JSON by hand. Edit the GPX with the tool in `web-editor/`, then run `python data/generate_trail_code.py`. The steep sections and their chevrons come from `data/steepness.py`, not from the difficulty marks in the GPX, which the app doesn't use. The description on each trail's card is written by hand in `data/descriptions.json`. It has to say something the elevation chart doesn't: see `data/descriptions.py`. The script stops if a trail has none, or has changed enough that its text needs another look. Distances and climbs come from the bundled LiDAR (`data/json/park_terrain.json`), so there is no cache to refresh.
+`data/json/*.json` is generated from `data/Trails.gpx`. Do **not** edit the JSON by hand. Edit the GPX with the tool in `web-editor/`, then run `python data/generate_trail_code.py`. The steep sections and their chevrons come from `data/steepness.py`, not from the difficulty marks in the GPX, which the app doesn't use. The description on each trail's card is written by hand in `data/descriptions.json`. It has to say something the elevation chart doesn't: see `data/descriptions.py`. The script stops if a trail has none, or has changed enough that its text needs another look. The script also joins the trails up into `trail_network.json` (`data/network.py`), with walking times by steepness that were measured from recordings and made 20% longer, because casual walkers rarely record. Suggested routes are picked and written by hand in `data/routes.json`, as the trails to follow in order; `data/routes.py` works out their steps, climb and level, and stops if a route can't be walked. Distances and climbs come from the bundled LiDAR (`data/json/park_terrain.json`), so there is no cache to refresh.
 
 ### Releases
 
