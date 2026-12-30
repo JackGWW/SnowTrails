@@ -11,7 +11,7 @@ import {
   type SuggestedRoute,
 } from '../../utils/trailNetwork';
 import { buildWalk } from '../../utils/walk';
-import { LEVEL_NAMES } from '../../utils/walkText';
+import { getWalkingMinutes, LEVEL_NAMES } from '../../utils/walkText';
 import LevelMark from './LevelMark';
 import PlaceSheet from './PlaceSheet';
 import RouteRow from './RouteRow';
@@ -22,7 +22,14 @@ const DEFAULT_PLACE = 'alpine';
 const byTime = routes
   .map((route) => ({ route, seconds: buildWalk(route.steps).seconds }))
   .sort((a, b) => a.seconds - b.seconds)
-  .map(({ route }) => route);
+  .map(({ route, seconds }) => ({ route, minutes: getWalkingMinutes(seconds) }));
+
+/** Headings for the list, which also show that it is sorted by time. */
+const DURATIONS = [
+  { title: 'Under an hour', min: 0, max: 59 },
+  { title: '1 to 2 hours', min: 60, max: 120 },
+  { title: 'Over 2 hours', min: 121, max: Infinity },
+];
 
 const getLevels = (placeId: string) =>
   LEVELS.filter((level) =>
@@ -40,8 +47,12 @@ export default function RoutesScreen({ onOpen }: { onOpen: (route: SuggestedRout
   const place = getPlace(placeId);
   const levels = getLevels(placeId);
   const shown = byTime.filter(
-    (route) => route.placeId === placeId && (level === null || route.level === level)
+    ({ route }) => route.placeId === placeId && (level === null || route.level === level)
   );
+  const groups = DURATIONS.map(({ title, min, max }) => ({
+    title,
+    routes: shown.filter(({ minutes }) => minutes >= min && minutes <= max),
+  })).filter((group) => group.routes.length > 0);
   const scrollToTop = () => listRef.current?.scrollTo({ y: 0, animated: false });
 
   const handleLevel = (picked: RouteLevel) => {
@@ -118,9 +129,16 @@ export default function RoutesScreen({ onOpen }: { onOpen: (route: SuggestedRout
       )}
 
       <ScrollView ref={listRef} contentContainerStyle={styles.list}>
-        {shown.map((route) => (
-          <View key={route.id} style={styles.item}>
-            <RouteRow route={route} onPress={() => onOpen(route)} />
+        {groups.map((group) => (
+          <View key={group.title}>
+            <Text style={styles.duration} accessibilityRole="header">
+              {group.title}
+            </Text>
+            {group.routes.map(({ route }) => (
+              <View key={route.id} style={styles.item}>
+                <RouteRow route={route} onPress={() => onOpen(route)} />
+              </View>
+            ))}
           </View>
         ))}
       </ScrollView>
@@ -204,6 +222,14 @@ const styles = StyleSheet.create({
   },
   list: {
     paddingBottom: 20,
+  },
+  duration: {
+    paddingTop: 14,
+    paddingBottom: 8,
+    paddingHorizontal: 20,
+    fontSize: 15,
+    fontWeight: '600',
+    color: colors.slate,
   },
   item: {
     borderTopWidth: 1,

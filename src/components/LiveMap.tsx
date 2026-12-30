@@ -411,7 +411,7 @@ export default function LiveMap({ isUncovered, onReady, onBackToRoutes }: Props)
         <RouteSheet
           key={viewed.route.id}
           choice={viewed}
-          start={getRouteStart(viewed, position)}
+          canStart={getRouteStart(viewed, position) !== null}
           onBack={guided.closeViewed}
           onReverse={guided.reverseViewed}
           onStart={() => void guided.startViewed()}

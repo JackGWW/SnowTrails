@@ -276,7 +276,6 @@ function HistoryBottomSheet({
                 endLabel="End"
                 explore={{
                   chart: 'recording',
-                  length: selectedRecording.stats.distance,
                   onMove: (fraction) =>
                     onExplore(fraction === null ? null : line.getPointAt(fraction)),
                 }}

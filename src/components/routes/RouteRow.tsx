@@ -4,7 +4,7 @@ import type { SuggestedRoute } from '../../utils/trailNetwork';
 import { getTrailColor } from '../../utils/trails';
 import { buildWalk, getLine, getTrailSections } from '../../utils/walk';
 import { formatKilometers, formatWalkingTime, LEVEL_NAMES } from '../../utils/walkText';
-import { RouteThumbnail } from '../ui';
+import { Figure, RouteThumbnail } from '../ui';
 import LevelMark from './LevelMark';
 
 const THUMBNAIL_SIZE = 72;
@@ -16,17 +16,15 @@ interface Props {
 
 export default function RouteRow({ route, onPress }: Props) {
   const walk = buildWalk(route.steps);
-  const facts = [
-    LEVEL_NAMES[route.level],
-    formatWalkingTime(walk.seconds),
-    formatKilometers(walk.length),
-  ];
+  const level = LEVEL_NAMES[route.level];
+  const time = formatWalkingTime(walk.seconds);
+  const distance = formatKilometers(walk.length);
 
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${route.name}. ${facts.join(', ')}`}
+      accessibilityLabel={`${route.name}. ${level}, ${time}, ${distance}`}
       ph-label={`Route ${route.id}`}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
@@ -42,9 +40,12 @@ export default function RouteRow({ route, onPress }: Props) {
         <Text style={styles.name}>{route.name}</Text>
         <View style={styles.facts}>
           <LevelMark level={route.level} />
-          <Text style={styles.fact}>{facts.join(' · ')}</Text>
+          <Text style={styles.fact}>
+            {level} · {distance}
+          </Text>
         </View>
       </View>
+      <Figure value={time} fontSize={24} />
     </Pressable>
   );
 }

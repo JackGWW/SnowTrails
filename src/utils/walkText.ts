@@ -5,9 +5,12 @@ const MIN_MENTIONED_METERS = 15;
 
 const roundTo5 = (value: number) => Math.max(5, Math.round(value / 5) * 5);
 
-/** A walking time, which is an estimate: "25min" or "1h 20min". */
+/** A walking time is an estimate, so it is always to the nearest five minutes. */
+export const getWalkingMinutes = (seconds: number): number => roundTo5(seconds / 60);
+
+/** "25min" or "1h 20min". */
 export function formatWalkingTime(seconds: number): string {
-  const total = roundTo5(seconds / 60);
+  const total = getWalkingMinutes(seconds);
   const hours = Math.floor(total / 60);
   const minutes = total % 60;
   if (hours === 0) return `${minutes}min`;

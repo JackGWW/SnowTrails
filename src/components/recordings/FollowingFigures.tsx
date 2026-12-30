@@ -100,7 +100,6 @@ export default function FollowingFigures({ line, stats, renderStatus, onExplore 
           position={line.progress.distance / line.walk.length}
           explore={{
             chart: 'following',
-            length: line.walk.length,
             onMove: (fraction) =>
               onExplore(fraction === null ? null : getPointAt(line.walk, fraction * line.walk.length)),
           }}

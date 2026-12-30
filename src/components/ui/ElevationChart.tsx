@@ -3,10 +3,9 @@ import { StyleSheet, Text, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Svg, { Circle, ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
 import { track, type TelemetryEvents } from '../../services/telemetry';
-import { colors, fonts } from '../../theme';
-import { getHeightAt, getProfilePath, getProfileTop } from '../../utils/routeShape';
+import { colors } from '../../theme';
+import { getProfilePath, getProfileTop } from '../../utils/routeShape';
 import type { SteepSection } from '../../utils/trails';
-import { formatWalkingDistance } from '../../utils/walkText';
 
 const STROKE_WIDTH = 3;
 /** Room above the line for the chevrons. */
@@ -32,8 +31,6 @@ const POSITION_SPACE = POSITION_RADIUS + POSITION_EDGE / 2;
 const DRAG_START = 6;
 const SCROLL_START = 12;
 const EXPLORED_DOT = 16;
-const CALLOUT_WIDTH = 196;
-const CALLOUT_HEIGHT = 30;
 
 interface Props {
   /** Heights in metres, evenly spaced along the route. */
@@ -54,8 +51,6 @@ interface Props {
   /** Lets people drag along the chart, to see where on the map each place is. */
   explore?: {
     chart: TelemetryEvents['elevation_explored']['chart'];
-    /** Metres. */
-    length: number;
     /** Called with a fraction of the way, or null when they let go of a chart with a position. */
     onMove: (fraction: number | null) => void;
   };
@@ -123,7 +118,6 @@ export default function ElevationChart({
     <View
       accessible
       accessibilityLabel={`Elevation. ${start} m. ${end} m.`}
-      style={explored !== null && styles.explored}
       onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
     >
       <GestureDetector gesture={drag}>
@@ -205,40 +199,16 @@ export default function ElevationChart({
             </Svg>
           )}
           {explore && dotAt !== null && width > 0 && (
-            <View style={styles.marks} pointerEvents="none">
-              {explored !== null && (
-                <>
-                  <View
-                    style={[styles.mark, { left: explored * width - 1, height: top + height }]}
-                  />
-                  <View
-                    style={[
-                      styles.callout,
-                      {
-                        left: Math.min(
-                          width - CALLOUT_WIDTH,
-                          Math.max(0, explored * width - CALLOUT_WIDTH / 2)
-                        ),
-                      },
-                    ]}
-                  >
-                    <Text style={styles.calloutText} numberOfLines={1} maxFontSizeMultiplier={1.1}>
-                      {formatWalkingDistance(explored * explore.length)} along,{' '}
-                      {Math.round(getHeightAt(heights, explored))}m high
-                    </Text>
-                  </View>
-                </>
-              )}
-              <View
-                style={[
-                  styles.dot,
-                  {
-                    left: dotAt * width - EXPLORED_DOT / 2,
-                    top: top + getLineTop(dotAt) - EXPLORED_DOT / 2,
-                  },
-                ]}
-              />
-            </View>
+            <View
+              pointerEvents="none"
+              style={[
+                styles.dot,
+                {
+                  left: dotAt * width - EXPLORED_DOT / 2,
+                  top: top + getLineTop(dotAt) - EXPLORED_DOT / 2,
+                },
+              ]}
+            />
           )}
         </View>
       </GestureDetector>
@@ -257,17 +227,6 @@ export default function ElevationChart({
 }
 
 const styles = StyleSheet.create({
-  /** Above its neighbours, because the callout reaches over the one before it. */
-  explored: {
-    zIndex: 1,
-  },
-  marks: StyleSheet.absoluteFill,
-  mark: {
-    position: 'absolute',
-    top: 0,
-    width: 2,
-    backgroundColor: colors.ink,
-  },
   dot: {
     position: 'absolute',
     width: EXPLORED_DOT,
@@ -276,22 +235,6 @@ const styles = StyleSheet.create({
     borderWidth: 2.5,
     borderColor: colors.white,
     backgroundColor: colors.ink,
-  },
-  callout: {
-    position: 'absolute',
-    top: -CALLOUT_HEIGHT - 4,
-    width: CALLOUT_WIDTH,
-    height: CALLOUT_HEIGHT,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.ink,
-  },
-  calloutText: {
-    fontFamily: fonts.bold,
-    fontSize: 15,
-    fontVariant: ['tabular-nums'],
-    color: colors.white,
   },
   labels: {
     marginTop: 4,

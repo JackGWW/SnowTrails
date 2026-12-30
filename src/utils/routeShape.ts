@@ -134,13 +134,6 @@ export const trimToHeights = (coordinates: Coordinate[]): Coordinate[] =>
     coordinates.findLastIndex(({ altitude }) => altitude !== null) + 1
   );
 
-/** The height at a fraction of the way along evenly spaced heights. */
-export function getHeightAt(heights: number[], fraction: number): number {
-  const index = fraction * (heights.length - 1);
-  const [a, b] = [heights[Math.floor(index)]!, heights[Math.ceil(index)]!];
-  return a + (b - a) * (index % 1);
-}
-
 /** Heights evenly spaced along a route. Null if the phone didn't record enough of them. */
 export function getHeights(coordinates: Coordinate[], count = PROFILE_POINTS): number[] | null {
   const points: { distance: number; height: number }[] = [];

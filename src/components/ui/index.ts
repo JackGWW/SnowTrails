@@ -1,6 +1,7 @@
 export { default as BottomPanel } from './BottomPanel';
 export { default as Button } from './Button';
 export { default as ElevationChart } from './ElevationChart';
+export { default as Figure } from './Figure';
 export { default as IconButton } from './IconButton';
 export { default as RouteThumbnail } from './RouteThumbnail';
 export { default as SheetHeader } from './SheetHeader';

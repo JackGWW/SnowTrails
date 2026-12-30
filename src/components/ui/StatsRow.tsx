@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, fonts } from '../../theme';
+import { colors } from '../../theme';
+import Figure from './Figure';
 
 export interface Stat {
   label: string;
@@ -8,8 +9,6 @@ export interface Stat {
 }
 
 const FONT_SIZES = { small: 24, medium: 28, large: 34 };
-/** Units are smaller than the digits: "4.2km", "1h 20min". */
-const UNIT_SCALE = 0.55;
 
 interface Props {
   stats: Stat[];
@@ -18,8 +17,6 @@ interface Props {
 
 /** Figures side by side, each with its label below. */
 export default function StatsRow({ stats, size = 'medium' }: Props) {
-  const fontSize = FONT_SIZES[size];
-
   return (
     <View style={styles.row}>
       {stats.map(({ label, value, unit }) => (
@@ -29,23 +26,7 @@ export default function StatsRow({ stats, size = 'medium' }: Props) {
           accessible
           accessibilityLabel={`${label}: ${value} ${unit ?? ''}`.trim()}
         >
-          <Text
-            style={[styles.value, { fontSize }]}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            maxFontSizeMultiplier={1.2}
-          >
-            {`${value}${unit ?? ''}`.split(/([a-z]+)/).map((part, i) =>
-              // Every other part is letters.
-              i % 2 === 0 ? (
-                part
-              ) : (
-                <Text key={i} style={{ fontSize: fontSize * UNIT_SCALE }}>
-                  {part}
-                </Text>
-              )
-            )}
-          </Text>
+          <Figure value={`${value}${unit ?? ''}`} fontSize={FONT_SIZES[size]} />
           <Text style={styles.label} numberOfLines={1} maxFontSizeMultiplier={1.4}>
             {label}
           </Text>
@@ -62,12 +43,6 @@ const styles = StyleSheet.create({
   },
   stat: {
     flex: 1,
-  },
-  value: {
-    fontFamily: fonts.bold,
-    // Keeps the timer from jittering as its digits change.
-    fontVariant: ['tabular-nums'],
-    color: colors.ink,
   },
   label: {
     fontSize: 14,

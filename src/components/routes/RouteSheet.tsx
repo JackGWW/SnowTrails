@@ -1,7 +1,7 @@
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, SlideInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { getChosenWalk, type RouteChoice, type RouteStart } from '../../services/RouteGuide';
+import { getChosenWalk, type RouteChoice } from '../../services/RouteGuide';
 import { colors, fonts, SCREEN_MARGIN, SHEET_RADIUS, shadows, TOP_MARGIN } from '../../theme';
 import type { LatLng } from '../../types';
 import { getWalkingName } from '../../utils/trailNetwork';
@@ -10,7 +10,6 @@ import {
   getMainSections,
   getPointAt,
   getSteepFractions,
-  getSteepLength,
   getTrailSections,
   getWalkHeights,
 } from '../../utils/walk';
@@ -27,13 +26,11 @@ import { Button, ElevationChart, StatsRow } from '../ui';
 import LevelMark from './LevelMark';
 
 const SCREEN_FRACTION = 0.52;
-/** A trail with less than this is only steep for a moment. */
-const MIN_VERY_STEEP_METERS = 15;
 
 interface Props {
   choice: RouteChoice;
-  /** How they would set off from where they are. Null away from the trails. */
-  start: RouteStart | null;
+  /** Not away from the trails: from there it can only be shown on the map. */
+  canStart: boolean;
   onBack: () => void;
   onReverse: () => void;
   onStart: () => void;
@@ -47,7 +44,7 @@ export const useRouteSheetHeight = () => useWindowDimensions().height * SCREEN_F
 /** Everything about one suggested route, below the map that it is drawn on. */
 export default function RouteSheet({
   choice,
-  start,
+  canStart,
   onBack,
   onReverse,
   onStart,
@@ -125,7 +122,6 @@ export default function RouteSheet({
             }))}
             explore={{
               chart: 'route',
-              length: walk.length,
               onMove: (fraction) =>
                 onExplore(fraction === null ? null : getPointAt(walk, fraction * walk.length)),
             }}
@@ -136,32 +132,17 @@ export default function RouteSheet({
               : route.description}
           </Text>
 
-          {getMainSections(walk).map(({ trailId, start, end }) => {
-            const verySteep = getSteepLength(walk, { isVerySteep: true, start, end });
-            return (
-              <View key={start} style={styles.trail} accessible>
-                <View style={[styles.color, { backgroundColor: getTrailColor(trailId) }]} />
-                <View style={styles.trailText}>
-                  <Text style={styles.trailName}>{getWalkingName(trailId)}</Text>
-                  {verySteep >= MIN_VERY_STEEP_METERS && (
-                    <Text style={styles.steep}>Very steep for {formatMeters(verySteep)}</Text>
-                  )}
-                </View>
-                <Text style={styles.text}>{formatWalkingDistance(end - start)}</Text>
-              </View>
-            );
-          })}
+          {getMainSections(walk).map(({ trailId, start, end }) => (
+            <View key={start} style={styles.trail} accessible>
+              <View style={[styles.color, { backgroundColor: getTrailColor(trailId) }]} />
+              <Text style={styles.trailName}>{getWalkingName(trailId)}</Text>
+              <Text style={styles.text}>{formatWalkingDistance(end - start)}</Text>
+            </View>
+          ))}
         </ScrollView>
 
         <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
-          {start && start.from !== 'start' && (
-            <Text style={styles.startNote}>
-              {start.from === 'here'
-                ? `You’re on this route, with ${formatWalkingDistance(walk.length - start.distance)} to go`
-                : `Directions to the start come first: ${formatWalkingTime(start.way.seconds)}`}
-            </Text>
-          )}
-          {start ? (
+          {canStart ? (
             <Button label="Start this route" icon="walk" onPress={onStart} />
           ) : (
             <Button label="Show on map" icon="map-outline" onPress={onShow} />
@@ -234,22 +215,10 @@ const styles = StyleSheet.create({
     height: 8,
     borderRadius: 4,
   },
-  trailText: {
-    flex: 1,
-  },
   trailName: {
+    flex: 1,
     fontSize: 16,
     color: colors.ink,
-  },
-  steep: {
-    fontSize: 14,
-    color: colors.slate,
-  },
-  startNote: {
-    marginBottom: 10,
-    fontSize: 15,
-    textAlign: 'center',
-    color: colors.body,
   },
   footer: {
     paddingTop: 12,

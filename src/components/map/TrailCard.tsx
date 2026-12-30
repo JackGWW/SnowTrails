@@ -49,7 +49,6 @@ export default function TrailCard({ trail, onClose, onHeightChange, onExplore }:
             endLabel={isHill ? 'Top' : 'End'}
             explore={{
               chart: 'trail',
-              length: details?.length ?? line.length,
               onMove: (fraction) => onExplore(fraction === null ? null : line.getPointAt(fraction)),
             }}
           />

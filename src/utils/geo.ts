@@ -27,7 +27,6 @@ export function measureLine(points: LatLng[]) {
     return length;
   });
   return {
-    length,
     getPointAt(fraction: number): LatLng {
       const distance = fraction * length;
       const next = distances.findIndex((reached) => reached >= distance);

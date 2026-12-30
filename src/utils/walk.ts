@@ -231,11 +231,10 @@ export function getMainSections(walk: Walk): TrailSection[] {
 /** Metres of steep ground between two distances along a walk. */
 export function getSteepLength(
   walk: Walk,
-  { isVerySteep, isDrop, start = 0, end = walk.length }: {
+  { isVerySteep, isDrop, start = 0 }: {
     isVerySteep: boolean;
     isDrop?: boolean;
     start?: number;
-    end?: number;
   }
 ): number {
   return walk.steep
@@ -243,7 +242,7 @@ export function getSteepLength(
     .filter((part) => isDrop === undefined || part.isDrop === isDrop)
     .reduce(
       (total, part) =>
-        total + Math.max(0, Math.min(end, part.end) - Math.max(start, part.start)),
+        total + Math.max(0, part.end - Math.max(start, part.start)),
       0
     );
 }
