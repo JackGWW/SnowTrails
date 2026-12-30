@@ -1,4 +1,4 @@
-import type { LatLng } from '../types';
+import type { Coordinate, LatLng } from '../types';
 import { distanceBetween } from '../utils/geo';
 import {
   advance,
@@ -21,6 +21,7 @@ import {
 import { getTurns, wrapAngle, type Turn } from '../utils/turns';
 import { buildWalk, getBearingAt, getPointAt, reverseSteps, type Walk } from '../utils/walk';
 import { findRejoin, findWay, findWays, pickClubhouse, type Ways } from '../utils/wayBack';
+import { OffRouteWatch } from './OffRouteWatch';
 import type { track as trackEvent } from './telemetry';
 
 /** Someone this close to a trail can be shown a way along it. */
@@ -36,6 +37,8 @@ const AT_START_METERS = 100;
 const ARRIVED_METERS = 25;
 /** After this much of the way back, they have given up the route that they were on. */
 const COMMITTED_METERS = 30;
+/** Someone who leaves the route this close to its end is done with it. */
+const NEARLY_DONE_METERS = 150;
 
 /** A suggested route, in the direction that it is to be walked. */
 export interface RouteChoice {
@@ -122,6 +125,8 @@ interface Dependencies {
   track: typeof trackEvent;
   /** Keeps the route that goes with a recording, in case the app is closed during the hike. */
   storage: { get: () => string | null; set: (value: string | null) => void };
+  /** Tells them that they left the route, and takes that back once it no longer matters. */
+  offRoute: { notify: () => void; clear: () => void };
 }
 
 export const getChosenWalk = ({ route, isReversed }: RouteChoice): Walk =>
@@ -150,9 +155,14 @@ export class RouteGuide {
   private state: GuideState = { viewed: null, shown: null, line: null, position: null };
   private movement: Movement = STANDING_STILL;
   private savedDistance = 0;
+  private offRouteWatch = new OffRouteWatch();
   private readonly subscribers = new Set<() => void>();
 
-  constructor(private readonly deps: Dependencies) {}
+  private readonly deps: Dependencies;
+
+  constructor(deps: Dependencies) {
+    this.deps = deps;
+  }
 
   readonly subscribe = (onChange: () => void) => {
     this.subscribers.add(onChange);
@@ -209,6 +219,7 @@ export class RouteGuide {
 
   followRoute(choice: RouteChoice, distance = 0, { wayToStart }: { wayToStart?: Walk } = {}) {
     const leg = this.createLeg(getChosenWalk(choice), getPlace(choice.route.placeId).name);
+    this.offRouteWatch = new OffRouteWatch();
     this.setLine(
       {
         ...leg,
@@ -337,7 +348,8 @@ export class RouteGuide {
     this.setLine(null);
   }
 
-  handlePosition(position: LatLng) {
+  /** `fix` is given while recording, which is when they are told if they leave the route. */
+  handlePosition(position: LatLng, fix?: Coordinate) {
     const { line } = this.state;
     this.movement = move(this.movement, position);
     if (!line) {
@@ -346,6 +358,7 @@ export class RouteGuide {
     }
     if (line.kind === 'route') {
       const next = this.advanceRoute(line, position);
+      if (fix) this.watchForLeaving(next, fix);
       this.setState({ position, line: next });
       if (Math.abs(next.progress.distance - this.savedDistance) > 50) this.save();
       return;
@@ -390,7 +403,18 @@ export class RouteGuide {
     return { ...line, progress, approach: isWorthIt ? this.createApproach(way, 'route') : null };
   }
 
+  /** Tells them when they have left the route, or are back on it. */
+  private watchForLeaving({ approach, progress, walk, choice }: RouteLine, fix: Coordinate) {
+    if (approach?.to === 'start') return;
+    const news = this.offRouteWatch.add(fix, progress.offset);
+    if (news === 'back') this.deps.offRoute.clear();
+    if (news !== 'left' || walk.length - progress.distance < NEARLY_DONE_METERS) return;
+    this.deps.offRoute.notify();
+    this.deps.track('route_left', { route_id: choice.route.id });
+  }
+
   private setLine(line: Line | null, change: Partial<GuideState> = {}) {
+    if (this.offRouteWatch.hasTold) this.deps.offRoute.clear();
     this.setState({ ...change, line });
     this.save();
   }

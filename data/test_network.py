@@ -89,7 +89,7 @@ class Walking(unittest.TestCase):
         self.assertGreater(up, down * 1.2)
 
     def test_a_flat_kilometre_takes_about_a_quarter_of_an_hour(self):
-        self.assertAlmostEqual(walking_seconds([0, 1000], [300, 300]) / 60, 16.5, delta=0.5)
+        self.assertAlmostEqual(walking_seconds([0, 1000], [300, 300]) / 60, 19.8, delta=0.5)
 
     def test_simplifying_keeps_the_corners(self):
         self.assertEqual(simplify([(0, 0), (5, 0.2), (10, 0), (10, 10)]), [(0, 0), (10, 0), (10, 10)])
@@ -134,7 +134,7 @@ class Routes(unittest.TestCase):
         self.assertEqual(get_level(60, 150, 100, 0), "easier")
         self.assertEqual(get_level(60, 150, 100, 20), "moderate")
         self.assertEqual(get_level(60, 150, 0, 200), "hard")
-        self.assertEqual(get_level(160, 150, 0, 0), "hard")
+        self.assertEqual(get_level(190, 150, 0, 0), "hard")
 
 
 if __name__ == "__main__":

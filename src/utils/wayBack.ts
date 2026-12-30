@@ -18,10 +18,10 @@ import { buildWalk, getSecondsLeft, getSteepLength, type Walk } from './walk';
 const GENTLE_FACTORS = [40, 10, 3];
 /** A gentler way has to avoid this much very steep ground, and not take this much longer. */
 const MIN_AVOIDED_METERS = 15;
-const MAX_EXTRA_SECONDS = 45 * 60;
+const MAX_EXTRA_SECONDS = 55 * 60;
 /** Most people start at Alpine, so it wins when another clubhouse is hardly any quicker. */
 const PREFERRED_CLUBHOUSE = 'alpine';
-const PREFERRED_MARGIN_SECONDS = 5 * 60;
+const PREFERRED_MARGIN_SECONDS = 6 * 60;
 /** Missing part of a route is as bad as walking half of it to get back on. */
 const SKIPPED_FACTOR = 0.5;
 

@@ -3,7 +3,7 @@ import { getPlace, getSuggestedRoute, type SuggestedRoute } from '../utils/trail
 import { getTrailCoordinates } from '../utils/trails';
 import { buildWalk, getPointAt, reverseSteps } from '../utils/walk';
 import { formatWalkingTime } from '../utils/walkText';
-import type { LatLng } from '../types';
+import type { Coordinate, LatLng } from '../types';
 import { getMetersLeft, getRouteStart, RouteGuide, type Line } from './RouteGuide';
 
 const route = (id: string): SuggestedRoute => getSuggestedRoute(id)!;
@@ -16,10 +16,12 @@ const AWAY = { latitude: 44.6, longitude: -80.3 };
 function createGuide({ start = null as LatLng | null, saved = null as string | null } = {}) {
   const storage = { value: saved };
   const track = jest.fn();
+  const offRoute = { notify: jest.fn(), clear: jest.fn() };
   const guide = new RouteGuide({
     isRecording: () => start !== null,
     getRecordingStart: () => start,
     track,
+    offRoute,
     storage: {
       get: () => storage.value,
       set: (value) => {
@@ -32,6 +34,7 @@ function createGuide({ start = null as LatLng | null, saved = null as string | n
     guide,
     storage,
     track,
+    offRoute,
     line,
     instruction: () => getInstruction(line()),
     /** Walks along the line that they are following, or along another walk. */
@@ -219,6 +222,98 @@ describe('following a route', () => {
     walk(0, approach!.walk.length, approach!.walk);
     expect(line()).toMatchObject({ approach: null });
     expect(Math.abs(line().progress.distance - left)).toBeLessThan(500);
+  });
+
+  describe('the notification for leaving it', () => {
+    const START = Date.UTC(2026, 0, 10, 15);
+    /** Follows the River Route while recording, with a fix every 10 seconds. */
+    function startRecording() {
+      const setup = createGuide();
+      const { guide } = setup;
+      let seconds = 0;
+      const hear = (position: LatLng) => {
+        seconds += 10;
+        guide.handlePosition(position, {
+          ...position,
+          timestamp: START + seconds * 1000,
+          accuracy: 5,
+        } as Coordinate);
+      };
+      guide.followRoute({
+        route: route('river-route-and-back'),
+        isReversed: false,
+      });
+      const follow = (from: number, to: number) => {
+        for (let at = from; at <= to; at += 10) hear(getPointAt(setup.line().walk, at));
+      };
+      /** North, into the hill. */
+      const wander = (fixes: number) => {
+        for (let i = 0; i < fixes; i++) hear({ ...AWAY, latitude: AWAY.latitude + i * 0.0001 });
+      };
+      return { ...setup, hear, follow, wander };
+    }
+
+    test('comes once, and is taken back when they are on it again', () => {
+      const { offRoute, track, follow, wander } = startRecording();
+      follow(0, 1000);
+      wander(60);
+      expect(offRoute.notify).toHaveBeenCalledTimes(1);
+      expect(track).toHaveBeenCalledWith('route_left', {
+        route_id: 'river-route-and-back',
+      });
+      expect(offRoute.clear).not.toHaveBeenCalled();
+      follow(1000, 1050);
+      expect(offRoute.clear).toHaveBeenCalledTimes(1);
+    });
+
+    test('is taken back when they stop following it', () => {
+      const { guide, offRoute, follow, wander } = startRecording();
+      follow(0, 1000);
+      wander(60);
+      guide.stopFollowing();
+      expect(offRoute.clear).toHaveBeenCalledTimes(1);
+    });
+
+    test('does not come again after a look at the way back', () => {
+      const { guide, offRoute, follow, wander, hear } = startRecording();
+      follow(0, 1000);
+      wander(60);
+      hear(onTrail('ridge-run', 0.5));
+      expect(guide.goBack()).toBe('shown');
+      guide.stopFollowing();
+      wander(60);
+      expect(offRoute.notify).toHaveBeenCalledTimes(1);
+    });
+
+    test('does not come from positions on the map without a recording', () => {
+      const { guide, offRoute, walk } = createGuide();
+      guide.followRoute({
+        route: route('river-route-and-back'),
+        isReversed: false,
+      });
+      walk(0, 1000);
+      for (let i = 0; i < 60; i++) guide.handlePosition({ ...AWAY, latitude: 44.6 + i * 0.0001 });
+      expect(offRoute.notify).not.toHaveBeenCalled();
+    });
+
+    test('does not come on the way to its start', () => {
+      const { guide, offRoute, hear } = startRecording();
+      hear(onTrail('ridge-run', 1));
+      guide.startRoute({
+        route: route('enchanted-forest-loop'),
+        isReversed: false,
+      });
+      [...getTrailCoordinates('ridge-run')].reverse().forEach(hear);
+      expect(offRoute.notify).not.toHaveBeenCalled();
+    });
+
+    test('does not come when they leave it just before its end', () => {
+      const { offRoute, line, follow, wander } = startRecording();
+      follow(0, line().walk.length - 100);
+      wander(60);
+      expect(line().progress.isOffLine).toBe(true);
+      expect(offRoute.notify).not.toHaveBeenCalled();
+    });
   });
 
   test('starts with the recording if it is on the map and they are at its start', () => {

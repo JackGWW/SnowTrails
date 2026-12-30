@@ -20,6 +20,7 @@ const getLine = () => {
     getRecordingStart: () => null,
     track: jest.fn(),
     storage: { get: () => null, set: () => {} },
+    offRoute: { notify: () => {}, clear: () => {} },
   });
   guide.followRoute({ route: getSuggestedRoute('enchanted-forest-loop')!, isReversed: false }, 2000);
   return guide.getState().line!;
@@ -46,7 +47,7 @@ test('goes between what is done and what is still to go', async () => {
   );
   expect(screen.getByText('Still to go')).toBeOnTheScreen();
   expect(screen.getByLabelText('To go: 2.3 km')).toBeOnTheScreen();
-  expect(screen.getByLabelText('Time left: 40min')).toBeOnTheScreen();
-  expect(screen.getByLabelText('Back by: 2:40')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Time left: 50min')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Back by: 2:50')).toBeOnTheScreen();
   jest.useRealTimers();
 });

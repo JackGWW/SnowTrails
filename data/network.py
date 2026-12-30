@@ -22,12 +22,14 @@ MERGE_M = 9
 NEAR_JUNCTION_M = 30
 
 # How fast people walk by the grade in percent: the median of 7,687 one-minute samples from recordings.
-# Half of 153 recorded hikes took longer than these say, stops included, and half less. Two in three
-# were within 25%.
 GRADES = [-35, -20, -11.5, -5.5, 0, 5.5, 11.5, 20, 32]
 KMH = [2.72, 3.59, 4.06, 4.18, 4.19, 3.65, 3.26, 2.77, 2.08]
 # The rest of the time, they stand still.
 MOVING_SHARE = 0.87
+# People who record their hikes are faster than most, and some of them run. With this much more time,
+# three in four of the recorded hikes that weren't runs were done in time, and the estimates are like
+# those for winter hikers at Massif du Sud in Quebec, which has trails with similar climbs.
+CASUAL_FACTOR = 1.2
 # Grades are measured this much further each way, so that one bump doesn't count.
 GRADE_REACH_M = 12
 
@@ -74,7 +76,7 @@ def distances_along(points):
 
 
 def walking_seconds(distances, heights):
-    """How long a stretch takes from its first point to its last, with the usual stops."""
+    """How long a stretch takes a casual walker from its first point to its last, with the usual stops."""
     end = distances[-1]
     total = 0
     for a, b in itertools.pairwise(distances):
@@ -82,7 +84,7 @@ def walking_seconds(distances, heights):
         rise = interpolate(high, distances, heights) - interpolate(low, distances, heights)
         grade = rise / max(high - low, 1) * 100
         total += (b - a) / (interpolate(grade, GRADES, KMH) / 3.6)
-    return total / MOVING_SHARE
+    return total / MOVING_SHARE * CASUAL_FACTOR
 
 
 def simplify(points, tolerance=SIMPLIFY_M):

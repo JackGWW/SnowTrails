@@ -33,6 +33,7 @@ jest.mock('./recording', () => {
     },
   };
 });
+jest.mock('./hikeReminders', () => ({ notifyOffRoute: jest.fn(), clearOffRoute: jest.fn() }));
 jest.mock('./telemetry', () => ({ track: jest.fn(), reportError: jest.fn() }));
 
 const route = getSuggestedRoute('enchanted-forest-loop')!;

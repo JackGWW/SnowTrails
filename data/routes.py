@@ -28,9 +28,9 @@ def find_steps(network, route, places):
 
 def get_level(minutes, climb, steep, very_steep):
     """How hard a route is, from its length in minutes and the rest in metres."""
-    if very_steep >= 180 or climb > 300 or minutes > 150:
+    if very_steep >= 180 or climb > 300 or minutes > 180:
         return "hard"
-    if very_steep == 0 and steep <= 150 and climb <= 220 and minutes <= 90:
+    if very_steep == 0 and steep <= 150 and climb <= 220 and minutes <= 108:
         return "easier"
     return "moderate"
 

@@ -57,7 +57,7 @@ describe('suggested routes', () => {
   test('reads its length, time and trails', () => {
     const walk = walkOf('enchanted-forest-loop');
     expect(walk.length).toBeCloseTo(4300, -2);
-    expect(formatWalkingTime(walk.seconds)).toBe('1h 20min');
+    expect(formatWalkingTime(walk.seconds)).toBe('1h 40min');
     expect(getMainSections(walk).map(({ trailId }) => trailId)).toEqual([
       null, // From the clubhouse to where The Link starts.
       'the-link',
@@ -134,7 +134,7 @@ describe('way back', () => {
       spotOf('alpine')
     );
     expect(formatWalkingTime(quickest.seconds)).toBe('20min');
-    expect(formatWalkingTime(gentler!.seconds)).toBe('55min');
+    expect(formatWalkingTime(gentler!.seconds)).toBe('1h 10min');
     expect(describeSteepness(gentler!)).not.toMatch('Very steep');
   });
 

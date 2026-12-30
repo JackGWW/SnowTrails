@@ -75,6 +75,8 @@ export type TelemetryEvents = {
     /** Whether they were at its start, part of the way along it, or somewhere else on the trails. */
     from: 'start' | 'here' | 'elsewhere';
   };
+  /** They went another way than the route that they were following. */
+  route_left: { route_id: string };
   way_back_shown: { destination: string; is_gentle: boolean; was_chosen: boolean };
   way_back_refused: { reason: 'off-trails' };
   following_stopped: { kind: 'route' | 'back'; percent_done: number };
@@ -93,7 +95,7 @@ export type TelemetryEvents = {
   /** The question before the system's own. It is only asked once. */
   reminders_declined: undefined;
   reminders_answered: { is_granted: boolean };
-  reminder_opened: { reason: HikeEnd['reason'] };
+  reminder_opened: { reason: HikeEnd['reason'] | 'off-route' };
   /** They kept recording after being told that the hike had ended. */
   hike_end_dismissed: { reason: HikeEnd['reason'] };
   /** The end of a recording was left out when it was saved. */

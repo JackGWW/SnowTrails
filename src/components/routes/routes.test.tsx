@@ -33,7 +33,7 @@ describe('the list of routes', () => {
   test('starts with the shortest from Alpine', async () => {
     const rows = getRows();
     expect(rows).toHaveLength(14);
-    expect(rows[0]).toBe('Shortcut Loop. Moderate, 30min, 1.7km');
+    expect(rows[0]).toBe('Shortcut Loop. Moderate, 40min, 1.7km');
     await press(/^Shortcut Loop/);
     expect(onOpen).toHaveBeenCalledWith(getSuggestedRoute('shortcut-loop'));
   });
@@ -67,7 +67,7 @@ describe('the list of routes', () => {
     await press('Hard');
     await press('Starting from Alpine. Change');
     await press('Craigleith, 5 routes');
-    expect(getRows()).toEqual(['South Ascent Loop. Hard, 1h 25min, 4.4km']);
+    expect(getRows()).toEqual(['South Ascent Loop. Hard, 1h 40min, 4.4km']);
   });
 });
 

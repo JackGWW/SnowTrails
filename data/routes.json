@@ -36,7 +36,7 @@
       "id": "shortcut-loop",
       "name": "Shortcut Loop",
       "place": "alpine",
-      "description": "Half an hour, one sharp climb, and an easy walk back down Northside Trail.",
+      "description": "Short, with one sharp climb and an easy walk back down Northside Trail.",
       "trails": ["to-river", "shortcut", "northside-trail", "to-south"]
     },
     {
@@ -102,7 +102,7 @@
       "id": "over-the-hill-loop",
       "name": "Over The Hill Loop",
       "place": "alpine",
-      "description": "Punishing for ten minutes and pleasant for an hour.",
+      "description": "Punishing at first, and pleasant for the rest of the way.",
       "trails": ["to-river", "over-the-hill", "crossover", "lost-loop", "northside-trail", "to-south"]
     },
     {

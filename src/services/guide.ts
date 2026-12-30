@@ -1,6 +1,7 @@
 /** The app's one route guide. It gets its positions from the recorder while that is recording. */
 import Storage from 'expo-sqlite/kv-store';
 import type { LatLng } from '../types';
+import { clearOffRoute, notifyOffRoute } from './hikeReminders';
 import { recorder } from './recording';
 import { RouteGuide } from './RouteGuide';
 import { reportError, track } from './telemetry';
@@ -14,6 +15,7 @@ export const guide = new RouteGuide({
     return session ? (coordinates[0] ?? null) : null;
   },
   track,
+  offRoute: { notify: () => void notifyOffRoute(), clear: () => void clearOffRoute() },
   storage: {
     get: () => Storage.getItemSync(STORAGE_KEY),
     set(value) {
@@ -38,7 +40,8 @@ function followRecorder() {
     if (state.wasRecovered) guide.resumeRoute();
     else guide.startShown();
   }
-  if (state.currentPosition && hasMoved) guide.handlePosition(state.currentPosition);
+  const { currentPosition } = state;
+  if (currentPosition && hasMoved) guide.handlePosition(currentPosition, currentPosition);
 }
 
 recorder.subscribe(() => {

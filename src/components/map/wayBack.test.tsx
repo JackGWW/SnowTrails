@@ -26,6 +26,7 @@ function goBack(): BackLine {
     getRecordingStart: () => null,
     track: jest.fn(),
     storage: { get: () => null, set: () => {} },
+    offRoute: { notify: () => {}, clear: () => {} },
   });
   const walk = buildWalk(getSuggestedRoute('enchanted-forest-loop')!.steps);
   guide.handlePosition(getPointAt(walk, 2000));
