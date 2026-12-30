@@ -53,9 +53,17 @@ recorder.subscribe(() => {
   }
 });
 
-/** Takes a position from the map, which only has them while it is on screen. */
-export function handleMapPosition(position: LatLng) {
+/** Takes a location from the map, which only has them while it is on screen. */
+export function handleMapLocation({
+  heading,
+  ...position
+}: LatLng & { heading?: number | null }) {
+  guide.setHeading(heading ?? null);
   const { session, currentPosition } = recorder.getState();
   if (session?.status === 'recording' && currentPosition) return;
-  guide.handlePosition(position);
+  // Mostly only the compass has changed.
+  const previous = guide.getState().position;
+  const hasMoved =
+    previous?.latitude !== position.latitude || previous.longitude !== position.longitude;
+  if (hasMoved) guide.handlePosition(position);
 }

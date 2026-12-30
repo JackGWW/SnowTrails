@@ -1,8 +1,14 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { getMetersLeft, type Destination, type Line } from '../../services/RouteGuide';
 import { colors, fonts } from '../../theme';
-import { getSecondsLeft } from '../../utils/walk';
-import { describeSteepness, formatKilometers, formatWalkingTime } from '../../utils/walkText';
+import { getWalkingName } from '../../utils/trailNetwork';
+import { getPartAt, getSecondsLeft } from '../../utils/walk';
+import {
+  describeSteepness,
+  formatKilometers,
+  formatWalkingDistance,
+  formatWalkingTime,
+} from '../../utils/walkText';
 import { BottomPanel, IconButton } from '../ui';
 
 const PADDING = 20;
@@ -16,7 +22,7 @@ interface Props {
 
 /** How long the way back is, and where else it could go. */
 export default function WayBackPanel({ line, onPick, onClose, onHeightChange }: Props) {
-  const { walk, progress, to, isGentle, ways, options } = line;
+  const { walk, progress, to, isGentle, ways, options, isAway } = line;
   const timeLeft = formatWalkingTime(getSecondsLeft(walk, progress.distance));
   const steepness = describeSteepness(walk, progress.distance).toLowerCase();
 
@@ -34,6 +40,13 @@ export default function WayBackPanel({ line, onPick, onClose, onHeightChange }: 
         </View>
         <IconButton icon="close" label="Close" onPress={onClose} />
       </View>
+      {isAway && (
+        <Text style={[styles.text, styles.offTrails]}>
+          First it’s {formatWalkingDistance(progress.offset)} straight to{' '}
+          {getWalkingName(getPartAt(walk, progress.nearest).trailId)}. That’s not a path, so check
+          what’s in between.
+        </Text>
+      )}
 
       <ScrollView
         horizontal
@@ -104,6 +117,9 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bold,
     fontSize: 32,
     color: colors.ink,
+  },
+  offTrails: {
+    marginTop: 8,
   },
   options: {
     marginTop: 14,

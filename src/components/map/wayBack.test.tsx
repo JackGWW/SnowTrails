@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { RouteGuide, type Line } from '../../services/RouteGuide';
+import { RouteGuide, type GuideState, type Line } from '../../services/RouteGuide';
 import { getSuggestedRoute } from '../../utils/trailNetwork';
-import { buildWalk, getPointAt } from '../../utils/walk';
+import { buildWalk, getBearingAt, getPointAt } from '../../utils/walk';
 import TurnBanner from './TurnBanner';
 import WayBackPanel from './WayBackPanel';
 
@@ -13,6 +13,11 @@ jest.mock('react-native-reanimated', () => jest.requireActual('react-native-rean
 jest.mock('react-native-safe-area-context', () =>
   jest.requireActual('react-native-safe-area-context/jest/mock').default
 );
+
+let mockGuideState: Partial<GuideState> = {};
+jest.mock('../../hooks/useGuide', () => ({
+  useGuide: (select: (state: Partial<GuideState>) => unknown) => select(mockGuideState),
+}));
 
 const press = (name: string | RegExp) =>
   act(async () => void (await fireEvent.press(screen.getByRole('button', { name }))));
@@ -65,8 +70,35 @@ describe('the way back panel', () => {
 
 test('the banner names the next trail, and can be closed', async () => {
   const onStop = jest.fn();
+  mockGuideState = { position: null, heading: null };
   await render(<TurnBanner line={goBack()} onStop={onStop} topOffset={0} />);
   expect(screen.getByText(/(Trail|Route|path|Switchback|Forest)/)).toBeOnTheScreen();
   await press('Stop showing the way back');
   expect(onStop).toHaveBeenCalled();
+});
+
+test('the banner says where the trail is while they are not on it', async () => {
+  const line = goBack();
+  const start = getPointAt(line.walk, 0);
+  // North of it, facing north.
+  const position = { ...start, latitude: start.latitude + 60 / 111195 };
+  mockGuideState = { position, heading: 0 };
+  const banner = <TurnBanner line={line} onStop={jest.fn()} topOffset={0} />;
+  const { rerender } = await render(banner);
+  expect(screen.getByText('The trail is behind you')).toBeOnTheScreen();
+  expect(screen.getByText('60m away')).toBeOnTheScreen();
+
+  mockGuideState = { position: start, heading: getBearingAt(line.walk, 0) + 180 };
+  await rerender(<TurnBanner line={line} onStop={jest.fn()} topOffset={0} />);
+  expect(screen.getByText('Turn round and follow')).toBeOnTheScreen();
+});
+
+test('the panel says that it is not a path to the nearest trail', async () => {
+  const line = goBack();
+  const props = { onPick: jest.fn(), onClose: jest.fn(), onHeightChange: () => {} };
+  const { rerender } = await render(<WayBackPanel line={line} {...props} />);
+  expect(screen.queryByText(/not a path/)).toBeNull();
+  const away = { ...line, isAway: true, progress: { ...line.progress, offset: 180 } };
+  await rerender(<WayBackPanel line={away} {...props} />);
+  expect(screen.getByText(/^First it’s 180m straight to .+ not a path/)).toBeOnTheScreen();
 });
