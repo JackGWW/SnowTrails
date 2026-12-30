@@ -12,6 +12,7 @@ import * as Updates from 'expo-updates';
 import PostHog, { type LogAttributes } from 'posthog-react-native';
 import type { LocationMode, RecordingSession } from '../types';
 import type { RouteProperties } from '../utils/routeProperties';
+import type { RouteLevel } from '../utils/trailNetwork';
 import type { HikeEnd } from './HikeWatch';
 
 const SERVICE_NAME = 'snowtrails-app';
@@ -59,6 +60,19 @@ export type TelemetryEvents = {
   trail_map_zoomed: { gesture: 'pinch' | 'double-tap'; zoom: number };
   map_3d_toggled: { is_3d: boolean };
   trail_viewed: { trail_id: string; trail_name: string };
+  paper_map_opened: undefined;
+
+  /** Null when the filter was cleared. */
+  routes_filtered: { level: RouteLevel | null };
+  routes_place_chosen: { place: string };
+  route_viewed: { route_id: string; from: 'list' | 'map' };
+  route_reversed: { route_id: string };
+  /** Drawn on the map without following it. */
+  route_shown: { route_id: string };
+  route_started: { route_id: string; is_reversed: boolean };
+  way_back_shown: { destination: string; is_gentle: boolean; was_chosen: boolean };
+  way_back_refused: { reason: 'off-trails' };
+  following_stopped: { kind: 'route' | 'back'; percent_done: number };
   bounds_disabled: undefined;
 
   recording_started: undefined;

@@ -16,6 +16,9 @@ const MOVE_MS = 280;
 interface Props {
   is3DMode: boolean;
   locationMode: LocationMode;
+  /** Whether the way back is on the map. */
+  isGoingBack: boolean;
+  onWayBack: () => void;
   onToggle3D: () => void;
   onCycleLocation: () => void;
   /** Left out when History has its own button elsewhere on the screen. */
@@ -29,6 +32,8 @@ interface Props {
 export default function MapControlButtons({
   is3DMode,
   locationMode,
+  isGoingBack,
+  onWayBack,
   onToggle3D,
   onCycleLocation,
   onOpenHistory,
@@ -45,6 +50,13 @@ export default function MapControlButtons({
           <Ionicons name="time-outline" size={24} color={colors.ink} />
         </ControlButton>
       )}
+      <ControlButton label="Way back" onPress={onWayBack} hasDivider>
+        <Ionicons
+          name="return-up-back"
+          size={25}
+          color={isGoingBack ? colors.blue : colors.ink}
+        />
+      </ControlButton>
       <ControlButton label="Map key" onPress={onOpenKey} hasDivider>
         <Ionicons name="information-circle-outline" size={26} color={colors.ink} />
       </ControlButton>

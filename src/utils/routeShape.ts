@@ -35,26 +35,28 @@ export function splitAtGaps<T extends TimedPosition>(
   return { recorded, gaps };
 }
 
-/** An SVG path for a route, centred in a square, with `heading` pointing up. */
-export function getRoutePath(
-  route: LatLng[],
+/** An SVG path for each part of a route, centred in a square, with `heading` pointing up. */
+export function getRoutePaths(
+  parts: LatLng[][],
   size: number,
   padding: number,
   heading: number
-): string | null {
+): string[] | null {
+  const route = parts.flat();
   const origin = route[0];
   if (!origin || route.length < 2) return null;
 
   const angle = toRadians(heading);
   const lonScale = Math.cos(toRadians(origin.latitude));
-  const points = route.map(({ latitude, longitude }): Point => {
+  const turn = ({ latitude, longitude }: LatLng): Point => {
     const east = (longitude - origin.longitude) * lonScale;
     const north = latitude - origin.latitude;
     return [
       east * Math.cos(angle) - north * Math.sin(angle),
       -(east * Math.sin(angle) + north * Math.cos(angle)),
     ];
-  });
+  };
+  const points = route.map(turn);
 
   const xs = points.map(([x]) => x);
   const ys = points.map(([, y]) => y);
@@ -68,13 +70,23 @@ export function getRoutePath(
   if (span === 0) return null;
 
   const scale = (size - padding * 2) / span;
-  return toPath(
-    points.map(([x, y]) => [
-      (x - (minX + maxX) / 2) * scale + size / 2,
-      (y - (minY + maxY) / 2) * scale + size / 2,
-    ])
+  return parts.map((part) =>
+    toPath(
+      part
+        .map(turn)
+        .map(([x, y]) => [
+          (x - (minX + maxX) / 2) * scale + size / 2,
+          (y - (minY + maxY) / 2) * scale + size / 2,
+        ])
+    )
   );
 }
+
+/** An SVG path for a route, centred in a square, with `heading` pointing up. */
+export const getRoutePath = (
+  route: LatLng[],
+  ...args: [size: number, padding: number, heading: number]
+): string | null => getRoutePaths([route], ...args)?.[0] ?? null;
 
 /** Evenly spaced heights as points on a chart, filling the given area. */
 function getProfilePoints(

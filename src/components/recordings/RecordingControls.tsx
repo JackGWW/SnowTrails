@@ -1,9 +1,11 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, SCREEN_MARGIN } from '../../theme';
 import { formatClockTime } from '../../utils/formatters';
+import type { Line } from '../../services/RouteGuide';
 import type { RecordingSession, RecordingStats } from '../../types';
 import { BottomPanel, Button, StatsRow } from '../ui';
 import DeleteLink from './DeleteLink';
+import FollowingFigures from './FollowingFigures';
 import { toStats } from './recordingStats';
 
 interface Props {
@@ -13,6 +15,8 @@ interface Props {
   stats: RecordingStats;
   /** When the hike ended, if the recording was left on after it. While recording, that is a guess. */
   hikeEndedAt: number | null;
+  /** The route or way back that they are following. */
+  line: Line | null;
   onStart: () => void;
   onPause: () => void;
   onResume: () => void;
@@ -30,6 +34,7 @@ export default function RecordingControls({
   status,
   stats,
   hikeEndedAt,
+  line,
   onStart,
   onPause,
   onResume,
@@ -81,8 +86,7 @@ export default function RecordingControls({
   if (status === 'recording') {
     return (
       <BottomPanel onHeightChange={onHeightChange}>
-        <Status label="Recording" isActive />
-        <StatsRow stats={toStats(stats)} size="large" />
+        <Figures stats={stats} line={line} label="Recording" isActive />
         <View style={styles.buttons}>
           <Button
             label="Pause"
@@ -98,11 +102,12 @@ export default function RecordingControls({
 
   return (
     <BottomPanel onHeightChange={onHeightChange}>
-      <Status
+      <Figures
+        stats={stats}
+        line={hikeEndedAt === null ? line : null}
         label={hikeEndedAt === null ? 'Paused' : `Finished at ${formatClockTime(hikeEndedAt)}`}
         isActive={false}
       />
-      <StatsRow stats={toStats(stats)} size="large" />
       <View style={styles.buttons}>
         <Button
           label="Resume"
@@ -123,7 +128,34 @@ export default function RecordingControls({
   );
 }
 
-function Status({ label, isActive }: { label: string; isActive: boolean }) {
+type FiguresProps = Pick<Props, 'stats' | 'line'> & StatusProps;
+
+function Figures({ stats, line, ...status }: FiguresProps) {
+  if (line) {
+    return (
+      <FollowingFigures
+        line={line}
+        stats={toStats(stats)}
+        renderStatus={(isLeftShown) =>
+          isLeftShown ? <Status label="Still to go" isActive={false} /> : <Status {...status} />
+        }
+      />
+    );
+  }
+  return (
+    <>
+      <Status {...status} />
+      <StatsRow stats={toStats(stats)} size="large" />
+    </>
+  );
+}
+
+interface StatusProps {
+  label: string;
+  isActive: boolean;
+}
+
+function Status({ label, isActive }: StatusProps) {
   return (
     <View style={styles.status}>
       <View style={[styles.dot, !isActive && styles.inactiveDot]} />

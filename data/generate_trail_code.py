@@ -1,5 +1,6 @@
 """Read Trails.gpx (v1 schema with the snowtrails st: namespace) and emit
-all_trails.json, steep_chevrons.json and trail_labels.json for the mobile app.
+all_trails.json, steep_chevrons.json, trail_labels.json and trail_network.json for the mobile app.
+The routes in the last one come from routes.json.
 
 Schema:
   <trk>
@@ -27,6 +28,8 @@ import os
 
 import gpxpy
 from descriptions import load_descriptions, problems
+from network import Network
+from routes import load_routes, network_json
 from steepness import chevrons, steep_sections
 from trail_stats import Elevations, densify, is_hill, resample, smooth, trail_stats
 
@@ -194,7 +197,7 @@ def write_json_file(data, filename):
     out_path = os.path.join(JSON_OUTPUT_DIR, filename)
     with open(out_path, "w") as outfile:
         json.dump(data, outfile)
-    print(f"Wrote {filename} ({len(data['features'])} features)")
+    print(f"Wrote {filename} ({os.path.getsize(out_path) // 1024} kB)")
 
 
 def main():
@@ -220,10 +223,22 @@ def main():
     if found := problems(descriptions, measured):
         raise SystemExit("\nFix data/descriptions.json first:\n  " + "\n  ".join(found))
 
-    print("\n### GENERATING GEOJSON ###")
+    print("\n### JOINING UP THE TRAILS ###")
+    definition = load_routes()
+    # The ski trails aren't for walking on.
+    network = Network(
+        [t for t in trails if not t["isDotted"]],
+        [(path["from"], path["to"]) for path in definition["paths"]],
+        elevations,
+    )
+    print(f"  {len(network.stretches)} stretches between {len(network.junctions)} junctions")
+    trail_network = network_json(network, definition)
+
+    print("\n### GENERATING JSON ###")
     write_json_file(trails_geojson(trails, descriptions), "all_trails.json")
     write_json_file(chevrons_geojson(trails), "steep_chevrons.json")
     write_json_file(labels_geojson(trails), "trail_labels.json")
+    write_json_file(trail_network, "trail_network.json")
     print("\nDone!")
 
 

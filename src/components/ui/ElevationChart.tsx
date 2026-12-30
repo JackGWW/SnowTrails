@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Svg, { ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
 import { colors } from '../../theme';
 import { getProfilePath, getProfileTop } from '../../utils/routeShape';
 import type { SteepSection } from '../../utils/trails';
@@ -18,16 +18,30 @@ const CHEVRON_REACH = { single: 5, double: 8 };
 /** Chevrons follow the line: tilted up on a climb and down on a drop. */
 const CLIMB_ANGLE = -20;
 const DROP_ANGLE = 20;
+const STRIP_HEIGHT = 7;
+/** Between the hill and the strip below it. */
+const STRIP_GAP = 3;
+const POSITION_RADIUS = 6;
+const POSITION_EDGE = 2;
+/** Room for the dot above and below the line. */
+const POSITION_SPACE = POSITION_RADIUS + POSITION_EDGE / 2;
 
 interface Props {
   /** Heights in metres, evenly spaced along the route. */
   heights: number[];
   color: string;
-  startLabel: string;
-  endLabel: string;
+  /** Left out where there is no room for the heights below the chart. */
+  startLabel?: string;
+  endLabel?: string;
   height?: number;
   /** Shaded, and marked with one chevron, or two if very steep, like on the map. */
   steepSections?: SteepSection[];
+  /** Without chevrons, the steep parts are only shaded. There can be too many on a long route. */
+  hasChevrons?: boolean;
+  /** The colours of the trails along the bottom, each from one fraction of the way to another. */
+  strip?: { start: number; end: number; color: string }[];
+  /** Where the user is, as a fraction of the way. */
+  position?: number;
 }
 
 /** The shape of the hill along a trail or route. */
@@ -38,23 +52,30 @@ export default function ElevationChart({
   endLabel,
   height = 72,
   steepSections = [],
+  hasChevrons = true,
+  strip = [],
+  position,
 }: Props) {
   const [width, setWidth] = useState(0);
   const clipId = useId();
   const line = getProfilePath(heights, width, height, STROKE_WIDTH);
   const area = `${line} L${width} ${height} L0 ${height} Z`;
-  const start = `${startLabel}, ${Math.round(heights[0]!)}`;
-  const end = `${endLabel}, ${Math.round(heights[heights.length - 1]!)}`;
-  const top = steepSections.length > 0 ? CHEVRON_SPACE : 0;
+  const start = `${startLabel ?? 'Start'}, ${Math.round(heights[0]!)}`;
+  const end = `${endLabel ?? 'End'}, ${Math.round(heights[heights.length - 1]!)}`;
+  const marked = hasChevrons ? steepSections : [];
+  const top = marked.length > 0 ? CHEVRON_SPACE : position === undefined ? 0 : POSITION_SPACE;
+  const bottom =
+    strip.length > 0 ? STRIP_GAP + STRIP_HEIGHT : position === undefined ? 0 : POSITION_SPACE;
+  const totalHeight = top + height + bottom;
 
   return (
     <View accessible accessibilityLabel={`Elevation. ${start} m. ${end} m.`}>
       <View
-        style={{ height: height + top }}
+        style={{ height: totalHeight }}
         onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
       >
         {width > 0 && (
-          <Svg width={width} height={height + top}>
+          <Svg width={width} height={totalHeight}>
             <Defs>
               <ClipPath id={clipId}>
                 <Path d={area} />
@@ -82,7 +103,7 @@ export default function ElevationChart({
                 strokeLinejoin="round"
                 strokeLinecap="round"
               />
-              {steepSections.map((section) => {
+              {marked.map((section) => {
                 const middle = ((section.start + section.end) / 2) * width;
                 const x = Math.min(width - CHEVRON_MARGIN, Math.max(CHEVRON_MARGIN, middle));
                 const reach = CHEVRON_REACH[section.isVerySteep ? 'double' : 'single'];
@@ -105,18 +126,48 @@ export default function ElevationChart({
                   </G>
                 );
               })}
+              {strip.map((part) => (
+                <Rect
+                  key={part.start}
+                  x={part.start * width}
+                  y={height + STRIP_GAP}
+                  // A hair wider, so that no gaps show between them.
+                  width={(part.end - part.start) * width + 0.5}
+                  height={STRIP_HEIGHT}
+                  fill={part.color}
+                />
+              ))}
+              {position !== undefined && (
+                <Circle
+                  cx={Math.min(width - POSITION_SPACE, Math.max(POSITION_SPACE, position * width))}
+                  cy={getProfileTop(
+                    position * width,
+                    position * width,
+                    heights,
+                    width,
+                    height,
+                    STROKE_WIDTH
+                  )}
+                  r={POSITION_RADIUS}
+                  fill={colors.blue}
+                  stroke={colors.white}
+                  strokeWidth={POSITION_EDGE}
+                />
+              )}
             </G>
           </Svg>
         )}
       </View>
-      <View style={styles.labels}>
-        <Text style={styles.label} maxFontSizeMultiplier={1.4}>
-          {start}m
-        </Text>
-        <Text style={styles.label} maxFontSizeMultiplier={1.4}>
-          {end}m
-        </Text>
-      </View>
+      {startLabel && endLabel && (
+        <View style={styles.labels}>
+          <Text style={styles.label} maxFontSizeMultiplier={1.4}>
+            {start}m
+          </Text>
+          <Text style={styles.label} maxFontSizeMultiplier={1.4}>
+            {end}m
+          </Text>
+        </View>
+      )}
     </View>
   );
 }

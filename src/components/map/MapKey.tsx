@@ -1,7 +1,8 @@
 import { useRef, type ReactNode } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import Ionicons from '@react-native-vector-icons/ionicons/static';
 import Svg, { Line } from 'react-native-svg';
-import { colors } from '../../theme';
+import { colors, fonts } from '../../theme';
 import { allTrails } from '../../utils/trails';
 import { SheetHeader, SheetModal, SteepMark } from '../ui';
 
@@ -14,12 +15,13 @@ const skiTrailColor = allTrails.features.find(({ properties }) => properties.isD
 interface Props {
   isOpen: boolean;
   onClose: () => void;
+  onOpenPaperMap: () => void;
   /** A hidden gesture on the title, used for testing. */
   onTripleTap: () => void;
 }
 
 /** What the lines and symbols on the map mean. */
-export default function MapKey({ isOpen, onClose, onTripleTap }: Props) {
+export default function MapKey({ isOpen, onClose, onOpenPaperMap, onTripleTap }: Props) {
   const taps = useRef({ count: 0, lastTime: 0 });
 
   const handleTitlePress = () => {
@@ -70,6 +72,19 @@ export default function MapKey({ isOpen, onClose, onTripleTap }: Props) {
           <Image source={require('../../../assets/trailMarkers/bench.png')} style={styles.bench} />
         </Row>
       </View>
+
+      <Pressable
+        onPress={onOpenPaperMap}
+        accessibilityRole="button"
+        accessibilityLabel="Paper trail map"
+        style={({ pressed }) => [styles.paperMap, pressed && styles.pressed]}
+      >
+        <Image source={require('../../../assets/trailMap.png')} style={styles.paperPicture} />
+        <Text style={styles.paperText} maxFontSizeMultiplier={1.3}>
+          Paper trail map
+        </Text>
+        <Ionicons name="chevron-forward" size={22} color={colors.slate} />
+      </Pressable>
     </SheetModal>
   );
 }
@@ -126,5 +141,29 @@ const styles = StyleSheet.create({
   bench: {
     width: 30,
     height: 30,
+  },
+  paperMap: {
+    minHeight: 76,
+    marginTop: 14,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    backgroundColor: colors.frost,
+  },
+  pressed: {
+    backgroundColor: colors.frostPressed,
+  },
+  paperPicture: {
+    width: 84,
+    height: 53,
+    borderRadius: 8,
+  },
+  paperText: {
+    flex: 1,
+    fontFamily: fonts.bold,
+    fontSize: 18,
+    color: colors.ink,
   },
 });

@@ -11,8 +11,10 @@ import {
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import Ionicons from '@react-native-vector-icons/ionicons/static';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useBackButton } from '../hooks';
 import { track } from '../services/telemetry';
-import { colors, SCREEN_MARGIN, shadows } from '../theme';
+import { colors, SCREEN_MARGIN, shadows, TOP_MARGIN } from '../theme';
 import { clampOffset, getFillScale, getFitScale } from '../utils/zoom';
 import { ControlButton } from './map/MapControlButtons';
 
@@ -25,8 +27,10 @@ const BUTTON_ZOOM = 1.6;
 const trackZoom = (gesture: 'pinch' | 'double-tap', zoom: number) =>
   track('trail_map_zoomed', { gesture, zoom: Math.round(zoom * 10) / 10 });
 
-/** The printed trail map. Zoom with a pinch, a double tap or the buttons. */
-export default function StaticMap() {
+/** The printed trail map, over the live one. Zoom with a pinch, a double tap or the buttons. */
+export default function StaticMap({ onClose }: { onClose: () => void }) {
+  const insets = useSafeAreaInsets();
+  useBackButton(true, onClose);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
   const scale = useSharedValue(1);
   const x = useSharedValue(0);
@@ -133,6 +137,11 @@ export default function StaticMap() {
           </Animated.View>
         </View>
       </GestureDetector>
+      <View style={[styles.close, { top: insets.top + TOP_MARGIN }]}>
+        <ControlButton label="Close trail map" onPress={onClose}>
+          <Ionicons name="close" size={26} color={colors.ink} />
+        </ControlButton>
+      </View>
       <View style={styles.controls}>
         <ControlButton label="Zoom in" onPress={() => zoomBy(BUTTON_ZOOM)} hasDivider>
           <Ionicons name="add" size={26} color={colors.ink} />
@@ -147,7 +156,7 @@ export default function StaticMap() {
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    ...StyleSheet.absoluteFill,
     backgroundColor: colors.white,
   },
   viewport: {
@@ -159,6 +168,13 @@ const styles = StyleSheet.create({
   map: {
     width: MAP_WIDTH,
     height: MAP_HEIGHT,
+  },
+  close: {
+    position: 'absolute',
+    left: SCREEN_MARGIN,
+    borderRadius: 12,
+    backgroundColor: colors.white,
+    boxShadow: shadows.floating,
   },
   controls: {
     position: 'absolute',

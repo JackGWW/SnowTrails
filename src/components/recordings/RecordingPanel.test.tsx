@@ -39,6 +39,10 @@ jest.mock('../../services/hikeReminders', () => ({
   cancelReminders: async () => {},
 }));
 jest.mock('../../services/RecordingUploadService', () => ({ uploadRecording: jest.fn() }));
+jest.mock('expo-sqlite/kv-store', () => ({
+  __esModule: true,
+  default: { getItemSync: () => null, setItemSync: jest.fn(), removeItemSync: jest.fn() },
+}));
 jest.mock('../map', () => ({ showToast: jest.fn() }));
 
 afterEach(async () => {

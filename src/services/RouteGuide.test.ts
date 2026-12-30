@@ -1,0 +1,231 @@
+import { getInstruction } from '../utils/instruction';
+import { getPlace, getSuggestedRoute, type SuggestedRoute } from '../utils/trailNetwork';
+import { getTrailCoordinates } from '../utils/trails';
+import { buildWalk, getPointAt, reverseSteps } from '../utils/walk';
+import { formatWalkingTime } from '../utils/walkText';
+import type { LatLng } from '../types';
+import { getMetersLeft, RouteGuide, type Line } from './RouteGuide';
+
+const route = (id: string): SuggestedRoute => getSuggestedRoute(id)!;
+const onTrail = (id: string, fraction: number): LatLng => {
+  const points = getTrailCoordinates(id);
+  return points[Math.floor((points.length - 1) * fraction)]!;
+};
+const AWAY = { latitude: 44.6, longitude: -80.3 };
+
+function createGuide({ start = null as LatLng | null, saved = null as string | null } = {}) {
+  const storage = { value: saved };
+  const track = jest.fn();
+  const guide = new RouteGuide({
+    isRecording: () => start !== null,
+    getRecordingStart: () => start,
+    track,
+    storage: {
+      get: () => storage.value,
+      set: (value) => {
+        storage.value = value;
+      },
+    },
+  });
+  const line = () => guide.getState().line!;
+  return {
+    guide,
+    storage,
+    track,
+    line,
+    instruction: () => getInstruction(line()),
+    /** Walks along the line that they are following, or along another walk. */
+    walk(from: number, to: number, along = line().walk) {
+      const step = Math.sign(to - from) * 10;
+      for (let at = from; Math.abs(to - at) > 10; at += step) {
+        guide.handlePosition(getPointAt(along, at));
+      }
+      guide.handlePosition(getPointAt(along, to));
+    },
+  };
+}
+
+describe('way back', () => {
+  test('goes to the nearest clubhouse when nothing is being recorded', () => {
+    const { guide, line, instruction } = createGuide();
+    guide.handlePosition(onTrail('ridge-run', 1));
+    expect(guide.goBack()).toBe('shown');
+    expect(line().destination).toBe('Alpine');
+    expect(formatWalkingTime(line().walk.seconds)).toMatch(/min$/);
+    expect(instruction().words).toMatch(/Set off on|Turn round|onto|on$/);
+  });
+
+  test('goes to where the recording started, unless that is one of the places', () => {
+    const { guide, line } = createGuide({ start: onTrail('northside-trail', 0.5) });
+    guide.handlePosition(onTrail('ridge-run', 1));
+    guide.goBack();
+    expect(line().destination).toBe('your start');
+    expect(guide.getDestinations(guide.getSpot()!).map(({ name }) => name)).toEqual([
+      'your start',
+      'Alpine',
+      'Craigleith',
+      'Georgian Peaks',
+      'Dorothy Drive',
+    ]);
+
+    const atAlpine = createGuide({ start: getPointAt(buildWalk(route('shortcut-loop').steps), 0) });
+    atAlpine.guide.handlePosition(onTrail('ridge-run', 1));
+    const names = atAlpine.guide
+      .getDestinations(atAlpine.guide.getSpot()!)
+      .map(({ name }) => name);
+    expect(names).toEqual(['your start', 'Craigleith', 'Georgian Peaks', 'Dorothy Drive']);
+  });
+
+  test('lists the other places by how long they take', () => {
+    const { guide, line } = createGuide();
+    guide.handlePosition(onTrail('ridge-run', 1));
+    guide.goBack();
+    const { options } = line() as Extract<Line, { kind: 'back' }>;
+    expect(options.map(({ destination }) => destination.id)).toHaveLength(4);
+    expect(options[0]!.destination.id).toBe('alpine');
+    expect(options[0]!.seconds).toBeCloseTo(line().walk.seconds);
+    options.slice(1).forEach(({ seconds }, i) => {
+      expect(seconds).toBeGreaterThanOrEqual(options[i]!.seconds);
+    });
+  });
+
+  test('says no when they are not on the trails, or are already there', () => {
+    const { guide } = createGuide();
+    expect(guide.goBack()).toBe('off-trails');
+    guide.handlePosition(AWAY);
+    expect(guide.goBack()).toBe('off-trails');
+    guide.handlePosition(getPointAt(buildWalk(route('shortcut-loop').steps), 20));
+    expect(guide.goBack()).toBe('there');
+    expect(guide.getState().line).toBeNull();
+  });
+
+  test('starts again from where they are when they go another way', () => {
+    const { guide, line, walk } = createGuide();
+    guide.handlePosition(onTrail('ridge-run', 1));
+    guide.goBack();
+    const first = line().walk;
+    walk(0, 300);
+    expect(line().walk).toBe(first);
+    guide.handlePosition(onTrail('northside-trail', 0.6));
+    expect(line().walk).not.toBe(first);
+    expect(line()).toMatchObject({ kind: 'back', destination: 'Alpine' });
+    expect(line().progress.isOffLine).toBe(false);
+  });
+
+  test('tells someone who is walking away from it to turn round', () => {
+    const { guide, line, walk, instruction } = createGuide();
+    const way = buildWalk(route('river-route-and-back').steps);
+    walk(0, 700, way);
+    guide.goBack();
+    expect(line().startsBack).toBe(true);
+    expect(instruction()).toMatchObject({ icon: 'back', words: 'Turn round, back along' });
+  });
+
+  test('gives their route back if they only looked', () => {
+    const { guide, line, walk } = createGuide();
+    guide.followRoute({ route: route('enchanted-forest-loop'), isReversed: false });
+    walk(0, 1000);
+    guide.goBack();
+    expect(line().kind).toBe('back');
+    guide.goBack({ to: guide.getDestinations(guide.getSpot()!)[1] });
+    guide.stopFollowing();
+    expect(line().kind).toBe('route');
+    expect(line().progress.distance).toBeCloseTo(1000, -2);
+
+    guide.goBack();
+    walk(0, 200);
+    guide.stopFollowing();
+    expect(guide.getState().line).toBeNull();
+  });
+});
+
+describe('following a route', () => {
+  test('gives directions all the way round', () => {
+    const { guide, line, walk, instruction } = createGuide();
+    guide.followRoute({ route: route('shortcut-loop'), isReversed: false });
+    walk(0, 5);
+    expect(instruction()).toEqual({
+      icon: 'straight',
+      words: 'Set off on',
+      name: 'River path',
+      distance: null,
+    });
+    walk(5, 200);
+    expect(instruction()).toMatchObject({ words: 'Right onto', name: 'Shortcut' });
+    const { length } = line().walk;
+    walk(200, length - 100);
+    expect(instruction()).toMatchObject({ words: 'Keep going to', name: 'Alpine', distance: '100m' });
+    walk(length - 100, length - 10);
+    expect(instruction()).toMatchObject({ words: 'You’re back at', name: 'Alpine' });
+    expect(getMetersLeft(line())).toBeLessThan(25);
+  });
+
+  test('says how far away the route is when they leave it', () => {
+    const { guide, walk, instruction } = createGuide();
+    guide.followRoute({ route: route('across-craigleith-and-back'), isReversed: false });
+    walk(0, 400);
+    guide.handlePosition(AWAY);
+    expect(instruction()).toMatchObject({ icon: 'off-line', words: 'The route is' });
+    expect(instruction().name).toMatch(/km away$/);
+  });
+
+  test('does not finish while they wander about the start', () => {
+    const { guide, line } = createGuide();
+    guide.followRoute({ route: route('shortcut-loop'), isReversed: false });
+    const { latitude, longitude } = getPointAt(line().walk, 0);
+    for (let i = 0; i < 12; i++) {
+      const [north, east] = [[0, 0], [25, 0], [25, 30], [0, 30]][i % 4]!;
+      guide.handlePosition({
+        latitude: latitude + north! / 111195,
+        longitude: longitude + east! / 79300,
+      });
+    }
+    expect(line().progress.distance).toBeLessThan(60);
+  });
+
+  test('is still there after the app was closed during a recording', () => {
+    const start = onTrail('northside-trail', 0);
+    const before = createGuide({ start });
+    before.guide.followRoute({ route: route('sweet-steeps-loop'), isReversed: true });
+    before.walk(0, 1200);
+
+    const after = createGuide({ start, saved: before.storage.value });
+    after.guide.resumeRoute();
+    const line = after.line() as Extract<Line, { kind: 'route' }>;
+    expect(line.choice).toMatchObject({ isReversed: true, route: { id: 'sweet-steeps-loop' } });
+    expect(line.walk.length).toBeCloseTo(
+      buildWalk(reverseSteps(route('sweet-steeps-loop').steps)).length
+    );
+    expect(Math.abs(line.progress.distance - 1200)).toBeLessThan(60);
+
+    after.guide.endHike();
+    expect(after.storage.value).toBeNull();
+  });
+
+  test('is not kept when nothing is being recorded', () => {
+    const { guide, storage } = createGuide();
+    guide.followRoute({ route: route('shortcut-loop'), isReversed: false });
+    expect(storage.value).toBeNull();
+  });
+});
+
+test('shows one route at a time', () => {
+  const { guide } = createGuide();
+  const choice = { route: route('shortcut-loop'), isReversed: false };
+  guide.view(choice);
+  expect(guide.getState().viewed).toBe(choice);
+  guide.show(choice);
+  expect(guide.getState()).toMatchObject({ viewed: null, shown: choice });
+  guide.followRoute(choice);
+  expect(guide.getState()).toMatchObject({ viewed: null, shown: null });
+  expect(getPlace(choice.route.placeId).name).toBe(guide.getState().line!.destination);
+});
+
+test('shows the route that they asked for last, in place of the line that was there', () => {
+  const { guide } = createGuide();
+  guide.handlePosition(onTrail('ridge-run', 1));
+  guide.goBack();
+  const choice = { route: route('shortcut-loop'), isReversed: false };
+  guide.show(choice);
+  expect(guide.getState()).toMatchObject({ line: null, shown: choice });
+});

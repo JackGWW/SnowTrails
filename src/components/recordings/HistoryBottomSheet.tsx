@@ -271,7 +271,7 @@ function HistoryBottomSheet({
               />
             )}
             <Button
-              label="Show on live map"
+              label="Show on map"
               icon="layers-outline"
               variant="secondary"
               onPress={() => onAddAsOverlay(selectedRecording)}

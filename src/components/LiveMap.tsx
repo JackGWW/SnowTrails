@@ -4,6 +4,9 @@ import Mapbox from '@rnmapbox/maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   INITIAL_VIEW,
+  useBackButton,
+  useGuide,
+  useGuideOnMap,
   useHikeEnd,
   useMapCamera,
   useMapOpening,
@@ -13,14 +16,20 @@ import {
   useRecordingHistory,
   useUserLocation,
 } from '../hooks';
+import { guide, handleMapPosition } from '../services/guide';
 import { recorder } from '../services/recording';
+import { getChosenWalk, type RouteChoice } from '../services/RouteGuide';
 import { track } from '../services/telemetry';
 import { colors, SCREEN_MARGIN, TOP_MARGIN } from '../theme';
-import type { Recording } from '../types';
+import type { LatLng, Recording } from '../types';
+import { distanceBetween } from '../utils/geo';
 import { MAP_CONFIG, MAPBOX_ACCESS_TOKEN } from '../utils/mapConfig';
 import { getTrailCoordinates, type Trail } from '../utils/trails';
+import { getPointAt } from '../utils/walk';
+import { getReversedName } from '../utils/walkText';
 import {
   BenchMarker,
+  GuideLineLayer,
   HistoryRouteLayer,
   LiveRouteLayer,
   MapControlButtons,
@@ -32,9 +41,14 @@ import {
   SteepChevrons,
   TrailCard,
   TrailsLayer,
+  TURN_BANNER_SPACE,
+  TurnBanner,
+  WayBackPanel,
 } from './map';
 import HistoryBottomSheet from './recordings/HistoryBottomSheet';
-import RecordingPanel from './recordings/RecordingPanel';
+import RecordingPanel, { type RecordingPanelHandle } from './recordings/RecordingPanel';
+import RouteSheet, { useRouteSheetHeight } from './routes/RouteSheet';
+import StaticMap from './StaticMap';
 
 void Mapbox.setAccessToken(MAPBOX_ACCESS_TOKEN);
 
@@ -48,23 +62,37 @@ const WHOLE_WORLD = { ne: [180, 90], sw: [-180, -90] };
 /** While recording, the trail card makes way for the recording panel again after this long. */
 const CARD_WHILE_RECORDING_MS = 10000;
 
+/** Someone this close to where a route starts can set off on it. */
+const AT_START_METERS = 100;
+
 /** Behind the Record route button, or whichever panel has taken its place. */
 const LOGO_POSITION = { left: SCREEN_MARGIN + 16, bottom: SCREEN_MARGIN + 17 };
+
+/** Room for one pill above another. */
+const PILL_SPACE = 52;
+
+const isAtStartOf = (choice: RouteChoice, position: LatLng) =>
+  distanceBetween(getPointAt(getChosenWalk(choice), 0), position) < AT_START_METERS;
 
 interface Props {
   /** Whether nothing covers the map any more. */
   isUncovered: boolean;
   /** Called once, when the map can be shown. */
   onReady: () => void;
+  /** Goes back to the list that a route was opened from. */
+  onBackToRoutes: () => void;
 }
 
-export default function LiveMap({ isUncovered, onReady }: Props) {
+export default function LiveMap({ isUncovered, onReady, onBackToRoutes }: Props) {
   const insets = useSafeAreaInsets();
   const cameraRef = useRef<Mapbox.Camera>(null);
   const [overlay, setOverlay] = useState<Recording | null>(null);
   const [selectedTrail, setSelectedTrail] = useState<Trail | null>(null);
   const [panelHeight, setPanelHeight] = useState(0);
   const [isKeyOpen, setIsKeyOpen] = useState(false);
+  const [isPaperMapOpen, setIsPaperMapOpen] = useState(false);
+  const recordingPanelRef = useRef<RecordingPanelHandle>(null);
+  const controlsHeight = useRef(0);
 
   const user = useUserLocation();
   const camera = useMapCamera(cameraRef);
@@ -81,6 +109,24 @@ export default function LiveMap({ isUncovered, onReady }: Props) {
   usePendingUploads(isUncovered);
   const history = useRecordingHistory();
   const isRecordingActive = useRecording().session !== null;
+  const guided = useGuideOnMap({
+    camera,
+    sheetHeight: useRouteSheetHeight(),
+    getControlsHeight: () => controlsHeight.current,
+    closeOthers() {
+      setSelectedTrail(null);
+      setIsPaperMapOpen(false);
+      history.close();
+    },
+    startRecording: async () =>
+      isRecordingActive || ((await recordingPanelRef.current?.start()) ?? false),
+    onBackToList: onBackToRoutes,
+  });
+  const isAtStart = useGuide(
+    ({ viewed, position }) =>
+      viewed !== null && position !== null && isAtStartOf(viewed, position)
+  );
+  useBackButton(guided.viewed !== null, guided.closeViewed);
 
   useEffect(() => {
     void recorder.reconnect().then((isRestored) => {
@@ -108,7 +154,7 @@ export default function LiveMap({ isUncovered, onReady }: Props) {
   const hikeEndedAt = useHikeEnd()?.time ?? null;
   const wasFollowing = useRef(false);
   const showHike = useEffectEvent((endedAt: number) => {
-    if (history.viewMode !== 'hidden') return;
+    if (history.viewMode !== 'hidden' || guided.viewed) return;
     wasFollowing.current ||= camera.isFollowing;
     camera.showRoute(recorder.getRouteUntil(endedAt)?.coordinates ?? []);
   });
@@ -127,6 +173,7 @@ export default function LiveMap({ isUncovered, onReady }: Props) {
   }, [isUncovered, hikeEndedAt]);
 
   const handleUserLocation = (location: Mapbox.Location) => {
+    handleMapPosition(location.coords);
     if (!user.handleUpdate(location)) camera.stopFollowing();
   };
 
@@ -152,7 +199,7 @@ export default function LiveMap({ isUncovered, onReady }: Props) {
 
   const handleSelectTrail = (trail: Trail) => {
     // The history sheet is where the trail's card would go.
-    if (history.viewMode !== 'hidden') return;
+    if (history.viewMode !== 'hidden' || guided.viewed || guided.wayBack) return;
     setSelectedTrail(trail);
     track('trail_viewed', { trail_id: trail.id, trail_name: trail.trailName });
     // Someone following their own position is on or near the trail, and would lose their place.
@@ -181,7 +228,14 @@ export default function LiveMap({ isUncovered, onReady }: Props) {
     openHistory();
   };
 
-  const isShowingDetails = selectedTrail !== null || history.isViewingRoute;
+  const { viewed, shown, line, wayBack } = guided;
+  const isShowingDetails =
+    selectedTrail !== null || history.isViewingRoute || viewed !== null || wayBack !== null;
+  /** The line of a suggested route or the way back. */
+  const drawn = viewed ?? (line ? null : shown);
+  const isDimmed = history.isViewingRoute || drawn !== null || line !== null;
+  const topOffset = insets.top + TOP_MARGIN;
+  const pillOffset = topOffset + (line ? TURN_BANNER_SPACE : 0);
 
   return (
     <View style={styles.container}>
@@ -242,14 +296,21 @@ export default function LiveMap({ isUncovered, onReady }: Props) {
 
         <TrailsLayer
           selectedId={selectedTrail?.id ?? null}
-          isDimmed={history.isViewingRoute}
+          isDimmed={isDimmed}
           onSelect={handleSelectTrail}
         />
         <SteepChevrons
           selectedId={selectedTrail?.id ?? null}
-          isDimmed={history.isViewingRoute}
+          isDimmed={isDimmed}
         />
         <BenchMarker />
+
+        {!history.isViewingRoute &&
+          (drawn ? (
+            <GuideLineLayer walk={getChosenWalk(drawn)} />
+          ) : (
+            line && <GuideLineLayer walk={line.walk} start={line.progress.distance} />
+          ))}
 
         {overlay && <OverlayRouteLayer coordinates={overlay.coordinates} />}
         {history.selected ? (
@@ -265,16 +326,37 @@ export default function LiveMap({ isUncovered, onReady }: Props) {
         <OverlayPill
           key={overlay.id}
           name={overlay.name}
+          phLabel="Overlay name"
+          hint="Shows this route on the map"
+          clearLabel="Remove past route"
+          isDashed
           onPress={() => camera.showRoute(overlay.coordinates, { panelHeight })}
           onClear={() => setOverlay(null)}
-          topOffset={insets.top + TOP_MARGIN}
+          topOffset={pillOffset + (shown && !line ? PILL_SPACE : 0)}
         />
       )}
+      {shown && !line && !isShowingDetails && (
+        <OverlayPill
+          key={shown.route.id}
+          name={shown.isReversed ? getReversedName(shown.route.name) : shown.route.name}
+          phLabel="Shown route"
+          hint="Shows the details of this route"
+          clearLabel="Take route off the map"
+          onPress={guided.openShown}
+          onClear={() => guide.clearShown()}
+          topOffset={pillOffset}
+        />
+      )}
+      {line && !viewed && !history.isViewingRoute && (
+        <TurnBanner line={line} onStop={guided.stopFollowing} topOffset={topOffset} />
+      )}
 
-      {!history.isViewingRoute && (
+      {!history.isViewingRoute && !viewed && (
         <MapControlButtons
           is3DMode={camera.is3D}
           locationMode={camera.mode}
+          isGoingBack={line?.kind === 'back'}
+          onWayBack={guided.toggleWayBack}
           onToggle3D={camera.toggle3D}
           onCycleLocation={handleCycleLocation}
           onOpenHistory={isRecordingActive ? openHistory : undefined}
@@ -284,9 +366,13 @@ export default function LiveMap({ isUncovered, onReady }: Props) {
       )}
 
       <RecordingPanel
+        ref={recordingPanelRef}
         canStart={user.isInBounds}
         isHidden={isShowingDetails}
-        onHeightChange={setPanelHeight}
+        onHeightChange={(height) => {
+          controlsHeight.current = height;
+          setPanelHeight(height);
+        }}
         onOpenHistory={openHistory}
         onHiking={camera.followWithCompass}
         onSaved={handleSaved}
@@ -297,6 +383,26 @@ export default function LiveMap({ isUncovered, onReady }: Props) {
           trail={selectedTrail}
           onClose={() => setSelectedTrail(null)}
           onHeightChange={setPanelHeight}
+        />
+      )}
+
+      {wayBack && !history.isViewingRoute && (
+        <WayBackPanel
+          line={wayBack}
+          onPick={guided.showWayBack}
+          onClose={guided.closeWayBack}
+          onHeightChange={setPanelHeight}
+        />
+      )}
+      {viewed && (
+        <RouteSheet
+          key={viewed.route.id}
+          choice={viewed}
+          isAtStart={isAtStart}
+          onBack={guided.closeViewed}
+          onReverse={guided.reverseViewed}
+          onStart={() => void guided.startViewed()}
+          onShow={guided.showViewed}
         />
       )}
 
@@ -320,8 +426,14 @@ export default function LiveMap({ isUncovered, onReady }: Props) {
       <MapKey
         isOpen={isKeyOpen}
         onClose={() => setIsKeyOpen(false)}
+        onOpenPaperMap={() => {
+          setIsKeyOpen(false);
+          setIsPaperMapOpen(true);
+          track('paper_map_opened');
+        }}
         onTripleTap={handleDisableBounds}
       />
+      {isPaperMapOpen && <StaticMap onClose={() => setIsPaperMapOpen(false)} />}
     </View>
   );
 }
