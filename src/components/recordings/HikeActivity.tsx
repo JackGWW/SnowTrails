@@ -9,6 +9,8 @@ import {
   minimumScaleFactor,
   monospacedDigit,
   padding,
+  renderingMode,
+  resizable,
 } from '@expo/ui/swift-ui/modifiers';
 import { createLiveActivity, type LiveActivityEnvironment } from 'expo-widgets';
 import type { HikeCard } from '../../services/RecordingCard';
@@ -30,6 +32,16 @@ function HikeActivity(card: HikeActivityProps, { isStale }: LiveActivityEnvironm
   const isRecording = card.isRecording && !isStale;
   const status = isStale && card.isRecording ? 'Interrupted' : card.status;
   const statusColor = isRecording ? colors.recording : colors.label;
+
+  // The walker of the app icon. Written here by scripts/export_logo.mjs.
+  const walker = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADwAAAA8CAYAAAA6/NlyAAAD/0lEQVR4nMxavY4TMRCenJBoQQhRU1Ai3RucI2joEAUSgmfgFW73JeiRkChpkBBVnDdASDwABVcdEiVdbpwbJ87GP2N7vPEnTTbZjNf+dsbj2fGeQYfYbDbnKB9Rrje3uEL5gPIYKrGAzoCk3uLhU+Dv/ygvF4vFdyhEV4SR7FM8/Eyo/UN5gqSvoQBn0BfeM3TuobyBQvRG+AVT7xkU4g70hftMvQdQiN4s/EdY7wi9Ef7C1PsKhegtShtX/YXyKKJmovg5RukNFKArCyOJv3h4hfI7oPID5XUp2W0f0CHQ0nfx8A7lOcpDlCuUb0j0M1SiS8It0cWyhBZV9FU5pzVaVIMwTmphInoJh0SnWEoSPwlhJtEdkLDYOGeP0kh2wMMKmGSpDVs3hdnmMA16BWVQKBoEMIuFHauWQoMQms9hInsJFZCcw3O49AXUQYMgmro0WVd5/tIoS5IU1iCI1hb2ubJJKLZE6YbMimaEQ2QsWS5QfwBBtLSwz7rj5HdqfmsQRpM5HLHu9LyCONb2elSfTuknIU44sgyNHr1crGpJi6/Dxgy+89O1lLM+2zao66aiOjcOuBC1cOTuj55zOeuzcr/TDSiCKOHAY9wYiLQK4tjepMBNLCbdImi51tQ+skJPP6rkOuKEDUGae8vIXFOQhqbrmWPNdQ7QLLWsrVK47UOkS5KS3grxQRjS5Dlmymjg5eHH14ETgFkMEK1lWZzEwkREJ9SqnqFDmJXwJKqOCfXt0iNZzzKY1aUpC3MfDxXwSj9i7j2bhZ1EYZc0JJYcF2KWnrOIp5xTpaQHqMSpi3gHDwKTh4QQxpqiwBw1rVi0PahXEXkNcVRF72aEGWS9luKQrnHtVhUP45rZZC2IdGzZKi79eucwDXhNnQ/ABHOZYc/BmJeUFucXGZ2M1NEAmYNzkF2t4FZQuPARVsBLBqzLaeBtfRaVZiKRuygZCbn0ALK5bPFSEjFAEWFvXdoMDjvSULfjZ9HkqQcmW6iT1yaCr0tE50GGe6dQlSwE5vF2iiS88ajf5MTPeD1Bwz6RiO4p5YKZgcWw8zJ2pEt16ouanrsvHbhcaNgHUqN7AZ5aNjvxSGRAY6CNLejZdkWVRohvmRq3NVhSGUhTv0tfv1mZVigDYsxPt01W9KeB+jIrTUQH4PWrzEd2akkdZO0TTUo6ChgwRMmVQ+68hgIUbZfSsmW+Wmtdmt81kdgiI0hy8mk1PVG8P1xAWtFR+/7MIMrCNGDacVVtiAdImzu/pv+UPe80W6cGx4SidprGoif9KUd3NwVFKh4ZAz5KBBqksdE+xUo8dHeNsMo5TrvapCIEDbdktXuyxYa4gj2BrXtD4lVgieKcA20+Qv3dAAAA//9TRku5AAAABklEQVQDAIwu+UZ5/7dWAAAAAElFTkSuQmCC';
+  const appIcon = (size: number, color: string) => (
+    <Image
+      uiImage={walker}
+      color={color}
+      modifiers={[resizable(), renderingMode('template'), frame({ width: size, height: size })]}
+    />
+  );
 
   const figure = (size: number) => [
     font({ size, weight: 'bold', design: 'rounded' }),
@@ -77,7 +89,7 @@ function HikeActivity(card: HikeActivityProps, { isStale }: LiveActivityEnvironm
 
   const appName = (
     <HStack spacing={6}>
-      <Image systemName="figure.hiking" size={15} color={colors.text} />
+      {appIcon(20, colors.text)}
       <Text modifiers={[font({ size: 15, weight: 'semibold' }), foregroundStyle(colors.text)]}>
         SnowTrails
       </Text>
@@ -105,8 +117,10 @@ function HikeActivity(card: HikeActivityProps, { isStale }: LiveActivityEnvironm
     </HStack>
   );
 
-  const symbol = (
-    <Image systemName={isRecording ? 'figure.hiking' : 'pause.fill'} size={15} color={statusColor} />
+  const symbol = isRecording ? (
+    appIcon(20, statusColor)
+  ) : (
+    <Image systemName="pause.fill" size={15} color={statusColor} />
   );
 
   return {

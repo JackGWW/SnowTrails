@@ -40,13 +40,11 @@ export class OffRouteWatch {
   private lastFix: Fix | null = null;
   private fixCount = 0;
   private farthest = 0;
-  private isTold = false;
+  /** Nobody can leave a route before they were on it. After a restart, that has to be seen again. */
+  private hasBeenOn = false;
+  /** Stays true until they have been back on the route for a while. */
+  private hasTold = false;
   private backSince: number | null = null;
-
-  /** Whether they were told, and haven't been back on the route for long since. */
-  get hasTold(): boolean {
-    return this.isTold;
-  }
 
   /** Takes how far the nearest part of the route is, in metres. Says when that is news. */
   add(fix: Fix, offset: number): 'left' | 'back' | null {
@@ -69,8 +67,8 @@ export class OffRouteWatch {
     }
     this.fixCount++;
     this.farthest = Math.max(this.farthest, offset);
-    if (this.isTold || !this.hasLeft(this.leftAt, fix, offset)) return null;
-    this.isTold = true;
+    if (!this.hasBeenOn || this.hasTold || !this.hasLeft(this.leftAt, fix, offset)) return null;
+    this.hasTold = true;
     return 'left';
   }
 
@@ -87,10 +85,13 @@ export class OffRouteWatch {
   }
 
   private comeBack({ timestamp }: Fix): 'back' | null {
-    if (!this.isTold) return null;
+    const isFirst = !this.hasBeenOn;
+    this.hasBeenOn = true;
+    // They may have been told before the app was closed.
+    if (!this.hasTold) return isFirst ? 'back' : null;
     const isNews = this.backSince === null;
     this.backSince ??= timestamp;
-    if (timestamp - this.backSince >= CONFIG.minBackMs) this.isTold = false;
+    if (timestamp - this.backSince >= CONFIG.minBackMs) this.hasTold = false;
     return isNews ? 'back' : null;
   }
 }

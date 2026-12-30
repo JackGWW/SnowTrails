@@ -34,6 +34,7 @@ function draw(changes: Partial<HikeActivityProps> = {}, environment = {}): strin
 test('counts on by itself while recording', () => {
   const banner = draw();
   expect(banner).toContain('Recording');
+  expect(banner).toContain('data:image/png;base64,iVBOR');
   expect(banner).toContain('"dateStyle":"timer"');
   expect(banner).not.toContain('1:05:00');
 });

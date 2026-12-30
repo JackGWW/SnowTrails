@@ -30,6 +30,7 @@ function createWatch() {
   const wait = (seconds: number) => {
     time += seconds * 1000;
   };
+  walk(0, 0, 10);
   return { walk, wait };
 }
 
@@ -67,6 +68,18 @@ test('needs new evidence after a long silence', () => {
   wait(600);
   expect(walk(300, 400, 100)).toEqual([]);
   expect(walk(400, 460, 60)).toEqual(['left']);
+});
+
+test('ignores someone who was never on the route', () => {
+  expect(new OffRouteWatch().add({ latitude: 0, longitude: 0, timestamp: 1, accuracy: 5 }, 0)).toBe(
+    'back'
+  );
+  const watch = new OffRouteWatch();
+  for (let i = 0; i < 100; i++) {
+    const offset = 100 + i * 5;
+    const fix = { latitude: offset / METERS_PER_DEGREE, longitude: 0, timestamp: i * 5000, accuracy: 5 };
+    expect(watch.add(fix, offset)).toBeNull();
+  }
 });
 
 test('ignores someone who drives home', () => {

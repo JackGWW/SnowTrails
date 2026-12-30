@@ -79,6 +79,8 @@ export type Line = Leg &
         choice: RouteChoice;
         /** What they are walking for now, if they aren't on the route. */
         approach: Approach | null;
+        /** Stays true if they walk part of it again afterwards. */
+        hasFinished: boolean;
       }
     | {
         kind: 'back';
@@ -116,6 +118,9 @@ interface SavedRoute {
   id: string;
   isReversed: boolean;
   distance: number;
+  hasFinished: boolean;
+  /** Whether they were still on the way to its start. */
+  isComing: boolean;
 }
 
 interface Dependencies {
@@ -156,6 +161,8 @@ export class RouteGuide {
   private movement: Movement = STANDING_STILL;
   private savedDistance = 0;
   private offRouteWatch = new OffRouteWatch();
+  /** They were on the way to the start when the app was closed. It takes a position to go on. */
+  private wasComing = false;
   private readonly subscribers = new Set<() => void>();
 
   private readonly deps: Dependencies;
@@ -211,15 +218,25 @@ export class RouteGuide {
 
   /** They started recording by themselves, at or on the route that is on the map. */
   startShown() {
-    const { shown, line, position } = this.state;
-    if (!shown || line) return;
+    const { shown, viewed, line, position } = this.state;
+    // With its page open, the button there starts it.
+    if (!shown || viewed || line) return;
     const start = getRouteStart(shown, position);
     if (start && start.from !== 'elsewhere') this.startRoute(shown);
   }
 
-  followRoute(choice: RouteChoice, distance = 0, { wayToStart }: { wayToStart?: Walk } = {}) {
+  followRoute(
+    choice: RouteChoice,
+    distance = 0,
+    {
+      wayToStart,
+      hasFinished = false,
+      isComing = false,
+    }: { wayToStart?: Walk; hasFinished?: boolean; isComing?: boolean } = {}
+  ) {
     const leg = this.createLeg(getChosenWalk(choice), getPlace(choice.route.placeId).name);
     this.offRouteWatch = new OffRouteWatch();
+    this.wasComing = isComing;
     this.setLine(
       {
         ...leg,
@@ -228,6 +245,7 @@ export class RouteGuide {
         progress: { ...leg.progress, distance },
         startsBack: false,
         approach: wayToStart ? this.createApproach(wayToStart, 'start') : null,
+        hasFinished,
       },
       { viewed: null, shown: null }
     );
@@ -255,9 +273,11 @@ export class RouteGuide {
     if (this.state.line) return;
     const saved = this.deps.storage.get();
     if (!saved) return;
-    const { id, isReversed, distance } = JSON.parse(saved) as SavedRoute;
+    const { id, isReversed, distance, hasFinished, isComing } = JSON.parse(
+      saved
+    ) as SavedRoute;
     const route = getSuggestedRoute(id);
-    if (route) this.followRoute({ route, isReversed }, distance);
+    if (route) this.followRoute({ route, isReversed }, distance, { hasFinished, isComing });
   }
 
   /** Where on the trails they are, or null if they aren't on them. */
@@ -360,7 +380,8 @@ export class RouteGuide {
       const next = this.advanceRoute(line, position);
       if (fix) this.watchForLeaving(next, fix);
       this.setState({ position, line: next });
-      if (Math.abs(next.progress.distance - this.savedDistance) > 50) this.save();
+      const hasMovedOn = Math.abs(next.progress.distance - this.savedDistance) > 50;
+      if (hasMovedOn || next.hasFinished !== line.hasFinished) this.save();
       return;
     }
     const progress = advance(line.walk, line.progress, position);
@@ -374,7 +395,24 @@ export class RouteGuide {
     this.setState({ position, line: { ...line, progress, replaced } });
   }
 
+  /** The way to the start from where they are now. Null if they aren't on the trails. */
+  private findStart(line: RouteLine, position: LatLng): RouteLine | null {
+    const start = getRouteStart(line.choice, position);
+    if (!start) return null;
+    if (start.from === 'elsewhere') {
+      return { ...line, approach: this.createApproach(start.way, 'start') };
+    }
+    // They got onto the route by another way.
+    const distance = start.from === 'here' ? start.distance : 0;
+    return { ...line, progress: { ...START, distance, movement: this.movement }, approach: null };
+  }
+
   private advanceRoute(line: RouteLine, position: LatLng): RouteLine {
+    if (this.wasComing) {
+      const next = this.findStart(line, position);
+      this.wasComing = next === null;
+      return next ?? line;
+    }
     const approach = line.approach && {
       ...line.approach,
       progress: advance(line.approach.walk, line.approach.progress, position),
@@ -386,14 +424,13 @@ export class RouteGuide {
         return { ...line, progress: { ...START, movement: this.movement }, approach: null };
       }
       if (isOnApproach) return { ...line, approach };
-      const start = getRouteStart(line.choice, position);
-      const way = start?.from === 'elsewhere' ? start.way : null;
-      return { ...line, approach: way ? this.createApproach(way, 'start') : approach };
+      return this.findStart(line, position) ?? { ...line, approach };
     }
 
     const progress = advance(line.walk, line.progress, position);
+    const hasFinished = line.hasFinished || hasArrived({ ...line, progress });
     if (progress.offset <= ON_LINE_METERS || hasArrived(line)) {
-      return { ...line, progress, approach: null };
+      return { ...line, progress, approach: null, hasFinished };
     }
     if (isOnApproach || !progress.isOffLine) return { ...line, progress, approach };
     const spot = findSpot(position, NEAR_TRAIL_METERS);
@@ -404,8 +441,11 @@ export class RouteGuide {
   }
 
   /** Tells them when they have left the route, or are back on it. */
-  private watchForLeaving({ approach, progress, walk, choice }: RouteLine, fix: Coordinate) {
-    if (approach?.to === 'start') return;
+  private watchForLeaving(
+    { approach, progress, walk, choice, hasFinished }: RouteLine,
+    fix: Coordinate
+  ) {
+    if (approach?.to === 'start' || hasFinished) return;
     const news = this.offRouteWatch.add(fix, progress.offset);
     if (news === 'back') this.deps.offRoute.clear();
     if (news !== 'left' || walk.length - progress.distance < NEARLY_DONE_METERS) return;
@@ -414,7 +454,8 @@ export class RouteGuide {
   }
 
   private setLine(line: Line | null, change: Partial<GuideState> = {}) {
-    if (this.offRouteWatch.hasTold) this.deps.offRoute.clear();
+    // Not when the app was closed and has only just picked up the route again.
+    if (this.state.line) this.deps.offRoute.clear();
     this.setState({ ...change, line });
     this.save();
   }
@@ -428,6 +469,8 @@ export class RouteGuide {
             id: line.choice.route.id,
             isReversed: line.choice.isReversed,
             distance: this.savedDistance,
+            hasFinished: line.hasFinished,
+            isComing: this.wasComing || line.approach?.to === 'start',
           }
         : null;
     this.deps.storage.set(saved && JSON.stringify(saved));

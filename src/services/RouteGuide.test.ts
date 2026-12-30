@@ -4,7 +4,13 @@ import { getTrailCoordinates } from '../utils/trails';
 import { buildWalk, getPointAt, reverseSteps } from '../utils/walk';
 import { formatWalkingTime } from '../utils/walkText';
 import type { Coordinate, LatLng } from '../types';
-import { getMetersLeft, getRouteStart, RouteGuide, type Line } from './RouteGuide';
+import {
+  getChosenWalk,
+  getMetersLeft,
+  getRouteStart,
+  RouteGuide,
+  type Line,
+} from './RouteGuide';
 
 const route = (id: string): SuggestedRoute => getSuggestedRoute(id)!;
 const onTrail = (id: string, fraction: number): LatLng => {
@@ -227,8 +233,8 @@ describe('following a route', () => {
   describe('the notification for leaving it', () => {
     const START = Date.UTC(2026, 0, 10, 15);
     /** Follows the River Route while recording, with a fix every 10 seconds. */
-    function startRecording() {
-      const setup = createGuide();
+    function startRecording({ saved = null as string | null } = {}) {
+      const setup = createGuide({ start: onTrail('river-route', 0), saved });
       const { guide } = setup;
       let seconds = 0;
       const hear = (position: LatLng) => {
@@ -239,10 +245,8 @@ describe('following a route', () => {
           accuracy: 5,
         } as Coordinate);
       };
-      guide.followRoute({
-        route: route('river-route-and-back'),
-        isReversed: false,
-      });
+      if (saved) guide.resumeRoute();
+      else guide.followRoute({ route: route('river-route-and-back'), isReversed: false });
       const follow = (from: number, to: number) => {
         for (let at = from; at <= to; at += 10) hear(getPointAt(setup.line().walk, at));
       };
@@ -256,6 +260,7 @@ describe('following a route', () => {
     test('comes once, and is taken back when they are on it again', () => {
       const { offRoute, track, follow, wander } = startRecording();
       follow(0, 1000);
+      offRoute.clear.mockClear();
       wander(60);
       expect(offRoute.notify).toHaveBeenCalledTimes(1);
       expect(track).toHaveBeenCalledWith('route_left', {
@@ -270,6 +275,7 @@ describe('following a route', () => {
       const { guide, offRoute, follow, wander } = startRecording();
       follow(0, 1000);
       wander(60);
+      offRoute.clear.mockClear();
       guide.stopFollowing();
       expect(offRoute.clear).toHaveBeenCalledTimes(1);
     });
@@ -305,6 +311,43 @@ describe('following a route', () => {
       });
       [...getTrailCoordinates('ridge-run')].reverse().forEach(hear);
       expect(offRoute.notify).not.toHaveBeenCalled();
+    });
+
+    test('does not come after they finished it, wherever they walk then', () => {
+      const { guide, offRoute, storage, line, follow, wander } = startRecording();
+      follow(0, line().walk.length);
+      follow(0, 600);
+      wander(60);
+      expect(offRoute.notify).not.toHaveBeenCalled();
+
+      const after = startRecording({ saved: storage.value });
+      after.follow(0, 600);
+      after.wander(60);
+      expect(after.offRoute.notify).not.toHaveBeenCalled();
+      expect(guide.getState().line).toMatchObject({ hasFinished: true });
+    });
+
+    test('does not come again after a restart, and is still taken back', () => {
+      const before = startRecording();
+      before.follow(0, 1000);
+      before.wander(60);
+      expect(before.offRoute.notify).toHaveBeenCalledTimes(1);
+
+      const { offRoute, follow, wander } = startRecording({ saved: before.storage.value });
+      wander(60);
+      expect(offRoute.notify).not.toHaveBeenCalled();
+      expect(offRoute.clear).not.toHaveBeenCalled();
+      follow(1000, 1050);
+      expect(offRoute.clear).toHaveBeenCalledTimes(1);
+    });
+
+    test('is taken back when they start another route', () => {
+      const { guide, offRoute, follow, wander } = startRecording();
+      follow(0, 1000);
+      wander(60);
+      offRoute.clear.mockClear();
+      guide.startRoute({ route: route('enchanted-forest-loop'), isReversed: false });
+      expect(offRoute.clear).toHaveBeenCalled();
     });
 
     test('does not come when they leave it just before its end', () => {
@@ -343,6 +386,18 @@ describe('following a route', () => {
     expect(line().progress.distance).toBeLessThan(60);
   });
 
+  test('goes on from where they are if they reach it partway instead of at its start', () => {
+    const { guide, line, walk } = createGuide();
+    const choice = { route: route('river-route-and-back'), isReversed: false };
+    const ridgeRun = getTrailCoordinates('ridge-run');
+    guide.handlePosition(ridgeRun[Math.floor(ridgeRun.length / 2)]!);
+    guide.startRoute(choice);
+    expect(line()).toMatchObject({ approach: { to: 'start' } });
+    walk(900, 1300, getChosenWalk(choice));
+    expect(line()).toMatchObject({ approach: null });
+    expect(Math.abs(line().progress.distance - 1300)).toBeLessThan(30);
+  });
+
   test('is still there after the app was closed during a recording', () => {
     const start = onTrail('northside-trail', 0);
     const before = createGuide({ start });
@@ -360,6 +415,21 @@ describe('following a route', () => {
 
     after.guide.endHike();
     expect(after.storage.value).toBeNull();
+  });
+
+  test('still leads to its start after the app was closed on the way there', () => {
+    const ridgeRun = getTrailCoordinates('ridge-run');
+    const before = createGuide({ start: ridgeRun.at(-1)! });
+    before.guide.handlePosition(ridgeRun.at(-1)!);
+    before.guide.startRoute({ route: route('enchanted-forest-loop'), isReversed: false });
+    expect(before.line()).toMatchObject({ approach: { to: 'start' } });
+
+    const { guide, line, storage } = createGuide({ saved: before.storage.value, start: AWAY });
+    guide.resumeRoute();
+    guide.handlePosition(AWAY);
+    expect(JSON.parse(storage.value!)).toMatchObject({ isComing: true });
+    guide.handlePosition(ridgeRun.at(-5)!);
+    expect(line()).toMatchObject({ approach: { to: 'start' }, progress: { distance: 0 } });
   });
 
   test('is not kept when nothing is being recorded', () => {
