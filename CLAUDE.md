@@ -72,7 +72,7 @@ About one in thirteen recordings made with the app was left on after the hike, f
 - `utils/trailNetwork.ts` has the network of stretches between junctions, and `utils/walk.ts` joins stretches into a `Walk`, which everything else works with: `wayBack.ts` finds the quickest way, `turns.ts` the directions, and `progress.ts` where someone is along it. A walk can use a trail twice, so that also depends on which way they are going.
 - "Way back" asks nothing first. It goes to where the recording started, or without one to the quickest clubhouse, but to Alpine if that is hardly any slower. It draws a new line if they go another way.
 - A route and the way back guide people alike: from anywhere on the trails, and again from where they are when they go another way. Someone who isn't on the route gets an `approach` first, which is the way to its start, or back onto it (`findRejoin`). Away from the trails there is no telling the way, so a route can only be shown on the map there. It starts by itself if they start recording at its start or along it.
-- Dragging along an elevation chart shows that place on the map, for every chart: `ElevationChart` has `explore`, and `ExploredSpot` keeps the dot, so that the rest of the map isn't drawn again with every move.
+- Dragging along an elevation chart shows that place on the map, for every chart: `ElevationChart` has `explore`, and `ExploredSpot` keeps the dot, so that the rest of the map isn't drawn again with every move. If the map was following them, it shows the whole trail or route meanwhile, and then follows them again.
 - A followed route is kept in `expo-sqlite/kv-store` while recording, and comes back when the recording is recovered.
 
 ### Map style

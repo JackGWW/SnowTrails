@@ -14,6 +14,7 @@ import {
   usePendingUploads,
   useRecording,
   useRecordingHistory,
+  useTrailCard,
   useUserLocation,
 } from '../hooks';
 import { guide, handleMapPosition } from '../services/guide';
@@ -23,7 +24,7 @@ import { track } from '../services/telemetry';
 import { colors, SCREEN_MARGIN, TOP_MARGIN } from '../theme';
 import type { LatLng, Recording } from '../types';
 import { MAP_CONFIG, MAPBOX_ACCESS_TOKEN } from '../utils/mapConfig';
-import { getTrailCoordinates, type Trail } from '../utils/trails';
+import type { Trail } from '../utils/trails';
 import { getReversedName } from '../utils/walkText';
 import {
   BenchMarker,
@@ -60,9 +61,6 @@ const TRAIL_AREA = {
 };
 const WHOLE_WORLD = { ne: [180, 90], sw: [-180, -90] };
 
-/** While recording, the trail card makes way for the recording panel again after this long. */
-const CARD_WHILE_RECORDING_MS = 10000;
-
 /** Behind the Record route button, or whichever panel has taken its place. */
 const LOGO_POSITION = { left: SCREEN_MARGIN + 16, bottom: SCREEN_MARGIN + 17 };
 
@@ -82,7 +80,6 @@ export default function LiveMap({ isUncovered, onReady, onBackToRoutes }: Props)
   const insets = useSafeAreaInsets();
   const cameraRef = useRef<Mapbox.Camera>(null);
   const [overlay, setOverlay] = useState<Recording | null>(null);
-  const [selectedTrail, setSelectedTrail] = useState<Trail | null>(null);
   const [panelHeight, setPanelHeight] = useState(0);
   const [isKeyOpen, setIsKeyOpen] = useState(false);
   const [isPaperMapOpen, setIsPaperMapOpen] = useState(false);
@@ -106,12 +103,14 @@ export default function LiveMap({ isUncovered, onReady, onBackToRoutes }: Props)
   usePendingUploads(isUncovered);
   const history = useRecordingHistory();
   const isRecordingActive = useRecording().session !== null;
+  const trailCard = useTrailCard({ camera, isRecording: isRecordingActive });
+  const selectedTrail = trailCard.trail;
   const guided = useGuideOnMap({
     camera,
     sheetHeight: useRouteSheetHeight(),
     getControlsHeight: () => controlsHeight.current,
     closeOthers() {
-      setSelectedTrail(null);
+      trailCard.close();
       setIsPaperMapOpen(false);
       history.close();
     },
@@ -136,12 +135,6 @@ export default function LiveMap({ isUncovered, onReady, onBackToRoutes }: Props)
       );
     });
   }, []);
-
-  useEffect(() => {
-    if (!selectedTrail || !isRecordingActive) return;
-    const timer = setTimeout(() => setSelectedTrail(null), CARD_WHILE_RECORDING_MS);
-    return () => clearTimeout(timer);
-  }, [selectedTrail, isRecordingActive]);
 
   // They may be far away by now, and it is the hike that they are asked to save.
   const hikeEndedAt = useHikeEnd()?.time ?? null;
@@ -193,14 +186,11 @@ export default function LiveMap({ isUncovered, onReady, onBackToRoutes }: Props)
   const handleSelectTrail = (trail: Trail) => {
     // The history sheet is where the trail's card would go.
     if (history.viewMode !== 'hidden' || guided.viewed || guided.wayBack) return;
-    setSelectedTrail(trail);
-    track('trail_viewed', { trail_id: trail.id, trail_name: trail.trailName });
-    // Someone following their own position is on or near the trail, and would lose their place.
-    if (!camera.isFollowing) camera.showRoute(getTrailCoordinates(trail.id));
+    trailCard.open(trail);
   };
 
   const openHistory = () => {
-    setSelectedTrail(null);
+    trailCard.close();
     camera.saveView();
     track('history_opened', { recording_count: history.recordings.length });
     history.showList();
@@ -253,7 +243,7 @@ export default function LiveMap({ isUncovered, onReady, onBackToRoutes }: Props)
         onDidFinishLoadingMap={mapOpening.handleMapLoaded}
         onDidFinishLoadingStyle={mapStyle.handleStyleLoaded}
         onMapLoadingError={mapOpening.handleMapLoadingError}
-        onPress={() => setSelectedTrail(null)}
+        onPress={trailCard.close}
         onTouchStart={camera.handleTouch}
         onCameraChanged={camera.handleCameraChanged}
         compassEnabled={false}
@@ -400,9 +390,12 @@ export default function LiveMap({ isUncovered, onReady, onBackToRoutes }: Props)
       {selectedTrail && (
         <TrailCard
           trail={selectedTrail}
-          onClose={() => setSelectedTrail(null)}
+          onClose={trailCard.close}
           onHeightChange={setPanelHeight}
-          onExplore={showSpot}
+          onExplore={(spot) => {
+            showSpot(spot);
+            trailCard.handleExplore(panelHeight);
+          }}
         />
       )}
 

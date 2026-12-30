@@ -10,3 +10,4 @@ export { usePendingUploads } from './usePendingUploads';
 export { useUserLocation } from './useUserLocation';
 export { useRecordingHistory } from './useRecordingHistory';
 export { useRoutePreview } from './useRoutePreview';
+export { useTrailCard } from './useTrailCard';
