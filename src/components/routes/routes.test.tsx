@@ -112,6 +112,7 @@ describe('one route', () => {
     await fireEvent(screen.getByLabelText(/^Elevation/), 'layout', {
       nativeEvent: { layout: { width: 300 } },
     });
+    expect(screen.queryByTestId('explored-dot')).toBeNull();
     await act(async () =>
       fireGestureHandler(getByGestureTestId('elevation-chart'), [
         { x: 20 },
@@ -121,6 +122,7 @@ describe('one route', () => {
     const walk = buildWalk(getSuggestedRoute('northside-and-back')!.steps);
     const [spot] = handlers.onExplore.mock.lastCall!;
     expect(distanceBetween(spot, getPointAt(walk, walk.length / 2))).toBeLessThan(5);
+    expect(screen.getByTestId('explored-dot')).toBeOnTheScreen();
   });
 
   test('can only be turned round if that makes a difference', async () => {

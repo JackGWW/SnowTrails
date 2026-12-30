@@ -86,8 +86,6 @@ export default function ElevationChart({
 
   const getLineTop = (fraction: number) =>
     getProfileTop(fraction * width, fraction * width, heights, width, height, STROKE_WIDTH);
-  /** It waits at the start, to show that it can be dragged. A chart with a position has that dot. */
-  const dotAt = explored ?? (position === undefined ? 0 : null);
 
   const handleMove = (x: number) => {
     if (!explore || width === 0) return;
@@ -198,14 +196,15 @@ export default function ElevationChart({
               </G>
             </Svg>
           )}
-          {explore && dotAt !== null && width > 0 && (
+          {explored !== null && (
             <View
+              testID="explored-dot"
               pointerEvents="none"
               style={[
                 styles.dot,
                 {
-                  left: dotAt * width - EXPLORED_DOT / 2,
-                  top: top + getLineTop(dotAt) - EXPLORED_DOT / 2,
+                  left: explored * width - EXPLORED_DOT / 2,
+                  top: top + getLineTop(explored) - EXPLORED_DOT / 2,
                 },
               ]}
             />

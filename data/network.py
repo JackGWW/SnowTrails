@@ -22,6 +22,8 @@ MERGE_M = 9
 NEAR_JUNCTION_M = 30
 
 # How fast people walk by the grade in percent: the median of 7,687 one-minute samples from recordings.
+# Half of 153 recorded hikes took longer than these say, stops included, and half less. Two in three
+# were within 25%.
 GRADES = [-35, -20, -11.5, -5.5, 0, 5.5, 11.5, 20, 32]
 KMH = [2.72, 3.59, 4.06, 4.18, 4.19, 3.65, 3.26, 2.77, 2.08]
 # The rest of the time, they stand still.
