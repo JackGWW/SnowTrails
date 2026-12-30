@@ -1,3 +1,4 @@
+import 'react-native-gesture-handler/jestSetup';
 process.env.EXPO_PUBLIC_POSTHOG_KEY = 'phc_test';
 
 jest.mock('@sentry/react-native', () => ({

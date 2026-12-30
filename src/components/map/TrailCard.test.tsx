@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { allTrails, getTrail } from '../../utils/trails';
 import TrailCard from './TrailCard';
 
@@ -14,7 +15,15 @@ jest.mock('react-native-safe-area-context', () =>
 );
 
 const renderCard = (id: string, onClose = () => {}) =>
-  render(<TrailCard trail={getTrail(id)!} onClose={onClose} onHeightChange={() => {}} />);
+  render(
+    <TrailCard
+      trail={getTrail(id)!}
+      onClose={onClose}
+      onHeightChange={() => {}}
+      onExplore={() => {}}
+    />,
+    { wrapper: GestureHandlerRootView }
+  );
 
 test('shows what a trail is like and how long it is', async () => {
   const onClose = jest.fn();

@@ -34,7 +34,10 @@ function followRecorder() {
     if (hadSession) guide.endHike();
     return;
   }
-  if (!hadSession && state.wasRecovered) guide.resumeRoute();
+  if (!hadSession) {
+    if (state.wasRecovered) guide.resumeRoute();
+    else guide.startShown();
+  }
   if (state.currentPosition && hasMoved) guide.handlePosition(state.currentPosition);
 }
 

@@ -47,6 +47,8 @@ export function useMapCamera(cameraRef: RefObject<Mapbox.Camera | null>) {
   const [mode, setMode] = useState<LocationMode>('off');
   const [is3D, setIs3D] = useState(false);
 
+  const moveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
   const stopFollowing = () => setMode('off');
 
   return {
@@ -118,7 +120,8 @@ export function useMapCamera(cameraRef: RefObject<Mapbox.Camera | null>) {
       if (!bounds) return;
       isInUse.current = true;
       stopFollowing();
-      setTimeout(() => {
+      clearTimeout(moveTimer.current);
+      moveTimer.current = setTimeout(() => {
         cameraRef.current?.fitBounds(
           bounds.northEast,
           bounds.southWest,
@@ -145,6 +148,8 @@ export function useMapCamera(cameraRef: RefObject<Mapbox.Camera | null>) {
       const saved = savedViewRef.current;
       if (!saved) return;
       savedViewRef.current = null;
+      // It may be only just about to move away from it.
+      clearTimeout(moveTimer.current);
 
       // When following the user, the camera finds its own way back.
       if (saved.mode === 'off' && saved.view) {

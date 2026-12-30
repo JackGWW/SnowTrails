@@ -104,9 +104,8 @@ export function useGuideOnMap({
       if (!viewed || !(await startRecording())) return;
       isFromMap.current = false;
       setIsWayBackOpen(false);
-      guide.followRoute(viewed);
+      guide.startRoute(viewed);
       camera.followWithCompass();
-      track('route_started', { route_id: viewed.route.id, is_reversed: viewed.isReversed });
     },
 
     openShown() {

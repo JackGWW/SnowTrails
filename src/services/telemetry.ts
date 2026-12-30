@@ -69,10 +69,17 @@ export type TelemetryEvents = {
   route_reversed: { route_id: string };
   /** Drawn on the map without following it. */
   route_shown: { route_id: string };
-  route_started: { route_id: string; is_reversed: boolean };
+  route_started: {
+    route_id: string;
+    is_reversed: boolean;
+    /** Whether they were at its start, part of the way along it, or somewhere else on the trails. */
+    from: 'start' | 'here' | 'elsewhere';
+  };
   way_back_shown: { destination: string; is_gentle: boolean; was_chosen: boolean };
   way_back_refused: { reason: 'off-trails' };
   following_stopped: { kind: 'route' | 'back'; percent_done: number };
+  /** They dragged along a chart to see where on the map it is. Once for each time it is shown. */
+  elevation_explored: { chart: 'route' | 'following' | 'trail' | 'recording' };
   bounds_disabled: undefined;
 
   recording_started: undefined;

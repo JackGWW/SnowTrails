@@ -1,12 +1,14 @@
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, SlideInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { getChosenWalk, type RouteChoice } from '../../services/RouteGuide';
+import { getChosenWalk, type RouteChoice, type RouteStart } from '../../services/RouteGuide';
 import { colors, fonts, SCREEN_MARGIN, SHEET_RADIUS, shadows, TOP_MARGIN } from '../../theme';
+import type { LatLng } from '../../types';
 import { getWalkingName } from '../../utils/trailNetwork';
 import { getTrailColor } from '../../utils/trails';
 import {
   getMainSections,
+  getPointAt,
   getSteepFractions,
   getSteepLength,
   getTrailSections,
@@ -30,12 +32,14 @@ const MIN_VERY_STEEP_METERS = 15;
 
 interface Props {
   choice: RouteChoice;
-  /** Whether they are where it starts. */
-  isAtStart: boolean;
+  /** How they would set off from where they are. Null away from the trails. */
+  start: RouteStart | null;
   onBack: () => void;
   onReverse: () => void;
   onStart: () => void;
   onShow: () => void;
+  /** Shows where on the map a place on the chart is. */
+  onExplore: (spot: LatLng | null) => void;
 }
 
 export const useRouteSheetHeight = () => useWindowDimensions().height * SCREEN_FRACTION;
@@ -43,11 +47,12 @@ export const useRouteSheetHeight = () => useWindowDimensions().height * SCREEN_F
 /** Everything about one suggested route, below the map that it is drawn on. */
 export default function RouteSheet({
   choice,
-  isAtStart,
+  start,
   onBack,
   onReverse,
   onStart,
   onShow,
+  onExplore,
 }: Props) {
   const insets = useSafeAreaInsets();
   const height = useRouteSheetHeight();
@@ -109,6 +114,7 @@ export default function RouteSheet({
             />
           </View>
           <ElevationChart
+            key={String(isReversed)}
             heights={getWalkHeights(walk)}
             color={colors.slate}
             steepSections={getSteepFractions(walk)}
@@ -117,6 +123,12 @@ export default function RouteSheet({
               ...toFractions(section),
               color: getTrailColor(section.trailId),
             }))}
+            explore={{
+              chart: 'route',
+              length: walk.length,
+              onMove: (fraction) =>
+                onExplore(fraction === null ? null : getPointAt(walk, fraction * walk.length)),
+            }}
           />
           <Text style={[styles.text, styles.description]}>
             {isReversed
@@ -142,7 +154,14 @@ export default function RouteSheet({
         </ScrollView>
 
         <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
-          {isAtStart ? (
+          {start && start.from !== 'start' && (
+            <Text style={styles.startNote}>
+              {start.from === 'here'
+                ? `You’re on this route, with ${formatWalkingDistance(walk.length - start.distance)} to go`
+                : `Directions to the start come first: ${formatWalkingTime(start.way.seconds)}`}
+            </Text>
+          )}
+          {start ? (
             <Button label="Start this route" icon="walk" onPress={onStart} />
           ) : (
             <Button label="Show on map" icon="map-outline" onPress={onShow} />
@@ -225,6 +244,12 @@ const styles = StyleSheet.create({
   steep: {
     fontSize: 14,
     color: colors.slate,
+  },
+  startNote: {
+    marginBottom: 10,
+    fontSize: 15,
+    textAlign: 'center',
+    color: colors.body,
   },
   footer: {
     paddingTop: 12,

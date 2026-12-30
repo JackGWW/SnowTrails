@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Text } from 'react-native';
 import { RouteGuide } from '../../services/RouteGuide';
 import { getSuggestedRoute } from '../../utils/trailNetwork';
@@ -30,8 +31,10 @@ test('goes between what is done and what is still to go', async () => {
     <FollowingFigures
       line={getLine()}
       stats={[{ label: 'Distance', value: '2.0', unit: 'km' }]}
+      onExplore={() => {}}
       renderStatus={(isLeftShown) => <Text>{isLeftShown ? 'Still to go' : 'Recording'}</Text>}
-    />
+    />,
+    { wrapper: GestureHandlerRootView }
   );
   expect(screen.getByText('Recording')).toBeOnTheScreen();
   expect(screen.getByLabelText('Distance: 2.0 km')).toBeOnTheScreen();

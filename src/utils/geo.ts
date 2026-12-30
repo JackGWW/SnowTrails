@@ -19,6 +19,31 @@ export function distanceBetween(a: LatLng, b: LatLng): number {
   return EARTH_RADIUS_METERS * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
 }
 
+/** Measures a line, for finding the point at a fraction of the way along it. */
+export function measureLine(points: LatLng[]) {
+  let length = 0;
+  const distances = points.map((point, i) => {
+    if (i > 0) length += distanceBetween(points[i - 1]!, point);
+    return length;
+  });
+  return {
+    length,
+    getPointAt(fraction: number): LatLng {
+      const distance = fraction * length;
+      const next = distances.findIndex((reached) => reached >= distance);
+      if (next === 0) return points[0]!;
+      if (next === -1) return points.at(-1)!;
+      const [a, b] = [points[next - 1]!, points[next]!];
+      const [start, end] = [distances[next - 1]!, distances[next]!];
+      const t = (distance - start) / (end - start);
+      return {
+        latitude: a.latitude + (b.latitude - a.latitude) * t,
+        longitude: a.longitude + (b.longitude - a.longitude) * t,
+      };
+    },
+  };
+}
+
 /** Initial compass bearing from one point to another, 0-360 degrees. */
 export function bearingBetween(start: LatLng, end: LatLng): number {
   const lat1 = toRadians(start.latitude);

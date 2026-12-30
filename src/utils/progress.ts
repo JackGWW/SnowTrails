@@ -5,7 +5,7 @@ import { wrapAngle } from './turns';
 import type { Walk } from './walk';
 
 /** GPS among trees and the drawn trail are each off by some metres. */
-const ON_LINE_METERS = 40;
+export const ON_LINE_METERS = 40;
 /** Beyond this they have left the line, rather than being on it with poor GPS. */
 const OFF_LINE_METERS = 60;
 /** How far along the line to look for them first, since it can pass the same place twice. */

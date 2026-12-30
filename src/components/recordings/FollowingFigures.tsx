@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
-import { getMetersLeft, hasArrived, type Line } from '../../services/RouteGuide';
+import { getCurrentLeg, getMetersLeft, hasArrived, type Line } from '../../services/RouteGuide';
 import { colors } from '../../theme';
+import type { LatLng } from '../../types';
 import { formatDistance } from '../../utils/formatters';
-import { getSecondsLeft, getSteepFractions, getWalkHeights } from '../../utils/walk';
+import { getPointAt, getSecondsLeft, getSteepFractions, getWalkHeights } from '../../utils/walk';
 import { formatArrival, formatWalkingTime } from '../../utils/walkText';
 import { ElevationChart, StatsRow } from '../ui';
 import type { Stat } from '../ui/StatsRow';
@@ -12,9 +13,14 @@ const PANEL_PADDING = 20;
 const CLOCK_INTERVAL_MS = 15_000;
 
 function getStatsLeft(line: Line, now: number): Stat[] {
-  const seconds = hasArrived(line) ? 0 : getSecondsLeft(line.walk, line.progress.distance);
+  // The way to the route comes before the route itself.
+  const legs = [...new Set([getCurrentLeg(line), line])];
+  const meters = legs.reduce((sum, leg) => sum + getMetersLeft(leg), 0);
+  const seconds = hasArrived(line)
+    ? 0
+    : legs.reduce((sum, { walk, progress }) => sum + getSecondsLeft(walk, progress.distance), 0);
   return [
-    { label: 'To go', value: formatDistance(getMetersLeft(line)), unit: 'km' },
+    { label: 'To go', value: formatDistance(meters), unit: 'km' },
     { label: 'Time left', value: seconds === 0 ? '0min' : formatWalkingTime(seconds) },
     { label: 'Back by', value: formatArrival(now + seconds * 1000) },
   ];
@@ -26,10 +32,11 @@ interface Props {
   stats: Stat[];
   /** What the panel says above the figures, for either page. */
   renderStatus: (isLeftShown: boolean) => ReactNode;
+  onExplore: (spot: LatLng | null) => void;
 }
 
 /** What is done, and with a swipe what is still to go, for someone who is following a route. */
-export default function FollowingFigures({ line, stats, renderStatus }: Props) {
+export default function FollowingFigures({ line, stats, renderStatus, onExplore }: Props) {
   const pagesRef = useRef<ScrollViewInstance>(null);
   const [width, setWidth] = useState(0);
   const [page, setPage] = useState(0);
@@ -91,6 +98,12 @@ export default function FollowingFigures({ line, stats, renderStatus }: Props) {
           steepSections={getSteepFractions(line.walk)}
           hasChevrons={false}
           position={line.progress.distance / line.walk.length}
+          explore={{
+            chart: 'following',
+            length: line.walk.length,
+            onMove: (fraction) =>
+              onExplore(fraction === null ? null : getPointAt(line.walk, fraction * line.walk.length)),
+          }}
         />
       </View>
     </>

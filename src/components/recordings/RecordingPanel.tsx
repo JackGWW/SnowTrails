@@ -7,7 +7,7 @@ import { allowReminders, shouldAskAboutReminders } from '../../services/hikeRemi
 import { recorder, reportRecordingError } from '../../services/recording';
 import { uploadRecording } from '../../services/RecordingUploadService';
 import { track } from '../../services/telemetry';
-import type { RecordingStats } from '../../types';
+import type { LatLng, RecordingStats } from '../../types';
 import { generateRecordingName } from '../../utils/recordingNameGenerator';
 import { showToast } from '../map';
 import RecordingControls from './RecordingControls';
@@ -15,7 +15,7 @@ import ReminderSheet from './ReminderSheet';
 import SaveRecordingModal from './SaveRecordingModal';
 
 export interface RecordingPanelHandle {
-  /** Starts recording, like the button. Returns whether it worked. */
+  /** Makes sure that it is recording, whether or not it was before. Returns whether it is. */
   start: () => Promise<boolean>;
 }
 
@@ -30,6 +30,8 @@ interface Props {
   /** They are on the move, so the map should go with them. */
   onHiking: () => void;
   onSaved: () => void;
+  /** Shows where on the map a place on the chart is, while they drag along it. */
+  onExplore: (spot: LatLng | null) => void;
 }
 
 /** Everything for making a recording: the buttons, the live stats and the save form. */
@@ -41,6 +43,7 @@ export default function RecordingPanel({
   onOpenHistory,
   onHiking,
   onSaved,
+  onExplore,
 }: Props) {
   const { session, coordinates } = useRecording();
   const elapsedTime = useElapsedSeconds(session);
@@ -92,13 +95,19 @@ export default function RecordingPanel({
     return false;
   };
 
-  useImperativeHandle(ref, () => ({ start: handleStart }));
-
-  const handleResume = async () => {
-    if (await recorder.resume()) return;
+  const handleResume = async (): Promise<boolean> => {
+    if (await recorder.resume()) return true;
     track('recording_resume_failed');
     showToast('error', 'Failed to resume recording');
+    return false;
   };
+
+  useImperativeHandle(ref, () => ({
+    async start() {
+      if (!session) return handleStart();
+      return session.status === 'recording' || handleResume();
+    },
+  }));
 
   const handleDelete = () => {
     Alert.alert('Delete Recording', 'Delete this recording? This cannot be undone.', [
@@ -161,7 +170,7 @@ export default function RecordingPanel({
           line={line}
           onStart={() => void handleStart()}
           onPause={() => void recorder.pause()}
-          onResume={handleResume}
+          onResume={() => void handleResume()}
           onStillHiking={() => {
             recorder.keepRecording();
             onHiking();
@@ -171,6 +180,7 @@ export default function RecordingPanel({
           onDelete={handleDelete}
           onOpenHistory={onOpenHistory}
           onHeightChange={onHeightChange}
+          onExplore={onExplore}
         />
       )}
       {session && (

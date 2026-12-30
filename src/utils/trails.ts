@@ -17,6 +17,8 @@ export interface Trail {
   trailName: string;
   color: string;
   isDotted: boolean;
+  /** Whether its line on the map goes down the hill, so the other way from everything below. */
+  isDrawnDownhill: boolean;
   /** What to know about it that the chart doesn't show. Written by hand in data/descriptions.json. */
   description: string;
   /** Whether it has a clear top and bottom. */
@@ -50,6 +52,12 @@ export const getTrailColor = (id: string | null): string =>
 export function getTrailCoordinates(id: string): LatLng[] {
   const positions = trailsById.get(id)?.geometry.coordinates ?? [];
   return positions.map(([longitude, latitude]) => ({ longitude: longitude!, latitude: latitude! }));
+}
+
+/** In the direction of its profile. */
+export function getUphillCoordinates({ id, isDrawnDownhill }: Trail): LatLng[] {
+  const line = getTrailCoordinates(id);
+  return isDrawnDownhill ? line.reverse() : line;
 }
 
 /** Squared distance from a point to a line, in degrees of latitude. Good enough to compare with. */

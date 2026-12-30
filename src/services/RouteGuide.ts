@@ -1,5 +1,14 @@
 import type { LatLng } from '../types';
-import { advance, move, STANDING_STILL, START, type Movement, type Progress } from '../utils/progress';
+import { distanceBetween } from '../utils/geo';
+import {
+  advance,
+  move,
+  ON_LINE_METERS,
+  STANDING_STILL,
+  START,
+  type Movement,
+  type Progress,
+} from '../utils/progress';
 import {
   findSpot,
   getPlace,
@@ -10,8 +19,8 @@ import {
   type SuggestedRoute,
 } from '../utils/trailNetwork';
 import { getTurns, wrapAngle, type Turn } from '../utils/turns';
-import { buildWalk, getBearingAt, reverseSteps, type Walk } from '../utils/walk';
-import { findWay, findWays, pickClubhouse, type Ways } from '../utils/wayBack';
+import { buildWalk, getBearingAt, getPointAt, reverseSteps, type Walk } from '../utils/walk';
+import { findRejoin, findWay, findWays, pickClubhouse, type Ways } from '../utils/wayBack';
 import type { track as trackEvent } from './telemetry';
 
 /** Someone this close to a trail can be shown a way along it. */
@@ -21,7 +30,11 @@ const THERE_METERS = 60;
 /** A recording that started this close to a place started at that place. */
 const SAME_PLACE_METERS = 80;
 const TURN_ROUND_DEGREES = 120;
-/** Someone who has gone this far on the way back has given up the route that they were on. */
+/** Someone this close to where a route starts can set off on it. */
+const AT_START_METERS = 100;
+/** GPS rarely gets to the very end. */
+const ARRIVED_METERS = 25;
+/** After this much of the way back, they have given up the route that they were on. */
 const COMMITTED_METERS = 30;
 
 /** A suggested route, in the direction that it is to be walked. */
@@ -42,7 +55,8 @@ interface Option {
   seconds: number;
 }
 
-interface FollowedLine {
+/** A way to walk, and how far along it they are. */
+interface Leg {
   walk: Walk;
   turns: Turn[];
   progress: Progress;
@@ -52,9 +66,17 @@ interface FollowedLine {
   startsBack: boolean;
 }
 
-export type Line = FollowedLine &
+/** The way to a route: to its start, or back onto it after they left it. */
+type Approach = Leg & { to: 'start' | 'route' };
+
+export type Line = Leg &
   (
-    | { kind: 'route'; choice: RouteChoice }
+    | {
+        kind: 'route';
+        choice: RouteChoice;
+        /** What they are walking for now, if they aren't on the route. */
+        approach: Approach | null;
+      }
     | {
         kind: 'back';
         to: Destination;
@@ -62,10 +84,20 @@ export type Line = FollowedLine &
         isGentle: boolean;
         /** Where else it could go, as of when it was drawn. */
         options: Option[];
-        /** The route that they were following before. */
+        /** The route that they were following, until they have set off on the way back. */
         replaced: Line | null;
       }
   );
+
+type RouteLine = Extract<Line, { kind: 'route' }>;
+
+/** How someone would set off on a route from where they are. */
+export type RouteStart =
+  | { from: 'start' }
+  /** They are on it already, that many metres along. */
+  | { from: 'here'; distance: number }
+  /** They have to get to its start first. */
+  | { from: 'elsewhere'; way: Walk };
 
 export interface GuideState {
   /** The route whose details are open. */
@@ -94,6 +126,21 @@ interface Dependencies {
 
 export const getChosenWalk = ({ route, isReversed }: RouteChoice): Walk =>
   buildWalk(isReversed ? reverseSteps(route.steps) : route.steps);
+
+/** Null if they aren't on the trails, so that there is no telling them the way. */
+export function getRouteStart(choice: RouteChoice, position: LatLng | null): RouteStart | null {
+  if (!position) return null;
+  const walk = getChosenWalk(choice);
+  if (distanceBetween(getPointAt(walk, 0), position) < AT_START_METERS) return { from: 'start' };
+  const spot = findSpot(position, NEAR_TRAIL_METERS);
+  if (!spot) return null;
+
+  const { distance, offset } = advance(walk, START, position);
+  // Later on there would be too little left of it.
+  if (offset <= ON_LINE_METERS && distance < walk.length / 2) return { from: 'here', distance };
+  const start = getSpotAt(getPlace(choice.route.placeId).junction);
+  return { from: 'elsewhere', way: findWay(spot, start) };
+}
 
 /**
  * Knows which route or way back someone is following, and how far along it they are. Like Recorder,
@@ -139,20 +186,57 @@ export class RouteGuide {
     this.setState({ shown: null });
   }
 
-  followRoute(choice: RouteChoice, distance = 0) {
-    const walk = getChosenWalk(choice);
+  /** Follows a route from where they are, or shows them the way to its start first. */
+  startRoute(choice: RouteChoice) {
+    const start = getRouteStart(choice, this.state.position) ?? { from: 'start' };
+    this.followRoute(choice, start.from === 'here' ? start.distance : 0, {
+      wayToStart: start.from === 'elsewhere' ? start.way : undefined,
+    });
+    this.deps.track('route_started', {
+      route_id: choice.route.id,
+      is_reversed: choice.isReversed,
+      from: start.from,
+    });
+  }
+
+  /** They started recording by themselves, at or on the route that is on the map. */
+  startShown() {
+    const { shown, line, position } = this.state;
+    if (!shown || line) return;
+    const start = getRouteStart(shown, position);
+    if (start && start.from !== 'elsewhere') this.startRoute(shown);
+  }
+
+  followRoute(choice: RouteChoice, distance = 0, { wayToStart }: { wayToStart?: Walk } = {}) {
+    const leg = this.createLeg(getChosenWalk(choice), getPlace(choice.route.placeId).name);
     this.setLine(
       {
+        ...leg,
         kind: 'route',
         choice,
-        walk,
-        turns: getTurns(walk),
-        progress: { ...START, distance, movement: this.movement },
-        destination: getPlace(choice.route.placeId).name,
+        progress: { ...leg.progress, distance },
         startsBack: false,
+        approach: wayToStart ? this.createApproach(wayToStart, 'start') : null,
       },
       { viewed: null, shown: null }
     );
+  }
+
+  private createLeg(walk: Walk, destination: string): Leg {
+    const { bearing } = this.movement;
+    return {
+      walk,
+      turns: getTurns(walk),
+      progress: { ...START, movement: this.movement },
+      destination,
+      startsBack:
+        bearing !== null &&
+        Math.abs(wrapAngle(getBearingAt(walk, 0) - bearing)) > TURN_ROUND_DEGREES,
+    };
+  }
+
+  private createApproach(walk: Walk, to: Approach['to']): Approach {
+    return { ...this.createLeg(walk, to === 'start' ? 'the start' : 'your route'), to };
   }
 
   /** Picks up the route that went with a recording, after the app was closed. */
@@ -219,20 +303,13 @@ export class RouteGuide {
     const walk = (isGentle && ways.gentler) || ways.quickest;
     if (walk.length < THERE_METERS) return false;
     const { line } = this.state;
-    const { bearing } = this.movement;
     this.setLine({
+      ...this.createLeg(walk, to.name),
       kind: 'back',
       to,
       ways,
       isGentle: walk === ways.gentler,
       options: this.getOptions(spot),
-      walk,
-      turns: getTurns(walk),
-      progress: { ...START, movement: this.movement },
-      destination: to.name,
-      startsBack:
-        bearing !== null &&
-        Math.abs(wrapAngle(getBearingAt(walk, 0) - bearing)) > TURN_ROUND_DEGREES,
       replaced: line?.kind === 'back' ? line.replaced : line,
     });
     return true;
@@ -243,8 +320,7 @@ export class RouteGuide {
     const { line } = this.state;
     if (!line) return;
     this.trackStop();
-    const isUnused = line.kind === 'back' && line.progress.distance < COMMITTED_METERS;
-    this.setLine(isUnused ? line.replaced : null);
+    this.setLine(line.kind === 'back' ? line.replaced : null);
   }
 
   private trackStop() {
@@ -268,15 +344,50 @@ export class RouteGuide {
       this.setState({ position });
       return;
     }
+    if (line.kind === 'route') {
+      const next = this.advanceRoute(line, position);
+      this.setState({ position, line: next });
+      if (Math.abs(next.progress.distance - this.savedDistance) > 50) this.save();
+      return;
+    }
     const progress = advance(line.walk, line.progress, position);
-    if (line.kind === 'back' && progress.isOffLine && !hasArrived(line)) {
+    if (progress.isOffLine && !hasArrived(line)) {
       // They went another way, so show them the way back from there.
       const spot = findSpot(position, NEAR_TRAIL_METERS);
       this.setState({ position });
       if (spot && this.drawWayBack(spot, line.to, line.isGentle)) return;
     }
-    this.setState({ position, line: { ...line, progress } });
-    if (line.kind === 'route' && Math.abs(progress.distance - this.savedDistance) > 50) this.save();
+    const replaced = progress.distance < COMMITTED_METERS ? line.replaced : null;
+    this.setState({ position, line: { ...line, progress, replaced } });
+  }
+
+  private advanceRoute(line: RouteLine, position: LatLng): RouteLine {
+    const approach = line.approach && {
+      ...line.approach,
+      progress: advance(line.approach.walk, line.approach.progress, position),
+    };
+    const isOnApproach = approach !== null && !approach.progress.isOffLine;
+    if (approach?.to === 'start') {
+      // The way there can go along the route itself, so only the start counts.
+      if (hasArrived(approach)) {
+        return { ...line, progress: { ...START, movement: this.movement }, approach: null };
+      }
+      if (isOnApproach) return { ...line, approach };
+      const start = getRouteStart(line.choice, position);
+      const way = start?.from === 'elsewhere' ? start.way : null;
+      return { ...line, approach: way ? this.createApproach(way, 'start') : approach };
+    }
+
+    const progress = advance(line.walk, line.progress, position);
+    if (progress.offset <= ON_LINE_METERS || hasArrived(line)) {
+      return { ...line, progress, approach: null };
+    }
+    if (isOnApproach || !progress.isOffLine) return { ...line, progress, approach };
+    const spot = findSpot(position, NEAR_TRAIL_METERS);
+    const way = spot && findRejoin(spot, line.walk, progress.distance);
+    // Without one, they are already at the nearest place to the route that is on a trail.
+    const isWorthIt = way !== null && way.length > ARRIVED_METERS;
+    return { ...line, progress, approach: isWorthIt ? this.createApproach(way, 'route') : null };
   }
 
   private setLine(line: Line | null, change: Partial<GuideState> = {}) {
@@ -299,8 +410,9 @@ export class RouteGuide {
   }
 }
 
-/** GPS rarely gets to the very end. */
-const ARRIVED_METERS = 25;
+/** What they are walking right now. */
+export const getCurrentLeg = (line: Line): Leg =>
+  (line.kind === 'route' && line.approach) || line;
 
-export const getMetersLeft = ({ walk, progress }: Line) => walk.length - progress.distance;
-export const hasArrived = (line: Line) => getMetersLeft(line) < ARRIVED_METERS;
+export const getMetersLeft = ({ walk, progress }: Leg) => walk.length - progress.distance;
+export const hasArrived = (leg: Leg) => getMetersLeft(leg) < ARRIVED_METERS;

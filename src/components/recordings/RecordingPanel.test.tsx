@@ -1,11 +1,13 @@
+import { createRef, type Ref } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Alert } from 'react-native';
 import { allowReminders, shouldAskAboutReminders } from '../../services/hikeReminders';
 import { recorder } from '../../services/recording';
 import { uploadRecording } from '../../services/RecordingUploadService';
 import { sampleAt } from '../../test/fixtures';
 import { showToast } from '../map';
-import RecordingPanel from './RecordingPanel';
+import RecordingPanel, { type RecordingPanelHandle } from './RecordingPanel';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock')
@@ -57,17 +59,20 @@ const press = (name: string) =>
     await new Promise(setImmediate);
   });
 
-async function renderPanel() {
+async function renderPanel(ref?: Ref<RecordingPanelHandle>) {
   const onSaved = jest.fn();
   await render(
     <RecordingPanel
+      ref={ref}
       canStart
       isHidden={false}
       onHeightChange={() => {}}
       onOpenHistory={() => {}}
       onHiking={() => {}}
       onSaved={onSaved}
-    />
+      onExplore={() => {}}
+    />,
+    { wrapper: GestureHandlerRootView }
   );
   await act(() => recorder.ready);
   return onSaved;
@@ -98,6 +103,15 @@ test('a failed save keeps the route, so it can be saved again', async () => {
   expect(uploadRecording).toHaveBeenCalledTimes(1);
   expect(recorder.getState().session).toBeNull();
   expect(screen.getByRole('button', { name: 'Record route' })).toBeTruthy();
+});
+
+test('a route that is started during a pause goes on with the recording', async () => {
+  const ref = createRef<RecordingPanelHandle>();
+  await renderPanel(ref);
+  await press('Record route');
+  await press('Pause');
+  await act(async () => expect(await ref.current!.start()).toBe(true));
+  expect(recorder.getState().session?.status).toBe('recording');
 });
 
 test('a failed delete says so and keeps the recording', async () => {

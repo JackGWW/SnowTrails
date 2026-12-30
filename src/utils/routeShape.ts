@@ -127,6 +127,20 @@ export function getProfileTop(
   return Math.min(heightAt(left), heightAt(right), ...between);
 }
 
+/** The part of a route that getHeights covers: from the first height that was recorded to the last. */
+export const trimToHeights = (coordinates: Coordinate[]): Coordinate[] =>
+  coordinates.slice(
+    Math.max(0, coordinates.findIndex(({ altitude }) => altitude !== null)),
+    coordinates.findLastIndex(({ altitude }) => altitude !== null) + 1
+  );
+
+/** The height at a fraction of the way along evenly spaced heights. */
+export function getHeightAt(heights: number[], fraction: number): number {
+  const index = fraction * (heights.length - 1);
+  const [a, b] = [heights[Math.floor(index)]!, heights[Math.ceil(index)]!];
+  return a + (b - a) * (index % 1);
+}
+
 /** Heights evenly spaced along a route. Null if the phone didn't record enough of them. */
 export function getHeights(coordinates: Coordinate[], count = PROFILE_POINTS): number[] | null {
   const points: { distance: number; height: number }[] = [];

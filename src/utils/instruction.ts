@@ -1,4 +1,4 @@
-import { getMetersLeft, hasArrived, type Line } from '../services/RouteGuide';
+import { getCurrentLeg, getMetersLeft, hasArrived, type Line } from '../services/RouteGuide';
 import { getWalkingName } from './trailNetwork';
 import type { TurnIcon } from './turns';
 import { formatWalkingDistance } from './walkText';
@@ -21,14 +21,15 @@ export interface Instruction {
 
 /** What to tell someone who is following a line. */
 export function getInstruction(line: Line): Instruction {
-  const { walk, turns, progress, destination, startsBack } = line;
+  const leg = getCurrentLeg(line);
+  const { walk, turns, progress, destination, startsBack } = leg;
   if (hasArrived(line)) {
     return { icon: 'straight', words: 'You’re back at', name: destination, distance: null };
   }
   if (progress.isOffLine) {
     return {
       icon: 'off-line',
-      words: line.kind === 'route' ? 'The route is' : 'The trails are',
+      words: line.kind === 'route' && leg === line ? 'The route is' : 'The trails are',
       name: `${formatWalkingDistance(progress.offset)} away`,
       distance: null,
     };
@@ -54,6 +55,6 @@ export function getInstruction(line: Line): Instruction {
     icon: 'straight',
     words: 'Keep going to',
     name: destination,
-    distance: formatWalkingDistance(getMetersLeft(line)),
+    distance: formatWalkingDistance(getMetersLeft(leg)),
   };
 }

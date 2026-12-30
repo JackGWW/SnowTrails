@@ -1,5 +1,6 @@
 export { default as BenchMarker } from './BenchMarker';
-export { default as GuideLineLayer } from './GuideLineLayer';
+export { default as ExploredSpot, type ExploredSpotHandle } from './ExploredSpot';
+export { default as GuideLineLayer, FollowedLineLayer } from './GuideLineLayer';
 export { default as MapControlButtons } from './MapControlButtons';
 export { default as MapKey } from './MapKey';
 export { default as OverlayPill } from './OverlayPill';

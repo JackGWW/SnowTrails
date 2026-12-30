@@ -18,17 +18,17 @@ import {
 } from '../hooks';
 import { guide, handleMapPosition } from '../services/guide';
 import { recorder } from '../services/recording';
-import { getChosenWalk, type RouteChoice } from '../services/RouteGuide';
+import { getChosenWalk, getRouteStart } from '../services/RouteGuide';
 import { track } from '../services/telemetry';
 import { colors, SCREEN_MARGIN, TOP_MARGIN } from '../theme';
 import type { LatLng, Recording } from '../types';
-import { distanceBetween } from '../utils/geo';
 import { MAP_CONFIG, MAPBOX_ACCESS_TOKEN } from '../utils/mapConfig';
 import { getTrailCoordinates, type Trail } from '../utils/trails';
-import { getPointAt } from '../utils/walk';
 import { getReversedName } from '../utils/walkText';
 import {
   BenchMarker,
+  ExploredSpot,
+  FollowedLineLayer,
   GuideLineLayer,
   HistoryRouteLayer,
   LiveRouteLayer,
@@ -44,6 +44,7 @@ import {
   TURN_BANNER_SPACE,
   TurnBanner,
   WayBackPanel,
+  type ExploredSpotHandle,
 } from './map';
 import HistoryBottomSheet from './recordings/HistoryBottomSheet';
 import RecordingPanel, { type RecordingPanelHandle } from './recordings/RecordingPanel';
@@ -62,17 +63,11 @@ const WHOLE_WORLD = { ne: [180, 90], sw: [-180, -90] };
 /** While recording, the trail card makes way for the recording panel again after this long. */
 const CARD_WHILE_RECORDING_MS = 10000;
 
-/** Someone this close to where a route starts can set off on it. */
-const AT_START_METERS = 100;
-
 /** Behind the Record route button, or whichever panel has taken its place. */
 const LOGO_POSITION = { left: SCREEN_MARGIN + 16, bottom: SCREEN_MARGIN + 17 };
 
 /** Room for one pill above another. */
 const PILL_SPACE = 52;
-
-const isAtStartOf = (choice: RouteChoice, position: LatLng) =>
-  distanceBetween(getPointAt(getChosenWalk(choice), 0), position) < AT_START_METERS;
 
 interface Props {
   /** Whether nothing covers the map any more. */
@@ -93,6 +88,8 @@ export default function LiveMap({ isUncovered, onReady, onBackToRoutes }: Props)
   const [isPaperMapOpen, setIsPaperMapOpen] = useState(false);
   const recordingPanelRef = useRef<RecordingPanelHandle>(null);
   const controlsHeight = useRef(0);
+  const exploredSpotRef = useRef<ExploredSpotHandle>(null);
+  const isLookingAhead = useRef(false);
 
   const user = useUserLocation();
   const camera = useMapCamera(cameraRef);
@@ -118,14 +115,10 @@ export default function LiveMap({ isUncovered, onReady, onBackToRoutes }: Props)
       setIsPaperMapOpen(false);
       history.close();
     },
-    startRecording: async () =>
-      isRecordingActive || ((await recordingPanelRef.current?.start()) ?? false),
+    startRecording: async () => (await recordingPanelRef.current?.start()) ?? false,
     onBackToList: onBackToRoutes,
   });
-  const isAtStart = useGuide(
-    ({ viewed, position }) =>
-      viewed !== null && position !== null && isAtStartOf(viewed, position)
-  );
+  const position = useGuide((state) => (state.viewed ? state.position : null));
   useBackButton(guided.viewed !== null, guided.closeViewed);
 
   useEffect(() => {
@@ -229,6 +222,20 @@ export default function LiveMap({ isUncovered, onReady, onBackToRoutes }: Props)
   };
 
   const { viewed, shown, line, wayBack } = guided;
+
+  const showSpot = (spot: LatLng | null) => exploredSpotRef.current?.show(spot);
+
+  /** The map is close to them while they hike, so it shows the whole way for as long as they drag. */
+  const lookAhead = (spot: LatLng | null) => {
+    showSpot(spot);
+    if (!line || (spot !== null) === isLookingAhead.current) return;
+    isLookingAhead.current = spot !== null;
+    if (spot) {
+      camera.saveView();
+      camera.showRoute(line.walk.points, { panelHeight });
+    } else camera.restoreView();
+  };
+
   const isShowingDetails =
     selectedTrail !== null || history.isViewingRoute || viewed !== null || wayBack !== null;
   /** The line of a suggested route or the way back. */
@@ -309,7 +316,7 @@ export default function LiveMap({ isUncovered, onReady, onBackToRoutes }: Props)
           (drawn ? (
             <GuideLineLayer walk={getChosenWalk(drawn)} />
           ) : (
-            line && <GuideLineLayer walk={line.walk} start={line.progress.distance} />
+            line && <FollowedLineLayer line={line} />
           ))}
 
         {overlay && <OverlayRouteLayer coordinates={overlay.coordinates} />}
@@ -318,6 +325,17 @@ export default function LiveMap({ isUncovered, onReady, onBackToRoutes }: Props)
         ) : (
           <LiveRouteLayer />
         )}
+        {/* Starts again without a spot for every other chart. */}
+        <ExploredSpot
+          key={[
+            viewed?.route.id,
+            viewed?.isReversed,
+            selectedTrail?.id,
+            history.selected?.id,
+            line?.kind,
+          ].join()}
+          ref={exploredSpotRef}
+        />
       </Mapbox.MapView>
 
       <StatusBarFade />
@@ -376,6 +394,7 @@ export default function LiveMap({ isUncovered, onReady, onBackToRoutes }: Props)
         onOpenHistory={openHistory}
         onHiking={camera.followWithCompass}
         onSaved={handleSaved}
+        onExplore={lookAhead}
       />
 
       {selectedTrail && (
@@ -383,6 +402,7 @@ export default function LiveMap({ isUncovered, onReady, onBackToRoutes }: Props)
           trail={selectedTrail}
           onClose={() => setSelectedTrail(null)}
           onHeightChange={setPanelHeight}
+          onExplore={showSpot}
         />
       )}
 
@@ -398,11 +418,12 @@ export default function LiveMap({ isUncovered, onReady, onBackToRoutes }: Props)
         <RouteSheet
           key={viewed.route.id}
           choice={viewed}
-          isAtStart={isAtStart}
+          start={getRouteStart(viewed, position)}
           onBack={guided.closeViewed}
           onReverse={guided.reverseViewed}
           onStart={() => void guided.startViewed()}
           onShow={guided.showViewed}
+          onExplore={showSpot}
         />
       )}
 
@@ -421,6 +442,7 @@ export default function LiveMap({ isUncovered, onReady, onBackToRoutes }: Props)
           closeHistory();
         }}
         onDetailHeightChange={setPanelHeight}
+        onExplore={showSpot}
       />
 
       <MapKey

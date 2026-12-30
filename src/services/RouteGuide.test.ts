@@ -4,7 +4,7 @@ import { getTrailCoordinates } from '../utils/trails';
 import { buildWalk, getPointAt, reverseSteps } from '../utils/walk';
 import { formatWalkingTime } from '../utils/walkText';
 import type { LatLng } from '../types';
-import { getMetersLeft, RouteGuide, type Line } from './RouteGuide';
+import { getMetersLeft, getRouteStart, RouteGuide, type Line } from './RouteGuide';
 
 const route = (id: string): SuggestedRoute => getSuggestedRoute(id)!;
 const onTrail = (id: string, fraction: number): LatLng => {
@@ -134,6 +134,8 @@ describe('way back', () => {
 
     guide.goBack();
     walk(0, 200);
+    // Drawing it again from here doesn't bring back the route that they gave up.
+    guide.goBack();
     guide.stopFollowing();
     expect(guide.getState().line).toBeNull();
   });
@@ -167,6 +169,69 @@ describe('following a route', () => {
     guide.handlePosition(AWAY);
     expect(instruction()).toMatchObject({ icon: 'off-line', words: 'The route is' });
     expect(instruction().name).toMatch(/km away$/);
+  });
+
+  test('starts from where they are, if they are on it', () => {
+    const { guide, line, walk } = createGuide();
+    const choice = { route: route('enchanted-forest-loop'), isReversed: false };
+    walk(1200, 1400, buildWalk(choice.route.steps));
+    expect(getRouteStart(choice, guide.getState().position)).toMatchObject({ from: 'here' });
+    guide.startRoute(choice);
+    expect(line().progress.distance).toBeCloseTo(1400, -2);
+    expect(line()).toMatchObject({ kind: 'route', approach: null });
+  });
+
+  test('shows the way to its start first from anywhere else on the trails', () => {
+    const { guide, line, walk, instruction, track } = createGuide();
+    guide.handlePosition(onTrail('ridge-run', 1));
+    guide.startRoute({ route: route('enchanted-forest-loop'), isReversed: false });
+    expect(track).toHaveBeenCalledWith('route_started', expect.objectContaining({ from: 'elsewhere' }));
+    const { approach } = line() as Extract<Line, { kind: 'route' }>;
+    expect(approach).toMatchObject({ to: 'start' });
+
+    // Part of the way there is on the route as well, which must not count as having started it.
+    walk(0, approach!.walk.length - 100, approach!.walk);
+    expect(line().progress.distance).toBe(0);
+    expect(instruction()).toMatchObject({ words: 'Keep going to', name: 'the start' });
+    guide.handlePosition(getPointAt(approach!.walk, approach!.walk.length));
+    expect(line()).toMatchObject({ approach: null, progress: { distance: 0 } });
+    expect(instruction()).toMatchObject({ words: 'Set off on' });
+  });
+
+  test('cannot tell them the way when they are not on the trails', () => {
+    const choice = { route: route('shortcut-loop'), isReversed: false };
+    expect(getRouteStart(choice, null)).toBeNull();
+    expect(getRouteStart(choice, AWAY)).toBeNull();
+  });
+
+  test('shows the way back onto it when they leave it', () => {
+    const { guide, line, walk, instruction } = createGuide();
+    guide.followRoute({ route: route('river-route-and-back'), isReversed: false });
+    walk(0, 1000);
+    const left = line().progress.distance;
+    // Up Ridge Run, which leaves the River Route.
+    const wrong = onTrail('ridge-run', 0.3);
+    guide.handlePosition(wrong);
+    const { approach } = line() as Extract<Line, { kind: 'route' }>;
+    expect(approach).toMatchObject({ to: 'route' });
+    expect(instruction().icon).not.toBe('off-line');
+
+    walk(0, approach!.walk.length, approach!.walk);
+    expect(line()).toMatchObject({ approach: null });
+    expect(Math.abs(line().progress.distance - left)).toBeLessThan(500);
+  });
+
+  test('starts with the recording if it is on the map and they are at its start', () => {
+    const { guide, line } = createGuide();
+    const choice = { route: route('shortcut-loop'), isReversed: false };
+    guide.show(choice);
+    guide.handlePosition(onTrail('ridge-run', 1));
+    guide.startShown();
+    expect(guide.getState()).toMatchObject({ line: null, shown: choice });
+    guide.handlePosition(getPointAt(buildWalk(choice.route.steps), 0));
+    guide.startShown();
+    expect(line().kind).toBe('route');
+    expect(guide.getState().shown).toBeNull();
   });
 
   test('does not finish while they wander about the start', () => {

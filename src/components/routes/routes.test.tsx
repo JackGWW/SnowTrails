@@ -1,5 +1,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
+import type { RouteStart } from '../../services/RouteGuide';
+import { distanceBetween } from '../../utils/geo';
 import { getSuggestedRoute } from '../../utils/trailNetwork';
+import { buildWalk, getPointAt } from '../../utils/walk';
 import RouteSheet from './RouteSheet';
 import RoutesScreen from './RoutesScreen';
 
@@ -58,17 +63,27 @@ describe('the list of routes', () => {
 });
 
 describe('one route', () => {
-  const handlers = { onBack: jest.fn(), onReverse: jest.fn(), onStart: jest.fn(), onShow: jest.fn() };
-  const renderRoute = (id: string, { isReversed = false, isAtStart = false } = {}) =>
+  const handlers = {
+    onBack: jest.fn(),
+    onReverse: jest.fn(),
+    onStart: jest.fn(),
+    onShow: jest.fn(),
+    onExplore: jest.fn(),
+  };
+  const renderRoute = (
+    id: string,
+    { isReversed = false, start = null as RouteStart | null } = {}
+  ) =>
     render(
       <RouteSheet
         choice={{ route: getSuggestedRoute(id)!, isReversed }}
-        isAtStart={isAtStart}
+        start={start}
         {...handlers}
-      />
+      />,
+      { wrapper: GestureHandlerRootView }
     );
 
-  test('can be started from where it starts, and otherwise shown on the map', async () => {
+  test('can only be shown on the map from away from the trails', async () => {
     await renderRoute('enchanted-forest-loop');
     expect(screen.getByRole('header')).toHaveTextContent('Enchanted Forest Loop');
     expect(screen.queryByRole('button', { name: 'Start this route' })).toBeNull();
@@ -76,10 +91,36 @@ describe('one route', () => {
     expect(handlers.onShow).toHaveBeenCalled();
   });
 
-  test('can be started at its start', async () => {
-    await renderRoute('enchanted-forest-loop', { isAtStart: true });
+  test('can be started anywhere on the trails, and says what comes first', async () => {
+    await renderRoute('enchanted-forest-loop', { start: { from: 'start' } });
+    expect(screen.queryByText(/come first|to go$/)).toBeNull();
     await press('Start this route');
     expect(handlers.onStart).toHaveBeenCalled();
+
+    await renderRoute('enchanted-forest-loop', { start: { from: 'here', distance: 1300 } });
+    expect(screen.getByText('You’re on this route, with 3.0km to go')).toBeOnTheScreen();
+
+    const way = buildWalk(getSuggestedRoute('shortcut-loop')!.steps);
+    await renderRoute('enchanted-forest-loop', { start: { from: 'elsewhere', way } });
+    expect(screen.getByText('Directions to the start come first: 30min')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Start this route' })).toBeOnTheScreen();
+  });
+
+  test('shows where on the map a place on the chart is', async () => {
+    await renderRoute('northside-and-back');
+    await fireEvent(screen.getByLabelText(/^Elevation/), 'layout', {
+      nativeEvent: { layout: { width: 300 } },
+    });
+    await act(async () =>
+      fireGestureHandler(getByGestureTestId('elevation-chart'), [
+        { x: 20 },
+        { x: 150 },
+      ])
+    );
+    const walk = buildWalk(getSuggestedRoute('northside-and-back')!.steps);
+    const [spot] = handlers.onExplore.mock.lastCall!;
+    expect(distanceBetween(spot, getPointAt(walk, walk.length / 2))).toBeLessThan(5);
+    expect(screen.getByText(/^1\.3km along, \d+m high$/)).toBeOnTheScreen();
   });
 
   test('can only be turned round if that makes a difference', async () => {

@@ -9,7 +9,7 @@ import {
   type Spot,
   type Step,
 } from './trailNetwork';
-import { buildWalk, getSteepLength, type Walk } from './walk';
+import { buildWalk, getSecondsLeft, getSteepLength, type Walk } from './walk';
 
 /**
  * How much longer very steep ground seems to someone who would rather avoid it. The first may lead to
@@ -22,6 +22,8 @@ const MAX_EXTRA_SECONDS = 45 * 60;
 /** Most people start at Alpine, so it wins when another clubhouse is hardly any quicker. */
 const PREFERRED_CLUBHOUSE = 'alpine';
 const PREFERRED_MARGIN_SECONDS = 5 * 60;
+/** Missing part of a route is as bad as walking half of it to get back on. */
+const SKIPPED_FACTOR = 0.5;
 
 /** How long part of a stretch takes, or seems to take. */
 function getCost([stretch, direction]: Step, steepFactor: number, meters?: number): number {
@@ -34,11 +36,9 @@ function getCost([stretch, direction]: Step, steepFactor: number, meters?: numbe
   );
 }
 
-/** The quickest way between two spots. With a `steepFactor`, very steep ground counts for more. */
-export function findWay(from: Spot, to: Spot, steepFactor = 0): Walk {
+/** What it costs to get to each junction from a spot, and which step gets there. */
+function reachFrom(from: Spot, steepFactor: number) {
   const startLength = stretches[from.stretch]!.length;
-  const endLength = stretches[to.stretch]!.length;
-
   const costs = new Map<number, number>();
   const arrivals = new Map<number, Step>();
   const open = new Set<number>();
@@ -67,6 +67,15 @@ export function findWay(from: Spot, to: Spot, steepFactor = 0): Walk {
       }
     }
   }
+
+  return { costs, arrivals, firstStep };
+}
+
+/** The quickest way between two spots. With a `steepFactor`, very steep ground counts for more. */
+export function findWay(from: Spot, to: Spot, steepFactor = 0): Walk {
+  const startLength = stretches[from.stretch]!.length;
+  const endLength = stretches[to.stretch]!.length;
+  const { costs, arrivals, firstStep } = reachFrom(from, steepFactor);
 
   // The last stretch can be entered from either end, or they may be on it already.
   const lastSteps: { step: Step; meters: number }[] = [
@@ -127,6 +136,36 @@ export function findWays(from: Spot, to: Spot): Ways {
     if (isWorthwhile) return { quickest, gentler };
   }
   return { quickest, gentler: null };
+}
+
+/**
+ * The way back onto a route, for someone who left it that many metres along. That is where they left
+ * it, or further on if they are taking a short cut.
+ */
+export function findRejoin(from: Spot, route: Walk, left: number): Walk {
+  const part = route.parts.find(({ end }) => end >= left) ?? route.parts.at(-1)!;
+  const along = left - part.start;
+  const isForward = part.direction === 1;
+  const whereLeft: Spot = {
+    stretch: part.stretch,
+    along: isForward ? along : stretches[part.stretch]!.length - along,
+  };
+
+  const { costs } = reachFrom(from, 0);
+  const secondsLeft = getSecondsLeft(route, left);
+  const best = route.parts
+    .filter(({ end }) => end > left)
+    .map(({ stretch, direction, end }) => {
+      const junction = getEnd([stretch, direction]);
+      const skipped = secondsLeft - getSecondsLeft(route, end);
+      const cost = (costs.get(junction) ?? Infinity) + skipped * SKIPPED_FACTOR;
+      return { spot: getSpotAt(junction), cost };
+    })
+    .reduce((a, b) => (b.cost < a.cost ? b : a), {
+      spot: whereLeft,
+      cost: findWay(from, whereLeft).seconds,
+    });
+  return findWay(from, best.spot);
 }
 
 /** The clubhouse for the trails that someone is on. */
