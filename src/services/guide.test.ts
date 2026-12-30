@@ -2,7 +2,7 @@ import Storage from 'expo-sqlite/kv-store';
 import type { Coordinate } from '../types';
 import { getSuggestedRoute } from '../utils/trailNetwork';
 import { buildWalk, getPointAt } from '../utils/walk';
-import { guide, handleMapPosition } from './guide';
+import { guide, handleMapLocation } from './guide';
 import { recorder } from './recording';
 import { reportError } from './telemetry';
 
@@ -52,12 +52,12 @@ test('goes along with the recording, and ends with it', () => {
   expect(Math.abs(getDistance() - 600)).toBeLessThan(10);
 
   // The recorder's positions have been through the filter, and the map's haven't.
-  handleMapPosition(at(300));
+  handleMapLocation(at(300));
   expect(Math.abs(getDistance() - 600)).toBeLessThan(10);
 
   setRecorder({ session: null, coordinates: [], currentPosition: null });
   expect(guide.getState().line).toBeNull();
-  handleMapPosition(at(300));
+  handleMapLocation(at(300));
   expect(guide.getState().position).toEqual(at(300));
 });
 

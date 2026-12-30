@@ -17,7 +17,7 @@ import {
   useTrailCard,
   useUserLocation,
 } from '../hooks';
-import { guide, handleMapPosition } from '../services/guide';
+import { guide, handleMapLocation } from '../services/guide';
 import { recorder } from '../services/recording';
 import { getChosenWalk, getRouteStart } from '../services/RouteGuide';
 import { track } from '../services/telemetry';
@@ -159,7 +159,9 @@ export default function LiveMap({ isUncovered, onReady, onBackToRoutes }: Props)
   }, [isUncovered, hikeEndedAt]);
 
   const handleUserLocation = (location: Mapbox.Location) => {
-    handleMapPosition(location.coords);
+    // The compass can report before there is a position, although the types don't say so.
+    if (!Number.isFinite(location.coords.latitude)) return;
+    handleMapLocation(location.coords);
     if (!user.handleUpdate(location)) camera.stopFollowing();
   };
 

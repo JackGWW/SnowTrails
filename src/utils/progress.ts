@@ -6,6 +6,13 @@ import type { Walk } from './walk';
 
 /** GPS among trees and the drawn trail are each off by some metres. */
 export const ON_LINE_METERS = 40;
+/** Someone who is no further along than this may still be wandering about the start. */
+export const BEGUN_METERS = 100;
+/**
+ * Until then, a later part of the line may just pass by where they are, so they have to be this
+ * close to it to have joined it there.
+ */
+const JOIN_METERS = 20;
 /** Beyond this they have left the line, rather than being on it with poor GPS. */
 const OFF_LINE_METERS = 60;
 /** How far along the line to look for them first, since it can pass the same place twice. */
@@ -15,9 +22,8 @@ const LOOK_AHEAD_METERS = 250;
 const MIN_STEP_METERS = 12;
 const AGAINST_DEGREES = 110;
 /** After walking this far against the line, they have turned round. */
-const TURNED_ROUND_METERS = 40;
+export const TURNED_ROUND_METERS = 40;
 const AGAINST_PENALTY = 20;
-const MIN_TURNED_BACK_METERS = 60;
 
 /** Which way someone is moving, in the steps that GPS can tell apart. */
 export interface Movement {
@@ -46,6 +52,8 @@ export interface Progress {
   isOffLine: boolean;
   /** How far away the line is, in metres. */
   offset: number;
+  /** Where along the walk it is nearest, which is somewhere else if they left the line. */
+  nearest: number;
   movement: Movement;
   /** How far they have been walking against the line. */
   metersAgainst: number;
@@ -55,6 +63,7 @@ export const START: Progress = {
   distance: 0,
   isOffLine: false,
   offset: 0,
+  nearest: 0,
   movement: STANDING_STILL,
   metersAgainst: 0,
 };
@@ -91,10 +100,14 @@ export function advance(walk: Walk, previous: Progress, position: LatLng): Progr
     Math.abs(
       wrapAngle(bearingBetween(walk.points[index]!, walk.points[index + 1]!) - bearing)
     ) > AGAINST_DEGREES;
+  const hasBegun = previous.distance >= BEGUN_METERS;
+  const stepsFrom = ({ distance }: Nearest) => Math.abs(distance - previous.distance);
   const onLine = nearest
-    .filter(({ offset }) => offset <= ON_LINE_METERS)
+    .filter(
+      (way) =>
+        way.offset <= (hasBegun || stepsFrom(way) < BEGUN_METERS ? ON_LINE_METERS : JOIN_METERS)
+    )
     .map((candidate): Candidate => ({ ...candidate, isAgainst: isAgainst(candidate) }));
-  const stepsFrom = ({ distance }: Candidate) => Math.abs(distance - previous.distance);
   const penalty = (candidate: Candidate) => (candidate.isAgainst ? AGAINST_PENALTY : 0);
 
   const nearby = pickLowest(
@@ -110,7 +123,7 @@ export function advance(walk: Walk, previous: Progress, position: LatLng): Progr
   // They turned back early: carry on from where the line comes home past here, if it does. Someone
   // who is only wandering about the start hasn't gone anywhere to come back from.
   const homeward =
-    metersAgainst >= TURNED_ROUND_METERS && previous.distance > MIN_TURNED_BACK_METERS
+    metersAgainst >= TURNED_ROUND_METERS && hasBegun
       ? pickLowest(
           onLine.filter((way) => !way.isAgainst),
           (candidate) => candidate.offset + stepsFrom(candidate) * 0.01
@@ -127,15 +140,19 @@ export function advance(walk: Walk, previous: Progress, position: LatLng): Progr
     return {
       distance: found.distance,
       offset: found.offset,
+      nearest: found.distance,
       isOffLine: false,
       movement,
       metersAgainst: homeward ? 0 : metersAgainst,
     };
   }
-  const offset = Math.min(...nearest.map((candidate) => candidate.offset));
+  const { offset, distance } = nearest.reduce((best, candidate) =>
+    candidate.offset < best.offset ? candidate : best
+  );
   return {
     distance: previous.distance,
     offset,
+    nearest: distance,
     isOffLine: offset > OFF_LINE_METERS,
     movement,
     metersAgainst: 0,

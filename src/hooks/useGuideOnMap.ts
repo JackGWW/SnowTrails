@@ -8,6 +8,8 @@ import type { useMapCamera } from './useMapCamera';
 
 /** At its highest, when there is a gentler way as well. */
 const WAY_BACK_PANEL_HEIGHT = 220;
+/** What it says about getting to the trails first. */
+const OFF_TRAILS_HEIGHT = 56;
 
 interface Options {
   camera: ReturnType<typeof useMapCamera>;
@@ -55,7 +57,7 @@ export function useGuideOnMap({
   const showWayBack = (to?: Destination, isGentle?: boolean) => {
     const result = guide.goBack({ to, isGentle });
     if (result === 'off-trails') {
-      showToast('info', 'You’re not on the trails', 'Way back works once you are');
+      showToast('info', 'You’re far from the trails', 'Way back works within 1km of them');
       return;
     }
     if (result === 'there') {
@@ -66,7 +68,9 @@ export function useGuideOnMap({
     setIsWayBackOpen(true);
     const { line: added, position } = guide.getState();
     if (added && position) {
-      camera.showRoute([position, ...added.walk.points], { panelHeight: WAY_BACK_PANEL_HEIGHT });
+      camera.showRoute([position, ...added.walk.points], {
+        panelHeight: WAY_BACK_PANEL_HEIGHT + (added.isAway ? OFF_TRAILS_HEIGHT : 0),
+      });
     }
   };
 

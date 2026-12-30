@@ -77,7 +77,13 @@ export type TelemetryEvents = {
   };
   /** They went another way than the route that they were following. */
   route_left: { route_id: string };
-  way_back_shown: { destination: string; is_gentle: boolean; was_chosen: boolean };
+  way_back_shown: {
+    destination: string;
+    is_gentle: boolean;
+    was_chosen: boolean;
+    /** Whether it had to point them to the nearest trail first. */
+    is_off_trails: boolean;
+  };
   way_back_refused: { reason: 'off-trails' };
   following_stopped: { kind: 'route' | 'back'; percent_done: number };
   /** They dragged along a chart to see where on the map it is. Once for each time it is shown. */

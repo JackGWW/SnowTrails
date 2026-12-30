@@ -1,8 +1,16 @@
 import { getInstruction } from '../utils/instruction';
-import { getPlace, getSuggestedRoute, type SuggestedRoute } from '../utils/trailNetwork';
+import {
+  findSpot,
+  getPlace,
+  getSuggestedRoute,
+  routes,
+  type SuggestedRoute,
+} from '../utils/trailNetwork';
+import { getTurns } from '../utils/turns';
 import { getTrailCoordinates } from '../utils/trails';
-import { buildWalk, getPointAt, reverseSteps } from '../utils/walk';
+import { buildWalk, getBearingAt, getPointAt, reverseSteps } from '../utils/walk';
 import { formatWalkingTime } from '../utils/walkText';
+import { bearingBetween } from '../utils/geo';
 import type { Coordinate, LatLng } from '../types';
 import {
   getChosenWalk,
@@ -18,6 +26,18 @@ const onTrail = (id: string, fraction: number): LatLng => {
   return points[Math.floor((points.length - 1) * fraction)]!;
 };
 const AWAY = { latitude: 44.6, longitude: -80.3 };
+
+/** Somewhere in the area of the trails that is about that far from the nearest one. */
+function findOffTrails(meters: number): LatLng {
+  for (let i = 0; i < 1600; i++) {
+    const position = {
+      latitude: 44.5 + (i % 40) * 0.001,
+      longitude: -80.39 + Math.floor(i / 40) * 0.0015,
+    };
+    if (Math.abs(findSpot(position)!.offset - meters) < 20) return position;
+  }
+  throw new Error('No such place');
+}
 
 function createGuide({ start = null as LatLng | null, saved = null as string | null } = {}) {
   const storage = { value: saved };
@@ -42,7 +62,7 @@ function createGuide({ start = null as LatLng | null, saved = null as string | n
     track,
     offRoute,
     line,
-    instruction: () => getInstruction(line()),
+    instruction: () => getInstruction(line(), guide.getState()),
     /** Walks along the line that they are following, or along another walk. */
     walk(from: number, to: number, along = line().walk) {
       const step = Math.sign(to - from) * 10;
@@ -108,6 +128,55 @@ describe('way back', () => {
     expect(guide.getState().line).toBeNull();
   });
 
+  test('points to the nearest trail first when they are off the trails', () => {
+    const { guide, line, instruction, track } = createGuide();
+    const off = findOffTrails(300);
+    guide.handlePosition(off);
+    const { offset } = findSpot(off)!;
+    expect(guide.goBack()).toBe('shown');
+    expect(track).toHaveBeenCalledWith(
+      'way_back_shown',
+      expect.objectContaining({ is_off_trails: true })
+    );
+    expect(line().isAway).toBe(true);
+    const trail = getPointAt(line().walk, 0);
+    guide.setHeading((bearingBetween(off, trail) + 180) % 360);
+    expect(instruction()).toMatchObject({
+      words: 'The trail is behind you',
+      name: `${Math.round(offset / 10) * 10}m away`,
+    });
+
+    // Straight there.
+    for (let i = 1; i <= 30; i++) {
+      guide.handlePosition({
+        latitude: off.latitude + ((trail.latitude - off.latitude) * i) / 30,
+        longitude: off.longitude + ((trail.longitude - off.longitude) * i) / 30,
+      });
+    }
+    expect(line()).toMatchObject({ isAway: false, progress: { isOffLine: false } });
+    expect(instruction().words).not.toMatch(/ is /);
+  });
+
+  test('has not arrived while they are off the trails, even if it is close to there', () => {
+    const { guide, line, instruction } = createGuide();
+    const start = getPointAt(buildWalk(route('shortcut-loop').steps), 0);
+    // North-west of Alpine, where the nearest trail is the one that ends there.
+    const away = [...Array(36).keys()]
+      .map((i) => ({
+        latitude: start.latitude + (200 * Math.cos(i / 5.73)) / 111195,
+        longitude: start.longitude + (200 * Math.sin(i / 5.73)) / 79300,
+      }))
+      .find((position) => {
+        const { offset } = findSpot(position)!;
+        return offset > 150;
+      })!;
+    guide.handlePosition(away);
+    expect(guide.goBack()).toBe('shown');
+    guide.handlePosition({ ...away, latitude: away.latitude + 0.00001 });
+    expect(line().isAway).toBe(true);
+    expect(instruction().words).toMatch(/^The trail is/);
+  });
+
   test('starts again from where they are when they go another way', () => {
     const { guide, line, walk } = createGuide();
     guide.handlePosition(onTrail('ridge-run', 1));
@@ -126,8 +195,10 @@ describe('way back', () => {
     const way = buildWalk(route('river-route-and-back').steps);
     walk(0, 700, way);
     guide.goBack();
-    expect(line().startsBack).toBe(true);
-    expect(instruction()).toMatchObject({ icon: 'back', words: 'Turn round, back along' });
+    expect(instruction()).toMatchObject({ icon: 'back', words: 'Turn round and follow' });
+    // The compass knows that they have turned round before they have walked anywhere.
+    guide.setHeading(getBearingAt(line().walk, 0));
+    expect(instruction().words).not.toMatch(/Turn round/);
   });
 
   test('gives their route back if they only looked', () => {
@@ -156,7 +227,8 @@ describe('following a route', () => {
     guide.followRoute({ route: route('shortcut-loop'), isReversed: false });
     walk(0, 5);
     expect(instruction()).toEqual({
-      icon: 'straight',
+      icon: 'set-off',
+      pointer: null,
       words: 'Set off on',
       name: 'River path',
       distance: null,
@@ -171,12 +243,144 @@ describe('following a route', () => {
     expect(getMetersLeft(line())).toBeLessThan(25);
   });
 
+  describe('to someone who is not at its start yet', () => {
+    const choice = { route: route('northside-and-back'), isReversed: false };
+    const start = getPointAt(getChosenWalk(choice), 0);
+    /** Up the road from the start, near enough to it to set off on the route. */
+    const upTheRoad = { ...start, latitude: start.latitude - 80 / 111195 };
+    const toStart = bearingBetween(upTheRoad, start);
+
+    function startUpTheRoad() {
+      const setup = createGuide({ start: upTheRoad });
+      setup.guide.handlePosition(upTheRoad);
+      setup.guide.startRoute(choice);
+      return setup;
+    }
+
+    test.each([
+      ['ahead', 0, 0],
+      ['on your left', 90, -90],
+      ['on your right', -90, 90],
+      ['behind you', 170, -170],
+    ])('points to it when it is %s', (side, turned, pointer) => {
+      const { guide, instruction } = startUpTheRoad();
+      guide.setHeading((toStart + turned + 360) % 360);
+      expect(instruction()).toMatchObject({ words: `The start is ${side}`, name: '80m away' });
+      expect(instruction().pointer).toBeCloseTo(pointer);
+    });
+
+    test('does not point anywhere without knowing which way they face', () => {
+      const { instruction } = startUpTheRoad();
+      expect(instruction()).toMatchObject({ icon: 'away', pointer: null, words: 'The start is' });
+    });
+
+    test('tells them which way to set off once they are there', () => {
+      const { guide, line, instruction } = startUpTheRoad();
+      guide.handlePosition(start);
+      const along = getBearingAt(line().walk, 0);
+      guide.setHeading(along);
+      expect(instruction()).toMatchObject({ words: 'Set off on', name: 'South path', pointer: 0 });
+      guide.setHeading((along + 180) % 360);
+      expect(instruction()).toMatchObject({ icon: 'back', words: 'Turn round and follow' });
+    });
+  });
+
+  describe('at a junction', () => {
+    /** On the Shortcut Loop. Another trail is close beside its first turn, but not the second. */
+    function goToTurn(metersPast: number, number = 1) {
+      const setup = createGuide();
+      setup.guide.followRoute({ route: route('shortcut-loop'), isReversed: false });
+      const turn = setup.line().turns[number]!;
+      setup.guide.setHeading(0);
+      setup.walk(0, turn.distance + metersPast);
+      return { ...setup, turn };
+    }
+
+    test('points along the trail to take, whichever way they face', () => {
+      const { guide, instruction, turn } = goToTurn(-10);
+      expect(turn).toMatchObject({ words: 'Right onto', name: 'Northside Trail' });
+      guide.setHeading(turn.bearing!);
+      expect(instruction()).toMatchObject({
+        words: 'Take',
+        name: 'Northside Trail',
+        distance: '10m',
+      });
+      expect(instruction().pointer).toBeCloseTo(0);
+      guide.setHeading(turn.bearing! + 90);
+      expect(instruction().pointer).toBeCloseTo(-90);
+    });
+
+    test('still does when GPS has them just past it', () => {
+      const { instruction } = goToTurn(6);
+      expect(instruction()).toMatchObject({
+        words: 'Take',
+        name: 'Northside Trail',
+        distance: null,
+      });
+    });
+
+    test('says left or right from further away, or without a compass', () => {
+      expect(goToTurn(-60).instruction()).toMatchObject({ words: 'Right onto', pointer: null });
+      const { guide, instruction } = goToTurn(-10);
+      guide.setHeading(null);
+      expect(instruction()).toMatchObject({ words: 'Right onto', pointer: null });
+    });
+
+    test('does not point where a compass could mean another trail', () => {
+      expect(goToTurn(-10, 0).instruction()).toMatchObject({ words: 'Right onto', pointer: null });
+      const turns = routes.flatMap(({ steps }) => getTurns(buildWalk(steps)));
+      const pointed = turns.filter(({ bearing }) => bearing !== null);
+      expect(pointed.length).toBeGreaterThan(turns.length / 3);
+      expect(pointed.length).toBeLessThan(turns.length);
+      expect(turns.filter(({ icon }) => icon === 'back').every((t) => t.bearing === null)).toBe(true);
+    });
+  });
+
+  test('has not begun while they only pass near a later part of it', () => {
+    const { guide, line, instruction } = createGuide();
+    const follow = (id: string) => {
+      guide.followRoute({ route: route(id), isReversed: false });
+      return line().walk;
+    };
+    // Up the road from Alpine, where a switchback of Northside Trail comes within 40m.
+    const start = getPointAt(follow('northside-and-back'), 0);
+    for (let d = 30; d < 100; d += 5) {
+      guide.handlePosition({
+        latitude: start.latitude - (d * 0.5) / 111195,
+        longitude: start.longitude - (d * 0.866) / 79300,
+      });
+      expect(line().progress.distance).toBeLessThan(20);
+    }
+    expect(instruction().words).toMatch(/^The start is /);
+
+    // On the last stretch of a loop.
+    const loop = follow('shortcut-loop');
+    for (let d = 30; d < 100; d += 5) guide.handlePosition(getPointAt(loop, loop.length - d));
+    expect(line()).toMatchObject({ progress: { distance: 0 }, hasFinished: false });
+    expect(instruction().words).toMatch(/^The start is /);
+  });
+
+  test('tells them to turn round when they walk it the wrong way', () => {
+    const { guide, line, walk, instruction } = createGuide();
+    guide.followRoute({ route: route('enchanted-forest-loop'), isReversed: false });
+    walk(0, 1500);
+    // Only looking round.
+    guide.setHeading((getBearingAt(line().walk, 1500) + 180) % 360);
+    expect(instruction().words).not.toMatch(/Turn round/);
+    guide.setHeading(null);
+    walk(1500, 1400);
+    expect(instruction()).toMatchObject({ icon: 'back', words: 'Turn round and follow' });
+    walk(1400, 1450);
+    expect(instruction().words).not.toMatch(/Turn round/);
+  });
+
   test('says how far away the route is when they leave it', () => {
     const { guide, walk, instruction } = createGuide();
     guide.followRoute({ route: route('across-craigleith-and-back'), isReversed: false });
     walk(0, 400);
     guide.handlePosition(AWAY);
-    expect(instruction()).toMatchObject({ icon: 'off-line', words: 'The route is' });
+    expect(instruction()).toMatchObject({ icon: 'away' });
+    expect(instruction().words).toMatch(/^The route is /);
     expect(instruction().name).toMatch(/km away$/);
   });
 

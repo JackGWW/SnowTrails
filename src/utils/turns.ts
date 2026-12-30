@@ -5,6 +5,8 @@ import { getPointAt, type Walk, type WalkPart } from './walk';
 
 /** How far before and after a junction to look at which way the trail goes. */
 const REACH_METERS = 28;
+/** A phone's compass can't tell trails apart that are any closer together than this. */
+const MIN_APART_DEGREES = 60;
 
 export type TurnIcon =
   | 'left'
@@ -23,6 +25,10 @@ export interface Turn {
   /** Followed by the name of the trail, such as "Left onto". */
   words: string;
   name: string;
+  /** Whether it is about staying on the trail that they are on. */
+  isSameTrail: boolean;
+  /** Compass bearing to go on in, or null if a compass could point them along another trail. */
+  bearing: number | null;
 }
 
 /** From -180 to 180. */
@@ -44,7 +50,14 @@ function getTurn(walk: Walk, from: WalkPart, to: WalkPart): Turn | null {
   const name = getWalkingName(to.trailId);
   const distance = to.start;
   if (from.stretch === to.stretch && from.direction !== to.direction) {
-    return { distance, icon: 'back', words: 'Turn round, back along', name };
+    return {
+      distance,
+      icon: 'back',
+      words: 'Turn round, back along',
+      name,
+      isSameTrail: true,
+      bearing: null,
+    };
   }
 
   const junction = getPointAt(walk, distance);
@@ -65,6 +78,10 @@ function getTurn(walk: Walk, from: WalkPart, to: WalkPart): Turn | null {
   );
 
   const isSameTrail = name === getWalkingName(from.trailId);
+  const isClear = [...others, angleTo(cameFrom)].every(
+    (other) => Math.abs(wrapAngle(other - angle)) >= MIN_APART_DEGREES
+  );
+  const turn = { distance, name, isSameTrail, bearing: isClear ? arrival + angle : null };
   if (isSameTrail) {
     // The trail just carries on, unless another one looks more like it does.
     const isBend = others.length > 0 && size >= 35;
@@ -81,24 +98,22 @@ function getTurn(walk: Walk, from: WalkPart, to: WalkPart): Turn | null {
   const side = angle > 0 ? 'right' : 'left';
   if (size < 28) {
     if (isSameTrail) return null;
-    return { distance, icon: 'straight', words: 'Straight on to', name };
+    return { ...turn, icon: 'straight', words: 'Straight on to' };
   }
   if (size < 45) return keep(side);
   const label = side === 'left' ? 'Left' : 'Right';
   const isSharp = size > 135;
   return {
-    distance,
+    ...turn,
     icon: isSharp ? `sharp-${side}` : side,
     words: `${isSharp ? `Sharp ${side}` : label}${isSameTrail ? ', still on' : ' onto'}`,
-    name,
   };
 
   function keep(way: 'left' | 'right'): Turn {
     return {
-      distance,
+      ...turn,
       icon: `keep-${way}`,
       words: `Keep ${way}${isSameTrail ? ' on' : ' onto'}`,
-      name,
     };
   }
 }

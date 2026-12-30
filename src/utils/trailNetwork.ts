@@ -151,8 +151,11 @@ const circles = connected.map((stretch) => {
   };
 });
 
-/** Where on the trails a position is, or null if none is near enough. */
-export function findSpot(position: LatLng, maxOffset = Infinity): Spot | null {
+/** The nearest place on the trails and how far off it is, or null if none is near enough. */
+export function findSpot(
+  position: LatLng,
+  maxOffset = Infinity
+): (Spot & { offset: number }) | null {
   let best: (Spot & { offset: number }) | null = null;
   const byDistance = circles
     .map((circle) => ({
@@ -169,7 +172,7 @@ export function findSpot(position: LatLng, maxOffset = Infinity): Spot | null {
       best = { stretch, along: a.distance + (b.distance - a.distance) * fraction, offset };
     }
   }
-  return best && { stretch: best.stretch, along: best.along };
+  return best;
 }
 
 export function getSpotAt(junction: number): Spot {

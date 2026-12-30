@@ -1,11 +1,18 @@
+import { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@react-native-vector-icons/ionicons/static';
-import Animated, { FadeInUp } from 'react-native-reanimated';
+import Animated, {
+  FadeInUp,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
+import { useGuide } from '../../hooks/useGuide';
 import type { Line } from '../../services/RouteGuide';
 import { colors, fonts, SCREEN_MARGIN, shadows } from '../../theme';
-import { getInstruction } from '../../utils/instruction';
-import type { TurnIcon } from '../../utils/turns';
+import { getInstruction, type Instruction } from '../../utils/instruction';
+import { wrapAngle, type TurnIcon } from '../../utils/turns';
 
 /** In a square of 40. The walker comes from the bottom. */
 const ARROWS: Record<TurnIcon, string> = {
@@ -19,6 +26,8 @@ const ARROWS: Record<TurnIcon, string> = {
   back: 'M12 36V16A8 8 0 0 1 28 16V32M20 24L28 33L36 24',
 };
 const ICON_SIZE = 38;
+/** About as often as the compass reports, so that the arrow turns smoothly. */
+const POINTER_MS = 150;
 /** Room for it above whatever else is at the top of the map. */
 export const TURN_BANNER_SPACE = 80;
 
@@ -28,9 +37,53 @@ interface Props {
   topOffset: number;
 }
 
+function Arrow({ icon }: { icon: TurnIcon }) {
+  return (
+    <Svg width={ICON_SIZE} height={ICON_SIZE} viewBox="0 0 40 40">
+      <Path
+        d={ARROWS[icon]}
+        fill="none"
+        stroke={colors.ink}
+        strokeWidth={5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+/** Keeps pointing at the same place while they turn. */
+function Pointer({ degrees }: { degrees: number }) {
+  const rotation = useSharedValue(degrees);
+  useEffect(() => {
+    const current = rotation.get();
+    // The short way round.
+    rotation.set(
+      withTiming(current + wrapAngle(degrees - current), { duration: POINTER_MS })
+    );
+  }, [degrees, rotation]);
+  const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${rotation.get()}deg` }] }));
+  return (
+    <Animated.View style={style}>
+      <Arrow icon="straight" />
+    </Animated.View>
+  );
+}
+
+function InstructionIcon({ icon, pointer }: Pick<Instruction, 'icon' | 'pointer'>) {
+  if (pointer !== null) return <Pointer degrees={pointer} />;
+  if (icon === 'set-off' || icon === 'away') {
+    const name = icon === 'away' ? 'location-outline' : 'walk-outline';
+    return <Ionicons name={name} size={ICON_SIZE} color={colors.ink} />;
+  }
+  return <Arrow icon={icon} />;
+}
+
 /** What to do next on the route or the way back that they are following. */
 export default function TurnBanner({ line, onStop, topOffset }: Props) {
-  const { icon, words, name, distance } = getInstruction(line);
+  const position = useGuide((state) => state.position);
+  const heading = useGuide((state) => state.heading);
+  const { icon, pointer, words, name, distance } = getInstruction(line, { position, heading });
 
   return (
     <Animated.View
@@ -38,20 +91,7 @@ export default function TurnBanner({ line, onStop, topOffset }: Props) {
       entering={FadeInUp.duration(220)}
     >
       <View style={styles.instruction} accessible accessibilityLiveRegion="polite">
-        {icon === 'off-line' ? (
-          <Ionicons name="alert-circle-outline" size={ICON_SIZE} color={colors.ink} />
-        ) : (
-          <Svg width={ICON_SIZE} height={ICON_SIZE} viewBox="0 0 40 40">
-            <Path
-              d={ARROWS[icon]}
-              fill="none"
-              stroke={colors.ink}
-              strokeWidth={5}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </Svg>
-        )}
+        <InstructionIcon icon={icon} pointer={pointer} />
         <View style={styles.text}>
           <Text style={styles.words} numberOfLines={1} maxFontSizeMultiplier={1.3}>
             {words}

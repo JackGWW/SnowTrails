@@ -148,6 +148,9 @@ export const getPointAt = (walk: Walk, distance: number): LatLng =>
 export const getHeightAt = (walk: Walk, distance: number): number =>
   interpolateBetween(walk.heights, distance, mixHeights).height;
 
+export const getPartAt = ({ parts }: Walk, distance: number): WalkPart =>
+  parts.find(({ end }) => end > distance) ?? parts.at(-1)!;
+
 /** The line between two distances along a walk. */
 export const getLine = (walk: Walk, start = 0, end = walk.length): LatLng[] =>
   cut(walk.points, start, end, mixPoints);
