@@ -3,6 +3,9 @@
 They are picked and written about by hand, as the trails to follow in order. Only what can be
 measured is worked out here. `places` are where routes start and where "Way back" goes. `paths`
 are ways that people walk but Trails.gpx doesn't have: The Link stops short of the clubhouse.
+
+A description is a line or two of fun, like the ones on the trail cards, and not a summary: the
+sheet already shows the climb, the time and the trails. They don't give warnings either.
 """
 
 import json

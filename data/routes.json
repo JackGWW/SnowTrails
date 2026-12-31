@@ -42,14 +42,14 @@
       "id": "shortcut-loop",
       "name": "Shortcut Loop",
       "place": "alpine",
-      "description": "The quickest loop from the clubhouse, for squeezing in before lunch. The one sharp climb is short, and Northside Trail brings you home gently.",
+      "description": "Up, round and back in time for lunch.",
       "trails": ["to-river", "shortcut", "northside-trail", "to-south"]
     },
     {
       "id": "bit-of-river-route",
       "name": "A Bit of River Route",
       "place": "alpine",
-      "description": "The one to bring a first-timer on. The stream keeps you company, and you can turn round whenever you've had enough.",
+      "description": "A good first time out. Turn back whenever the hot chocolate calls.",
       "trails": ["to-river", "river-route"],
       "turnBackAt": [44.51906, -80.35778]
     },
@@ -57,7 +57,7 @@
       "id": "northside-and-back",
       "name": "Northside and Back",
       "place": "alpine",
-      "description": "A good first climb, with no steep parts and one main trail to follow. It crosses ski runs, where skiers have the right of way.",
+      "description": "Never steep, just steady.",
       "trails": ["to-south", "northside-trail"],
       "turnBackAt": [44.52434, -80.35979]
     },
@@ -65,7 +65,7 @@
       "id": "river-route-and-back",
       "name": "River Route and Back",
       "place": "alpine",
-      "description": "The quiet way up, away from the lifts. Most people who stop for a breather do it near the top, where Downward Dog turns off.",
+      "description": "Follow the stream up. Follow the stream down. That's it.",
       "trails": ["to-river", "river-route"],
       "turnBackAt": [44.51501, -80.3605]
     },
@@ -73,91 +73,91 @@
       "id": "express-up-switchback-down",
       "name": "Express Up, Switchback Down",
       "place": "alpine",
-      "description": "All the hard work comes first. Then The Switchback winds you back down through the trees, right beside the ski runs.",
+      "description": "Get the hard part over with, then wind your way down.",
       "trails": ["the-link", "alpine-express", "top-traverse", "the-switchback", "ski-across", "the-link"]
     },
     {
       "id": "blue-bird-loop",
       "name": "Blue Bird Loop",
       "place": "alpine",
-      "description": "One of the most popular hikes from Alpine. You get a proper climb and a quiet wander at the top, with nothing steep.",
+      "description": "An Alpine favourite. It's a proper climb, but nothing steep.",
       "trails": ["to-south", "northside-trail", "blue-bird", "lost-loop", "northside-trail", "to-south"]
     },
     {
       "id": "glades-gentle-way",
       "name": "The Glades, the Gentle Way",
       "place": "alpine",
-      "description": "The Glades are usually the reward for climbing Sweet Steeps. This way you get them without earning them.",
+      "description": "The Glades without the slog up Sweet Steeps. We won't tell.",
       "trails": ["to-south", "northside-trail", "blue-bird", "the-spur", "the-glades", "lost-loop", "northside-trail", "to-south"]
     },
     {
       "id": "northside-up-over-the-hill-down",
       "name": "Northside Up, Over The Hill Down",
       "place": "alpine",
-      "description": "Almost everyone who hikes Over The Hill saves it for the way down. Once you see how steep it is, you'll know why.",
+      "description": "Over The Hill is very steep. At least you're going down it.",
       "trails": ["to-south", "northside-trail", "blue-bird", "lost-loop", "crossover", "over-the-hill", "river-route", "to-river"]
     },
     {
       "id": "ridge-run-and-crossover",
       "name": "Ridge Run and Crossover",
       "place": "alpine",
-      "description": "The push off River Route is the only hard part. After that you cross the middle of the hill, well away from the lifts.",
+      "description": "One hard push, then a quiet wander across the hill.",
       "trails": ["to-river", "river-route", "ridge-run", "crossover", "lost-loop", "northside-trail", "to-south"]
     },
     {
       "id": "enchanted-forest-loop",
       "name": "Enchanted Forest Loop",
       "place": "alpine",
-      "description": "A favourite, and it's easy to see why: up one side of the ski hill, through the woods at the top, and home beside the stream. Leave the cross-country tracks up there to the skiers.",
+      "description": "Up the hill, through the woods and home by the stream.",
       "trails": ["the-link", "ski-across", "the-switchback", "enchanted-forest", "bruce-trail", "river-route", "to-river"]
     },
     {
       "id": "lookout-bench-loop",
       "name": "The Lookout Bench",
       "place": "alpine",
-      "description": "The trail map marks one bench, and this is how you get to it. Try to come down Humpty Dumpty in one piece, then follow Deer Run home.",
+      "description": "A long walk to sit on a bench. Worth it.",
       "trails": ["to-river", "river-route", "bruce-trail", "deer-run", "downward-dog", "river-route", "to-river"]
     },
     {
       "id": "sweet-steeps-loop",
       "name": "Sweet Steeps to Bliss Point",
       "place": "alpine",
-      "description": "The steepest finish on the map, with Bliss Point waiting at the top. You'll have earned the easy walk through The Glades.",
+      "description": "The steep comes first. The bliss comes after.",
       "trails": ["to-south", "sweet-steeps", "the-glades", "lost-loop", "northside-trail", "to-south"]
     },
     {
       "id": "downward-dog-and-bluff",
       "name": "Downward Dog and the Bluff",
       "place": "alpine",
-      "description": "The last bit up to the bluff is brutal, and you may be in the pose by the top. Then it's flat along the edge. Stay well back from it, because snow can hide where it is.",
+      "description": "Brutal up to the bluff, then flat along the top. You'll have earned it.",
       "trails": ["to-river", "river-route", "downward-dog", "bruce-trail", "connector", "crossover", "lost-loop", "northside-trail", "to-south"]
     },
     {
       "id": "r2r-and-lost-loop",
       "name": "R2R and Lost Loop",
       "place": "alpine",
-      "description": "The direct way from the river to the bluff, and it makes you work at both ends. Lost Loop is the long, easy way home.",
+      "description": "Hard work up to the bluff, then Lost Loop takes its time getting you home.",
       "trails": ["to-river", "river-route", "r2r", "bruce-trail", "lost-loop", "northside-trail", "to-south"]
     },
     {
       "id": "whole-bluff",
       "name": "The Whole Bluff",
       "place": "alpine",
-      "description": "Nearly 3km along the edge, past the lookout bench, Humpty Dumpty and Big Rock. Pack lunch, because nobody sells it up here.",
+      "description": "Nearly 3km of bluff, and nobody sells lunch up there. Pack some.",
       "trails": ["to-river", "river-route", "bruce-trail", "lost-loop", "northside-trail", "to-south"]
     },
     {
       "id": "loree-forest-long-way",
       "name": "Loree Forest, the Long Way",
       "place": "alpine",
-      "description": "The biggest day out from Alpine. At the far end, a wooden platform above Georgian Peaks looks out over Georgian Bay. It's dark by five in December, so start early.",
+      "description": "The big one from Alpine. Cancel your afternoon plans.",
       "trails": ["to-river", "river-route", "ridge-run", "bruce-trail", "bruce-trail-loop", "loree-forest", "lost-loop", "northside-trail", "to-south"]
     },
     {
       "id": "across-craigleith-and-back",
       "name": "Across Craigleith and Back",
       "place": "craigleith",
-      "description": "As flat as it gets, so it's good for trying out snowshoes. You're crossing the bottom of the ski hill, where skiers have the right of way.",
+      "description": "Short, flat and good for wobbly first steps.",
       "trails": ["across-craigleith"],
       "turnBackAt": [44.51496, -80.33133]
     },
@@ -165,7 +165,7 @@
       "id": "switchback-and-back",
       "name": "The Switchback and Back",
       "place": "craigleith",
-      "description": "The easiest real climb from Craigleith. The club hosted the Canadian Snowshoe Championships in 2017, so you're in good company.",
+      "description": "Craigleith's easiest climb. All that winding keeps you from getting winded.",
       "trails": ["to-craigleith-north-lodge", "the-switchback"],
       "turnBackAt": [44.51442, -80.35233]
     },
@@ -173,35 +173,35 @@
       "id": "backstairs-and-switchback",
       "name": "Backstairs Up, Switchback Down",
       "place": "craigleith",
-      "description": "Climb the staircase while you're fresh, stroll along the top, and let The Switchback wind you back down.",
+      "description": "Take the stairs up and the scenic way down.",
       "trails": ["to-craigleith-north-lodge", "backstairs", "top-traverse", "the-switchback", "to-craigleith-north-lodge"]
     },
     {
       "id": "switchback-and-lovers-loop",
       "name": "Switchback Up, Lover's Loop Down",
       "place": "craigleith",
-      "description": "Lover's Loop isn't a loop at all by itself. The Switchback makes it one, and it's the gentler of the two to climb.",
+      "description": "Lover's Loop isn't a loop on its own. It takes two.",
       "trails": ["to-craigleith-north-lodge", "the-switchback", "top-traverse", "lover-s-loop", "to-craigleith-north-lodge"]
     },
     {
       "id": "south-ascent-loop",
       "name": "South Ascent Loop",
       "place": "craigleith",
-      "description": "The biggest climb on the map, and you do it first. Catch your breath halfway up, because the steepest part comes next.",
+      "description": "The biggest climb first, the bragging after.",
       "trails": ["across-craigleith", "south-ascent", "top-traverse", "backstairs", "to-craigleith-north-lodge"]
     },
     {
       "id": "forest-from-craigleith",
       "name": "Enchanted Forest from Craigleith",
       "place": "craigleith",
-      "description": "The Switchback does the climbing, and then it's flat all the way round the woods. Cross-country skiers use them too, so keep off their tracks.",
+      "description": "One climb, then a flat wander in the woods.",
       "trails": ["to-craigleith-north-lodge", "the-switchback", "enchanted-forest", "bruce-trail", "farm-road", "top-traverse", "the-switchback", "to-craigleith-north-lodge"]
     },
     {
       "id": "blue-trail-easy-bit",
       "name": "Blue Trail, the Easy Bit",
       "place": "georgian-peaks",
-      "description": "The one gentle walk at Georgian Peaks. It turns round where Blue, Green and Red meet, before any of them gets serious.",
+      "description": "Turns round just before things get serious.",
       "trails": ["to-trailhead", "blue-trail"],
       "turnBackAt": [44.5303, -80.38915]
     },
@@ -209,7 +209,7 @@
       "id": "orange-and-back",
       "name": "Orange Trail and Back",
       "place": "georgian-peaks",
-      "description": "Recorded more than any other hike at Georgian Peaks. It's steep both ways, but the wooden platform at the top looks out over Georgian Bay.",
+      "description": "Steep up, steep down, and Georgian Bay in the middle.",
       "trails": ["to-trailhead", "orange-trail"],
       "turnBackAt": [44.52504, -80.38004]
     },
@@ -217,35 +217,35 @@
       "id": "yellow-over-the-top",
       "name": "Yellow Up, Orange Down",
       "place": "georgian-peaks",
-      "description": "The most climbing you can fit into an hour and a half. Catch your breath on the platform above the ski hill before you start down.",
+      "description": "More climbing than any other route. There's a platform at the top for recovering.",
       "trails": ["to-trailhead", "yellow-trail", "bruce-trail-loop", "orange-trail", "to-trailhead"]
     },
     {
       "id": "pink-up-orange-down",
       "name": "Pink Up, Orange Down",
       "place": "georgian-peaks",
-      "description": "Pink is the steepest trail of them all, so this goes up it, not down. Light Blue Trail gives your legs a rest before Orange.",
+      "description": "Up the steepest trail of them all, because going down it is worse.",
       "trails": ["to-trailhead", "orange-trail", "pink-trail", "light-blue-trail", "orange-trail", "to-trailhead"]
     },
     {
       "id": "four-colours",
       "name": "Four Colours",
       "place": "georgian-peaks",
-      "description": "Blue, Red, Green and Orange in one go. It's longer than going straight up Orange, but Red is a much kinder way to the top.",
+      "description": "Blue, Red, Green and Orange in one go. Yellow will get over it.",
       "trails": ["to-trailhead", "blue-trail", "red-trail", "green-trail", "orange-trail", "to-trailhead"]
     },
     {
       "id": "loree-from-georgian-peaks",
       "name": "Loree Forest from Georgian Peaks",
       "place": "georgian-peaks",
-      "description": "It's flat and quiet once you're up. The forest is dedicated to Len Gertler, whose 1968 report helped protect the Niagara Escarpment.",
+      "description": "A long climb to a quiet forest. Save some legs for Orange on the way down.",
       "trails": ["to-trailhead", "blue-trail", "bruce-trail-loop", "loree-forest", "bruce-trail", "bruce-trail-loop", "orange-trail", "to-trailhead"]
     },
     {
       "id": "blue-from-dorothy-drive",
       "name": "Easy Blue from Dorothy Drive",
       "place": "dorothy-drive",
-      "description": "A short hill to warm up, then an easy walk across to the Georgian Peaks side. Everything else from here is steep.",
+      "description": "One short hill, then easy going. No other route from here can say that.",
       "trails": ["to-red-trail", "blue-trail"],
       "turnBackAt": [44.53226, -80.38187]
     },
@@ -253,28 +253,28 @@
       "id": "green-lookout-red",
       "name": "Green Up, Red Down",
       "place": "dorothy-drive",
-      "description": "Green is the tougher of the two, so it goes first. You leave it partway for Loree Lookout Loop, a small detour that plenty of people make.",
+      "description": "Green first, while your legs still work. Red is kinder on the way down.",
       "trails": ["to-red-trail", "green-trail", "loree-lookout-loop", "yellow-trail", "red-trail", "to-red-trail"]
     },
     {
       "id": "blue-up-red-down",
       "name": "Blue Up, Red Down",
       "place": "dorothy-drive",
-      "description": "The long way to the top, with an easy stretch along the ridge to recover. Red Trail is the gentlest way back down.",
+      "description": "The long way up, with a ridge at the top to recover on.",
       "trails": ["to-red-trail", "blue-trail", "bruce-trail-loop", "yellow-trail", "red-trail", "to-red-trail"]
     },
     {
       "id": "loree-forest-loop",
       "name": "Loree Forest Loop",
       "place": "sideroad-21",
-      "description": "The classic walk up here. You start at the top, so there's hardly any climbing, and a wooden platform along the way looks out over Georgian Bay. There isn't much parking by the road, so come early on weekends.",
+      "description": "Your car does the climbing. You get the forest.",
       "trails": ["to-bruce-trail", "bruce-trail-loop", "bruce-trail", "loree-forest", "to-bruce-trail"]
     },
     {
       "id": "loree-bluff-loop",
       "name": "Loree Bluff Loop",
       "place": "sideroad-21",
-      "description": "The other half of Loree Forest: out along the edge of the bluff and back through the trees. Stay well back from the edge, because snow can hide where it is.",
+      "description": "Out along the bluff, back through the trees, hardly a hill in sight.",
       "trails": ["to-bruce-trail", "bruce-trail", "loree-forest", "to-bruce-trail"]
     }
   ]
