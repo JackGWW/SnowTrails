@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Text } from 'react-native';
 import { RouteGuide } from '../../services/RouteGuide';
+import { STANDING_STILL, startAt } from '../../utils/progress';
 import { getSuggestedRoute } from '../../utils/trailNetwork';
 import FollowingFigures from './FollowingFigures';
 
@@ -22,7 +23,10 @@ const getLine = () => {
     storage: { get: () => null, set: () => {} },
     offRoute: { notify: () => {}, clear: () => {} },
   });
-  guide.followRoute({ route: getSuggestedRoute('enchanted-forest-loop')!, isReversed: false }, 2000);
+  guide.followRoute(
+    { route: getSuggestedRoute('enchanted-forest-loop')!, isReversed: false },
+    startAt(2000, STANDING_STILL)
+  );
   return guide.getState().line!;
 };
 

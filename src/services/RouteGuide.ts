@@ -7,6 +7,7 @@ import {
   ON_LINE_METERS,
   STANDING_STILL,
   START,
+  startAt,
   type Movement,
   type Progress,
 } from '../utils/progress';
@@ -65,7 +66,7 @@ interface Option {
 }
 
 /** A way to walk, and how far along it they are. */
-interface Leg {
+export interface Leg {
   walk: Walk;
   turns: Turn[];
   progress: Progress;
@@ -102,6 +103,16 @@ export type Line = Leg &
 
 type RouteLine = Extract<Line, { kind: 'route' }>;
 
+/**
+ * Whether they set off away from a way that started where they were. They are on another trail by
+ * now, so it has to start from there.
+ */
+function hasWalkedAway({ nearest, offset }: Progress, position: LatLng): boolean {
+  if (nearest > NEARER_METERS || offset < NEARER_METERS) return false;
+  const spot = findSpot(position, NEAR_TRAIL_METERS);
+  return spot !== null && spot.offset < offset - NEARER_METERS;
+}
+
 /** How someone would set off on a route from where they are. */
 export type RouteStart =
   | { from: 'start' }
@@ -117,15 +128,29 @@ export interface GuideState {
   shown: RouteChoice | null;
   /** The route or the way back that they are following. */
   line: Line | null;
-  position: LatLng | null;
-  /** Compass bearing that the phone points in. Null without a compass. */
-  heading: number | null;
+  position: Position | null;
+  /** Null without a compass, or while there is no telling from it. */
+  heading: Heading | null;
+}
+
+/** Where they are, and within how many metres of that, if the phone says. */
+export type Position = LatLng & { accuracy?: number | null };
+
+/** Which way the phone points, according to its compass. */
+export interface Heading {
+  /** Degrees clockwise from true north. */
+  bearing: number;
+  /** Good enough to tell ahead from behind, but not one trail from another. */
+  isRough: boolean;
 }
 
 interface SavedRoute {
   id: string;
   isReversed: boolean;
   distance: number;
+  /** Older versions of the app didn't save these. */
+  joinedAt?: number;
+  reached?: number;
   hasFinished: boolean;
   /** Whether they were still on the way to its start. */
   isComing: boolean;
@@ -154,8 +179,8 @@ export function getRouteStart(choice: RouteChoice, position: LatLng | null): Rou
   if (!spot) return null;
 
   const { nearest, offset } = advance(walk, START, position);
-  // Later on there would be too little left of it.
-  if (offset <= ON_LINE_METERS && nearest < walk.length / 2) {
+  // Not on its way home: there would be too little left of it.
+  if (offset <= ON_LINE_METERS) {
     return { from: 'here', distance: nearest };
   }
   const start = getSpotAt(getPlace(choice.route.placeId).junction);
@@ -222,7 +247,7 @@ export class RouteGuide {
   /** Follows a route from where they are, or shows them the way to its start first. */
   startRoute(choice: RouteChoice) {
     const start = getRouteStart(choice, this.state.position) ?? { from: 'start' };
-    this.followRoute(choice, start.from === 'here' ? start.distance : 0, {
+    this.followRoute(choice, startAt(start.from === 'here' ? start.distance : 0, this.movement), {
       wayToStart: start.from === 'elsewhere' ? start.way : undefined,
     });
     this.deps.track('route_started', {
@@ -243,7 +268,7 @@ export class RouteGuide {
 
   followRoute(
     choice: RouteChoice,
-    distance = 0,
+    progress = startAt(0, this.movement),
     {
       wayToStart,
       hasFinished = false,
@@ -258,7 +283,7 @@ export class RouteGuide {
         ...leg,
         kind: 'route',
         choice,
-        progress: { ...leg.progress, distance },
+        progress,
         approach: wayToStart ? this.createApproach(wayToStart, 'start') : null,
         hasFinished,
       },
@@ -285,11 +310,17 @@ export class RouteGuide {
     if (this.state.line) return;
     const saved = this.deps.storage.get();
     if (!saved) return;
-    const { id, isReversed, distance, hasFinished, isComing } = JSON.parse(
+    const { id, isReversed, distance, joinedAt, reached, hasFinished, isComing } = JSON.parse(
       saved
     ) as SavedRoute;
     const route = getSuggestedRoute(id);
-    if (route) this.followRoute({ route, isReversed }, distance, { hasFinished, isComing });
+    if (!route) return;
+    const progress = {
+      ...startAt(distance, this.movement),
+      joinedAt: joinedAt ?? 0,
+      reached: reached ?? distance,
+    };
+    this.followRoute({ route, isReversed }, progress, { hasFinished, isComing });
   }
 
   /** The nearest place on the trails, or null if they are nowhere near them. */
@@ -389,18 +420,19 @@ export class RouteGuide {
     this.setLine(null);
   }
 
-  /** Only the map has this, so it stays as it was while the app isn't on screen. */
-  setHeading(heading: number | null) {
+  /** Null while the app isn't on screen, because nobody looks at the arrow then. */
+  setHeading(heading: Heading | null) {
     const { heading: previous } = this.state;
     const isSame =
       heading === null || previous === null
         ? heading === previous
-        : Math.abs(wrapAngle(heading - previous)) < MIN_HEADING_CHANGE;
+        : heading.isRough === previous.isRough &&
+          Math.abs(wrapAngle(heading.bearing - previous.bearing)) < MIN_HEADING_CHANGE;
     if (!isSame) this.setState({ heading });
   }
 
   /** `fix` is given while recording, which is when they are told if they leave the route. */
-  handlePosition(position: LatLng, fix?: Coordinate) {
+  handlePosition(position: Position, fix?: Coordinate) {
     const { line } = this.state;
     this.movement = move(this.movement, position);
     if (!line) {
@@ -416,7 +448,8 @@ export class RouteGuide {
       return;
     }
     const progress = advance(line.walk, line.progress, position);
-    if (progress.isOffLine && !hasArrived(line)) {
+    const isElsewhere = progress.isOffLine || hasWalkedAway(progress, position);
+    if (isElsewhere && !hasArrived(line)) {
       // They went another way, so show them the way back from there.
       const spot = findSpot(position, POINT_TO_TRAIL_METERS);
       const isNearer = spot !== null && spot.offset < progress.offset - NEARER_METERS;
@@ -437,7 +470,7 @@ export class RouteGuide {
     }
     // They got onto the route by another way.
     const distance = start.from === 'here' ? start.distance : 0;
-    return { ...line, progress: { ...START, distance, movement: this.movement }, approach: null };
+    return { ...line, progress: startAt(distance, this.movement), approach: null };
   }
 
   private advanceRoute(line: RouteLine, position: LatLng): RouteLine {
@@ -450,34 +483,33 @@ export class RouteGuide {
       ...line.approach,
       progress: advance(line.approach.walk, line.approach.progress, position),
     };
-    const isOnApproach = approach !== null && !approach.progress.isOffLine;
+    const isOnApproach =
+      approach !== null &&
+      !approach.progress.isOffLine &&
+      !hasWalkedAway(approach.progress, position);
     if (approach?.to === 'start') {
       // The way there can go along the route itself, so only the start counts.
       if (hasArrived(approach)) {
-        return { ...line, progress: { ...START, movement: this.movement }, approach: null };
+        return { ...line, progress: startAt(0, this.movement), approach: null };
       }
       if (isOnApproach) return { ...line, approach };
       return this.findStart(line, position) ?? { ...line, approach };
     }
 
-    const progress = this.advanceAlong(line, position);
+    const progress = advance(line.walk, line.progress, position);
     const hasFinished = line.hasFinished || hasArrived({ ...line, progress });
     if (progress.offset <= ON_LINE_METERS || hasArrived(line)) {
       return { ...line, progress, approach: null, hasFinished };
     }
     if (isOnApproach || !progress.isOffLine) return { ...line, progress, approach };
+    // Close to the start, it is enough to point to it.
+    const isNearStart = distanceBetween(getPointAt(line.walk, 0), position) < AT_START_METERS;
+    if (progress.distance < BEGUN_METERS && isNearStart) return { ...line, progress, approach: null };
     const spot = findSpot(position, NEAR_TRAIL_METERS);
     const way = spot && findRejoin(spot, line.walk, progress.distance);
     // Without one, they are already at the nearest place to the route that is on a trail.
     const isWorthIt = way !== null && way.length > ARRIVED_METERS;
     return { ...line, progress, approach: isWorthIt ? this.createApproach(way, 'route') : null };
-  }
-
-  /** A loop comes home to where it starts, so someone there is setting off and not finishing. */
-  private advanceAlong({ walk, progress: previous }: RouteLine, position: LatLng): Progress {
-    const progress = advance(walk, previous, position);
-    const isTooSoon = previous.distance < BEGUN_METERS && progress.distance > walk.length / 2;
-    return isTooSoon ? { ...progress, distance: previous.distance } : progress;
   }
 
   /** Tells them when they have left the route, or are back on it. */
@@ -486,7 +518,8 @@ export class RouteGuide {
     fix: Coordinate
   ) {
     if (approach?.to === 'start' || hasFinished) return;
-    const news = this.offRouteWatch.add(fix, progress.offset);
+    // On its way home they are going the wrong way, but they haven't left it.
+    const news = this.offRouteWatch.add(fix, progress.offsetFromAny);
     if (news === 'back') this.deps.offRoute.clear();
     if (news !== 'left' || walk.length - progress.distance < NEARLY_DONE_METERS) return;
     this.deps.offRoute.notify();
@@ -509,6 +542,8 @@ export class RouteGuide {
             id: line.choice.route.id,
             isReversed: line.choice.isReversed,
             distance: this.savedDistance,
+            joinedAt: line.progress.joinedAt,
+            reached: line.progress.reached,
             hasFinished: line.hasFinished,
             isComing: this.wasComing || line.approach?.to === 'start',
           }

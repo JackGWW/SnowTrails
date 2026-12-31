@@ -3,6 +3,7 @@ import { advance, START, type Progress } from './progress';
 import {
   findSpot,
   getEnd,
+  getExits,
   getPlace,
   getSpotAt,
   getStart,
@@ -13,7 +14,7 @@ import {
   type Step,
 } from './trailNetwork';
 import { getTrailCoordinates } from './trails';
-import { getTurns } from './turns';
+import { describeDirection, getAnglesAhead, getTurns } from './turns';
 import {
   buildWalk,
   getLine,
@@ -189,28 +190,82 @@ describe('turns', () => {
   test('says where to go on a route', () => {
     expect(describeTurns(walkOf('shortcut-loop'))).toMatchInlineSnapshot(`
 [
-  "Right onto Shortcut",
-  "Right onto Northside Trail",
+  "Sharp right onto Shortcut",
+  "Slight right onto Northside Trail",
   "Right onto South path",
 ]
 `);
     expect(describeTurns(walkOf('enchanted-forest-loop'))).toMatchInlineSnapshot(`
 [
   "Straight on to The Link",
-  "Keep left on The Link",
-  "Keep left onto Ski Across",
+  "Slight left, still on The Link",
+  "Slight left onto Ski Across",
   "Right onto The Switchback",
   "Keep right on The Switchback",
   "Right onto Top Traverse",
   "Keep right onto Enchanted Forest",
-  "Left, still on Enchanted Forest",
+  "Keep left on Enchanted Forest",
   "Right onto Bruce Trail",
-  "Keep left on Bruce Trail",
-  "Right onto River Route",
-  "Right, still on River Route",
+  "Slight left, still on Bruce Trail",
+  "Slight right onto River Route",
+  "Slight right, still on River Route",
   "Keep right onto River path",
 ]
 `);
+  });
+
+  test('names a direction by the other trails there, and not only by the angle', () => {
+    // Both bend left, and "left" is the one that goes further left.
+    expect(describeDirection(-51, [-78])!.words).toBe('Slight left');
+    expect(describeDirection(-78, [-51])!.words).toBe('Left');
+    expect(describeDirection(-51, [100])!.words).toBe('Slight left');
+    expect(describeDirection(-10, [25])!.words).toBe('Keep left');
+    expect(describeDirection(0, [-90, 90])!.words).toBe('Straight');
+    expect(describeDirection(100, [95, 105])).toBeNull();
+  });
+
+  test('never uses words that fit another trail as well, at any junction', () => {
+    const MEANT: Record<string, number> = {
+      straight: 0,
+      'slight-left': -45,
+      'slight-right': 45,
+      left: -90,
+      right: 90,
+      'sharp-left': -150,
+      'sharp-right': 150,
+    };
+    const apart = (a: number, b: number) => Math.abs(((((a - b + 180) % 360) + 360) % 360) - 180);
+    let unclear = 0;
+    let count = 0;
+    stretches.forEach((_, stretch) => {
+      for (const from of [[stretch, 1], [stretch, -1]] as const) {
+        for (const to of getExits(getEnd(from))) {
+          if (to[0] === stretch) continue;
+          count++;
+          const walk = buildWalk([from, to]);
+          const { angle, others } = getAnglesAhead(walk, walk.parts[0]!, walk.parts[1]!);
+          const rivals = others.filter((other) => apart(other, angle) >= 10);
+          const [turn] = getTurns(walk);
+          const { icon, words } = turn ?? { icon: 'straight', words: '' };
+          if (icon === 'junction') unclear++;
+          else if (/^Keep left/.test(words)) {
+            for (const rival of rivals) if (Math.abs(rival) < 100) expect(rival).toBeGreaterThan(angle);
+          } else if (/^Keep right/.test(words)) {
+            for (const rival of rivals) if (Math.abs(rival) < 100) expect(rival).toBeLessThan(angle);
+          } else {
+            for (const rival of rivals) {
+              expect(apart(rival, MEANT[icon]!)).toBeGreaterThan(apart(angle, MEANT[icon]!) + 14);
+            }
+          }
+        }
+      }
+    });
+    expect(unclear / count).toBeLessThan(0.01);
+    for (const { steps } of routes) {
+      for (const way of [steps, reverseSteps(steps)]) {
+        expect(getTurns(buildWalk(way)).some(({ icon }) => icon === 'junction')).toBe(false);
+      }
+    }
   });
 
   test('says to turn round at the end of a there-and-back', () => {

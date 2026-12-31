@@ -23,6 +23,12 @@ const MIN_STEP_METERS = 12;
 const AGAINST_DEGREES = 110;
 /** After walking this far against the line, they have turned round. */
 export const TURNED_ROUND_METERS = 40;
+/** And after this far they mean to, although they were told that it is the wrong way. */
+const TURNED_BACK_METERS = 100;
+/** Someone who has walked less of a route than this can't be on their way home from it. */
+const WALKED_METERS = 300;
+/** A walk whose ends are this close together comes home to where it started. */
+const SAME_PLACE_METERS = 50;
 const AGAINST_PENALTY = 20;
 
 /** Which way someone is moving, in the steps that GPS can tell apart. */
@@ -57,6 +63,12 @@ export interface Progress {
   movement: Movement;
   /** How far they have been walking against the line. */
   metersAgainst: number;
+  /** Where along the walk they started to follow it. */
+  joinedAt: number;
+  /** How far they have got from there without leaving any of it out. */
+  reached: number;
+  /** How far away any part of the line is, including parts that they can't be on yet. */
+  offsetFromAny: number;
 }
 
 export const START: Progress = {
@@ -66,7 +78,20 @@ export const START: Progress = {
   nearest: 0,
   movement: STANDING_STILL,
   metersAgainst: 0,
+  joinedAt: 0,
+  reached: 0,
+  offsetFromAny: 0,
 };
+
+/** For someone who starts to follow a walk partway. */
+export const startAt = (distance: number, movement: Movement): Progress => ({
+  ...START,
+  distance,
+  nearest: distance,
+  joinedAt: distance,
+  reached: distance,
+  movement,
+});
 
 interface Nearest {
   distance: number;
@@ -82,27 +107,41 @@ const pickLowest = (candidates: Candidate[], getScore: (candidate: Candidate) =>
     null
   );
 
+const comesHome = ({ points }: Walk) =>
+  distanceBetween(points[0]!, points.at(-1)!) < SAME_PLACE_METERS;
+
 /**
  * Moves someone along a walk to the position they are at now. A walk can use the same trail twice,
- * on the way out and on the way home, so it depends on where they were and which way they are going.
+ * on the way out and on the way home, so a position alone doesn't say where along it they are.
+ *
+ * It is walked in order. So they are near where they were before, if that fits. Otherwise they may
+ * have left some of it out, but nobody is on the way home of a route that they have hardly walked.
  */
 export function advance(walk: Walk, previous: Progress, position: LatLng): Progress {
   const movement = move(previous.movement, position);
   const { bearing, stepMeters } = movement;
+  const hasBegun = previous.distance >= BEGUN_METERS;
+  const hasWalked = previous.reached - previous.joinedAt >= WALKED_METERS;
+  const hasLeftOutPart = previous.distance > previous.reached;
 
-  const nearest = walk.points.slice(1).map((b, index): Nearest => {
+  const everywhere = walk.points.slice(1).map((b, index): Nearest => {
     const a = walk.points[index]!;
     const { fraction, offset } = projectOnto(position, a, b);
     return { distance: a.distance + (b.distance - a.distance) * fraction, offset, index };
   });
+  const latest =
+    comesHome(walk) && !hasWalked
+      ? Math.max(walk.length / 2, previous.distance + LOOK_AHEAD_METERS)
+      : Infinity;
+  const possible = everywhere.filter(({ distance }) => distance <= latest);
+
   const isAgainst = ({ index }: Nearest) =>
     bearing !== null &&
     Math.abs(
       wrapAngle(bearingBetween(walk.points[index]!, walk.points[index + 1]!) - bearing)
     ) > AGAINST_DEGREES;
-  const hasBegun = previous.distance >= BEGUN_METERS;
   const stepsFrom = ({ distance }: Nearest) => Math.abs(distance - previous.distance);
-  const onLine = nearest
+  const onLine = possible
     .filter(
       (way) =>
         way.offset <= (hasBegun || stepsFrom(way) < BEGUN_METERS ? ON_LINE_METERS : JOIN_METERS)
@@ -118,14 +157,22 @@ export function advance(walk: Walk, previous: Progress, position: LatLng): Progr
     ),
     (candidate) => candidate.offset + stepsFrom(candidate) * 0.1 + penalty(candidate)
   );
-  const metersAgainst = nearby?.isAgainst ? previous.metersAgainst + stepMeters : 0;
+  // One step that GPS got wrong doesn't undo all of it.
+  const metersAgainst = nearby?.isAgainst
+    ? Math.min(previous.metersAgainst + stepMeters, TURNED_BACK_METERS)
+    : Math.max(0, previous.metersAgainst - 2 * stepMeters);
 
-  // They turned back early: carry on from where the line comes home past here, if it does. Someone
-  // who is only wandering about the start hasn't gone anywhere to come back from.
-  const homeward =
-    metersAgainst >= TURNED_ROUND_METERS && hasBegun
+  // They turned back early: carry on from where the line comes home past here, if it does. If they
+  // did that before and have changed their mind, the part that they left out is still to be walked.
+  const canHaveTurnedTo = (way: Candidate) =>
+    !way.isAgainst &&
+    (hasLeftOutPart
+      ? metersAgainst >= TURNED_ROUND_METERS
+      : metersAgainst >= TURNED_BACK_METERS && way.distance > previous.distance);
+  const turnedTo =
+    nearby?.isAgainst && hasBegun
       ? pickLowest(
-          onLine.filter((way) => !way.isAgainst),
+          onLine.filter(canHaveTurnedTo),
           (candidate) => candidate.offset + stepsFrom(candidate) * 0.01
         )
       : null;
@@ -135,26 +182,34 @@ export function advance(walk: Walk, previous: Progress, position: LatLng): Progr
     (candidate) => candidate.offset + stepsFrom(candidate) * 0.01 + penalty(candidate)
   );
 
-  const found = homeward ?? nearby ?? anywhere;
+  const offsetFromAny = Math.min(...everywhere.map(({ offset }) => offset));
+  const found = turnedTo ?? nearby ?? anywhere;
   if (found) {
+    const { distance, offset } = found;
+    const isNext = distance <= previous.reached + LOOK_AHEAD_METERS;
     return {
-      distance: found.distance,
-      offset: found.offset,
-      nearest: found.distance,
+      distance,
+      offset,
+      nearest: distance,
       isOffLine: false,
       movement,
-      metersAgainst: homeward ? 0 : metersAgainst,
+      metersAgainst: turnedTo ? 0 : metersAgainst,
+      joinedAt: Math.min(previous.joinedAt, distance),
+      reached: isNext ? Math.max(previous.reached, distance) : previous.reached,
+      offsetFromAny,
     };
   }
-  const { offset, distance } = nearest.reduce((best, candidate) =>
-    candidate.offset < best.offset ? candidate : best
+  // Where it passes here more than once, the first time is what they still have to walk.
+  const { offset, distance } = possible.reduce((best, candidate) =>
+    candidate.offset < best.offset - 1 ? candidate : best
   );
   return {
-    distance: previous.distance,
+    ...previous,
     offset,
     nearest: distance,
     isOffLine: offset > OFF_LINE_METERS,
     movement,
     metersAgainst: 0,
+    offsetFromAny,
   };
 }
