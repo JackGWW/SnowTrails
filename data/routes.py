@@ -27,10 +27,14 @@ def find_steps(network, route, places):
 
 
 def get_level(minutes, climb, steep, very_steep):
-    """How hard a route is, from its length in minutes and the rest in metres."""
+    """How hard a route is, from its length in minutes and the rest in metres.
+
+    With this limit on steep ground, the only part of an easier route that the paper map marks as
+    difficult is the Bruce Trail down to River Route, where just 25 m is steep.
+    """
     if very_steep >= 180 or climb > 300 or minutes > 180:
         return "hard"
-    if very_steep == 0 and steep <= 150 and climb <= 220 and minutes <= 108:
+    if very_steep == 0 and steep <= 120 and climb <= 220 and minutes <= 108:
         return "easier"
     return "moderate"
 

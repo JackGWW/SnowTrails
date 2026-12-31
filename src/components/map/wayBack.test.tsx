@@ -55,7 +55,7 @@ describe('the way back panel', () => {
     for (const name of names) {
       expect(screen.getByRole('button', { name: new RegExp(`^${name}, \\d`) })).toBeOnTheScreen();
     }
-    expect(names).toHaveLength(4);
+    expect(names).toHaveLength(5);
   });
 
   test('goes to another place in one tap, but not again to the same one', async () => {

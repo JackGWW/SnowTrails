@@ -95,6 +95,7 @@ describe('way back', () => {
       'Craigleith',
       'Georgian Peaks',
       'Dorothy Drive',
+      'Sideroad 21',
     ]);
 
     const atAlpine = createGuide({ start: getPointAt(buildWalk(route('shortcut-loop').steps), 0) });
@@ -102,7 +103,13 @@ describe('way back', () => {
     const names = atAlpine.guide
       .getDestinations(atAlpine.guide.getSpot()!)
       .map(({ name }) => name);
-    expect(names).toEqual(['your start', 'Craigleith', 'Georgian Peaks', 'Dorothy Drive']);
+    expect(names).toEqual([
+      'your start',
+      'Craigleith',
+      'Georgian Peaks',
+      'Dorothy Drive',
+      'Sideroad 21',
+    ]);
   });
 
   test('lists the other places by how long they take', () => {
@@ -110,9 +117,12 @@ describe('way back', () => {
     guide.handlePosition(onTrail('ridge-run', 1));
     guide.goBack();
     const { options } = line() as Extract<Line, { kind: 'back' }>;
-    expect(options.map(({ destination }) => destination.id)).toHaveLength(4);
-    expect(options[0]!.destination.id).toBe('alpine');
-    expect(options[0]!.seconds).toBeCloseTo(line().walk.seconds);
+    expect(options.map(({ destination }) => destination.id)).toHaveLength(5);
+    // The road is closer from up here, but it goes to a clubhouse unless they pick another place.
+    expect(options[0]!.destination.id).toBe('sideroad-21');
+    expect(line().destination).toBe('Alpine');
+    const alpine = options.find(({ destination }) => destination.id === 'alpine')!;
+    expect(alpine.seconds).toBeCloseTo(line().walk.seconds);
     options.slice(1).forEach(({ seconds }, i) => {
       expect(seconds).toBeGreaterThanOrEqual(options[i]!.seconds);
     });

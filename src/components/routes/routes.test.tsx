@@ -32,7 +32,7 @@ describe('the list of routes', () => {
 
   test('starts with the shortest from Alpine', async () => {
     const rows = getRows();
-    expect(rows).toHaveLength(14);
+    expect(rows).toHaveLength(16);
     expect(rows[0]).toBe('Shortcut Loop. Moderate, 40min, 1.7km');
     await press(/^Shortcut Loop/);
     expect(onOpen).toHaveBeenCalledWith(getSuggestedRoute('shortcut-loop'));
@@ -44,7 +44,7 @@ describe('the list of routes', () => {
     expect(getHeadings()).toEqual(['Routes', 'Under an hour', '1 to 2 hours', 'Over 2 hours']);
     await press('Moderate');
     await press('Starting from Alpine. Change');
-    await press('Craigleith, 5 routes');
+    await press('Craigleith, 6 routes');
     expect(getHeadings()).toEqual(['Routes', '1 to 2 hours']);
   });
 
@@ -52,21 +52,21 @@ describe('the list of routes', () => {
     await press('Easier');
     expect(getRows().every((row) => row.includes('. Easier, '))).toBe(true);
     await press('Easier');
-    expect(getRows()).toHaveLength(14);
+    expect(getRows()).toHaveLength(16);
   });
 
   test('clears a level that the next place has no choice of', async () => {
-    await press('Easier');
+    await press('Moderate');
     await press('Starting from Alpine. Change');
-    await press('Georgian Peaks, 4 routes');
-    expect(getRows()).toHaveLength(4);
-    expect(screen.queryByRole('button', { name: 'Easier' })).toBeNull();
+    await press('Georgian Peaks, 6 routes');
+    expect(getRows()).toHaveLength(6);
+    expect(screen.queryByRole('button', { name: 'Moderate' })).toBeNull();
   });
 
   test('keeps a level that the next place has as well', async () => {
     await press('Hard');
     await press('Starting from Alpine. Change');
-    await press('Craigleith, 5 routes');
+    await press('Craigleith, 6 routes');
     expect(getRows()).toEqual(['South Ascent Loop. Hard, 1h 40min, 4.4km']);
   });
 });
@@ -131,8 +131,8 @@ describe('one route', () => {
   });
 
   test('swaps its name, climb and trails when turned round', async () => {
-    await renderRoute('blue-up-orange-down', { isReversed: true });
-    expect(screen.getByRole('header')).toHaveTextContent('Orange Up, Blue Down');
-    expect(screen.getAllByText(/^(Orange|Blue) Trail$/)[0]).toHaveTextContent('Orange Trail');
+    await renderRoute('blue-up-red-down', { isReversed: true });
+    expect(screen.getByRole('header')).toHaveTextContent('Red Up, Blue Down');
+    expect(screen.getAllByText(/^(Red|Blue) Trail$/)[0]).toHaveTextContent('Red Trail');
   });
 });
