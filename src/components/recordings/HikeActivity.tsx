@@ -118,7 +118,7 @@ function HikeActivity(card: HikeActivityProps, { isStale }: LiveActivityEnvironm
   );
 
   const symbol = isRecording ? (
-    appIcon(20, statusColor)
+    appIcon(20, colors.text)
   ) : (
     <Image systemName="pause.fill" size={15} color={statusColor} />
   );
