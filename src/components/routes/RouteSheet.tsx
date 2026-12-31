@@ -128,7 +128,7 @@ export default function RouteSheet({
           />
           <Text style={[styles.text, styles.description]}>
             {isReversed
-              ? 'The same loop backwards. What was a climb is now a descent.'
+              ? 'The same loop, backwards. Every up is now a down.'
               : route.description}
           </Text>
 
