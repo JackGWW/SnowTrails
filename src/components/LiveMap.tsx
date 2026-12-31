@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   INITIAL_VIEW,
   useBackButton,
+  useCompass,
   useGuide,
   useGuideOnMap,
   useHikeEnd,
@@ -117,6 +118,7 @@ export default function LiveMap({ isUncovered, onReady, onBackToRoutes }: Props)
     startRecording: async () => (await recordingPanelRef.current?.start()) ?? false,
     onBackToList: onBackToRoutes,
   });
+  useCompass(user.isPermitted && guided.line !== null);
   const position = useGuide((state) => (state.viewed ? state.position : null));
   useBackButton(guided.viewed !== null, guided.closeViewed);
 

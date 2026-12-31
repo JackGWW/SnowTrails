@@ -15,16 +15,22 @@ import { getInstruction, type Instruction } from '../../utils/instruction';
 import { wrapAngle, type TurnIcon } from '../../utils/turns';
 
 /** In a square of 40. The walker comes from the bottom. */
-const ARROWS: Record<TurnIcon, string> = {
+const ARROWS: Record<Exclude<TurnIcon, 'junction'>, string> = {
   left: 'M30 36V22H8M16 13L7 22L16 31',
   right: 'M10 36V22H32M24 13L33 22L24 31',
   straight: 'M20 36V6M10 16L20 6L30 16',
-  'keep-left': 'M24 37V25L11 12M10 25V11H24',
-  'keep-right': 'M16 37V25L29 12M30 25V11H16',
+  'slight-left': 'M24 37V25L11 12M10 25V11H24',
+  'slight-right': 'M16 37V25L29 12M30 25V11H16',
   'sharp-left': 'M28 8V32L10 16M9 29V15H23',
   'sharp-right': 'M12 8V32L30 16M31 29V15H17',
   back: 'M12 36V16A8 8 0 0 1 28 16V32M20 24L28 33L36 24',
 };
+/** For where an arrow could send them the wrong way. */
+const PICTURES = {
+  'set-off': 'walk-outline',
+  away: 'location-outline',
+  junction: 'git-branch-outline',
+} as const satisfies Record<Exclude<Instruction['icon'], keyof typeof ARROWS>, string>;
 const ICON_SIZE = 38;
 /** About as often as the compass reports, so that the arrow turns smoothly. */
 const POINTER_MS = 150;
@@ -37,7 +43,7 @@ interface Props {
   topOffset: number;
 }
 
-function Arrow({ icon }: { icon: TurnIcon }) {
+function Arrow({ icon }: { icon: keyof typeof ARROWS }) {
   return (
     <Svg width={ICON_SIZE} height={ICON_SIZE} viewBox="0 0 40 40">
       <Path
@@ -72,11 +78,9 @@ function Pointer({ degrees }: { degrees: number }) {
 
 function InstructionIcon({ icon, pointer }: Pick<Instruction, 'icon' | 'pointer'>) {
   if (pointer !== null) return <Pointer degrees={pointer} />;
-  if (icon === 'set-off' || icon === 'away') {
-    const name = icon === 'away' ? 'location-outline' : 'walk-outline';
-    return <Ionicons name={name} size={ICON_SIZE} color={colors.ink} />;
-  }
-  return <Arrow icon={icon} />;
+  if (icon in ARROWS) return <Arrow icon={icon as keyof typeof ARROWS} />;
+  const name = PICTURES[icon as keyof typeof PICTURES];
+  return <Ionicons name={name} size={ICON_SIZE} color={colors.ink} />;
 }
 
 /** What to do next on the route or the way back that they are following. */

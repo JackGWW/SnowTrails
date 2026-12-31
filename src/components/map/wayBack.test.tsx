@@ -82,13 +82,16 @@ test('the banner says where the trail is while they are not on it', async () => 
   const start = getPointAt(line.walk, 0);
   // North of it, facing north.
   const position = { ...start, latitude: start.latitude + 60 / 111195 };
-  mockGuideState = { position, heading: 0 };
+  mockGuideState = { position, heading: { bearing: 0, isRough: false } };
   const banner = <TurnBanner line={line} onStop={jest.fn()} topOffset={0} />;
   const { rerender } = await render(banner);
   expect(screen.getByText('The trail is behind you')).toBeOnTheScreen();
   expect(screen.getByText('60m away')).toBeOnTheScreen();
 
-  mockGuideState = { position: start, heading: getBearingAt(line.walk, 0) + 180 };
+  mockGuideState = {
+    position: start,
+    heading: { bearing: getBearingAt(line.walk, 0) + 180, isRough: false },
+  };
   await rerender(<TurnBanner line={line} onStop={jest.fn()} topOffset={0} />);
   expect(screen.getByText('Turn round and follow')).toBeOnTheScreen();
 });

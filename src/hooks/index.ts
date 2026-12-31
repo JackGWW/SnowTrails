@@ -1,5 +1,6 @@
 export { useRecording, useElapsedSeconds } from './useRecording';
 export { useBackButton } from './useBackButton';
+export { useCompass } from './useCompass';
 export { useGuide } from './useGuide';
 export { useGuideOnMap } from './useGuideOnMap';
 export { useHikeEnd } from './useHikeEnd';

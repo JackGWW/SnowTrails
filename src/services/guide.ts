@@ -1,9 +1,8 @@
 /** The app's one route guide. It gets its positions from the recorder while that is recording. */
 import Storage from 'expo-sqlite/kv-store';
-import type { LatLng } from '../types';
 import { clearOffRoute, notifyOffRoute } from './hikeReminders';
 import { recorder } from './recording';
-import { RouteGuide } from './RouteGuide';
+import { RouteGuide, type Position } from './RouteGuide';
 import { reportError, track } from './telemetry';
 
 const STORAGE_KEY = 'followed-route';
@@ -54,14 +53,10 @@ recorder.subscribe(() => {
 });
 
 /** Takes a location from the map, which only has them while it is on screen. */
-export function handleMapLocation({
-  heading,
-  ...position
-}: LatLng & { heading?: number | null }) {
-  guide.setHeading(heading ?? null);
+export function handleMapLocation(position: Position) {
   const { session, currentPosition } = recorder.getState();
   if (session?.status === 'recording' && currentPosition) return;
-  // Mostly only the compass has changed.
+  // The map also reports every turn of its own compass.
   const previous = guide.getState().position;
   const hasMoved =
     previous?.latitude !== position.latitude || previous.longitude !== position.longitude;

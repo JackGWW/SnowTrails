@@ -3,9 +3,11 @@ import {
   getMetersLeft,
   hasArrived,
   type GuideState,
+  type Heading,
+  type Leg,
   type Line,
+  type Position,
 } from '../services/RouteGuide';
-import type { LatLng } from '../types';
 import { bearingBetween, distanceBetween } from './geo';
 import { TURNED_ROUND_METERS } from './progress';
 import { getWalkingName } from './trailNetwork';
@@ -15,8 +17,11 @@ import { formatWalkingDistance } from './walkText';
 
 /** They have set off once they are this far along. */
 const SET_OFF_METERS = 20;
-/** Further than this from where a line starts, they have to get there first. */
-const AT_START_METERS = 30;
+/**
+ * Further from the line than this they aren't on it yet, unless they are walking along it. With poor
+ * GPS it takes twice its accuracy, because about a third of positions are further off than once.
+ */
+const BESIDE_METERS = 30;
 /** A turn this soon after setting off is what they need to know first. */
 const FIRST_TURN_METERS = 100;
 /** From this close, the turn after it is more use. */
@@ -24,7 +29,12 @@ const AT_TURN_METERS = 4;
 /** People stop and look round at a junction, and GPS may have them just past it already. */
 const BEFORE_JUNCTION_METERS = 20;
 const AFTER_JUNCTION_METERS = 10;
+/** They may be this much further along the line, or less far, than GPS says. More if it is poor. */
+const UNSURE_METERS = 20;
+const LOOK_EVERY_METERS = 10;
 const AHEAD_DEGREES = 45;
+/** The phone may be held a bit askew, and trails wind. */
+const ASIDE_DEGREES = 60;
 const BEHIND_DEGREES = 120;
 
 export interface Instruction {
@@ -62,80 +72,152 @@ function findJunction(turns: Turn[], distance: number): Turn | null {
     );
 }
 
-/** What to tell someone who is following a line. */
-export function getInstruction(
-  line: Line,
-  { position, heading }: Pick<GuideState, 'position' | 'heading'>
-): Instruction {
-  const leg = getCurrentLeg(line);
-  const { walk, turns, progress, destination } = leg;
-  if (hasArrived(line)) {
-    return {
-      icon: 'straight',
-      pointer: null,
-      words: 'You’re back at',
-      name: destination,
-      distance: null,
-    };
-  }
+/** Which way they face, and how that is known. */
+interface Facing {
+  bearing: number;
+  /**
+   * Only a good compass can tell trails apart. A rough one still knows ahead from behind. The way
+   * they last walked will do for phones without a compass, but not once they have looked round.
+   */
+  source: 'compass' | 'rough-compass' | 'walking';
+}
 
-  /** The way they are walking will do for phones without a compass. */
-  const facing = heading ?? progress.movement.bearing;
-  const getAngle = (bearing: number) => (facing === null ? null : wrapAngle(bearing - facing));
-  const pointTo = (what: string, from: LatLng, to: LatLng): Instruction => {
-    const pointer = getAngle(bearingBetween(from, to));
-    return {
-      icon: 'away',
-      pointer,
-      words: `${what} is${describeSide(pointer)}`,
-      name: `${formatWalkingDistance(distanceBetween(from, to))} away`,
-      distance: null,
-    };
+/** Everything about where someone is that decides what they are told. */
+interface Situation {
+  line: Line;
+  /** What they are walking right now, which can be the way to the line. */
+  leg: Leg;
+  position: Position | null;
+  facing: Facing | null;
+  isSettingOff: boolean;
+}
+
+const getAngleTo = (bearing: number, { facing }: Situation) =>
+  facing && wrapAngle(bearing - facing.bearing);
+
+/**
+ * How far they would have to turn to face along the line, from wherever on it they may be. The
+ * smallest angle counts, so nobody is corrected for a bend that they may have reached already.
+ */
+function getAngleToLine(situation: Situation): number | null {
+  const { walk, progress } = situation.leg;
+  const unsure = Math.max(UNSURE_METERS, situation.position?.accuracy ?? 0);
+  let closest = getAngleTo(getBearingAt(walk, progress.distance), situation);
+  if (closest === null) return null;
+  for (let meters = -unsure; meters <= unsure; meters += LOOK_EVERY_METERS) {
+    const angle = getAngleTo(getBearingAt(walk, progress.distance + meters), situation)!;
+    if (Math.abs(angle) < Math.abs(closest)) closest = angle;
+  }
+  return closest;
+}
+
+const getTrailName = ({ leg: { walk, progress } }: Situation) =>
+  getWalkingName(getPartAt(walk, progress.distance).trailId);
+
+function sayArrived({ line }: Situation): Instruction | null {
+  if (!hasArrived(line)) return null;
+  return {
+    icon: 'straight',
+    pointer: null,
+    words: 'You’re back at',
+    name: line.destination,
+    distance: null,
   };
+}
 
+/** Points to the line while they aren't on it. */
+function pointToLine(situation: Situation): Instruction | null {
+  const { line, leg, position, isSettingOff } = situation;
+  const { walk, progress } = leg;
+  if (!position) return null;
   const isOnRoute = line.kind === 'route' && leg === line;
-  const isSettingOff = progress.distance < SET_OFF_METERS;
-  if (position && (isSettingOff || progress.isOffLine)) {
-    // A route is to be walked from its start, but any part will do of the way to somewhere.
-    const isToStart = isOnRoute && isSettingOff;
-    const target = getPointAt(walk, isToStart ? 0 : progress.nearest);
-    if (progress.isOffLine || distanceBetween(position, target) > AT_START_METERS) {
-      return pointTo(isToStart ? 'The start' : isOnRoute ? 'The route' : 'The trail', position, target);
-    }
-  }
+  // A route is to be walked from its start, but any part will do of the way to somewhere.
+  const isToStart = isOnRoute && isSettingOff;
+  const target = getPointAt(walk, isToStart ? 0 : progress.nearest);
+  const meters = distanceBetween(position, target);
 
-  const angle = getAngle(getBearingAt(walk, progress.distance));
-  const isFacingAway = angle !== null && Math.abs(angle) > BEHIND_DEGREES;
-  const hasFinished = line.kind === 'route' && line.hasFinished;
-  const isGoingBack = progress.metersAgainst >= TURNED_ROUND_METERS && !hasFinished;
-  const trail = getWalkingName(getPartAt(walk, progress.distance).trailId);
-  // People look round on the way, so after setting off it takes walking the wrong way as well.
-  if (isFacingAway && (isSettingOff || isGoingBack)) {
-    return {
-      icon: 'back',
-      pointer: null,
-      words: 'Turn round and follow',
-      name: trail,
-      distance: null,
-    };
-  }
+  const { bearing } = progress.movement;
+  const across =
+    bearing === null ? 90 : Math.abs(wrapAngle(getBearingAt(walk, progress.nearest) - bearing));
+  // With poor GPS, someone who walks the way that the line goes is on it, in either direction.
+  const isWalkingAlong = !isSettingOff && (across < AHEAD_DEGREES || across > 180 - AHEAD_DEGREES);
+  const isClose = meters <= Math.max(BESIDE_METERS, 2 * (position.accuracy ?? 0));
+  if (!progress.isOffLine && (isClose || isWalkingAlong)) return null;
 
-  // Left and right are for someone who faces the way they came from, which only a compass can tell.
-  const junction = heading === null ? null : findJunction(turns, progress.distance);
-  if (junction && junction.bearing !== null) {
-    const metersLeft = junction.distance - progress.distance;
-    return {
-      icon: junction.icon,
-      pointer: getAngle(junction.bearing),
-      words: junction.isSameTrail ? 'Stay on' : 'Take',
-      name: junction.name,
-      distance: metersLeft > AT_TURN_METERS ? formatWalkingDistance(metersLeft) : null,
-    };
-  }
+  const what = isToStart ? 'The start' : isOnRoute ? 'The route' : 'The trail';
+  const pointer = getAngleTo(bearingBetween(position, target), situation);
+  return {
+    icon: 'away',
+    pointer,
+    words: `${what} is${describeSide(pointer)}`,
+    name: `${formatWalkingDistance(meters)} away`,
+    distance: null,
+  };
+}
 
+function sayTurnRound(situation: Situation): Instruction | null {
+  const { line, leg, facing, isSettingOff } = situation;
+  const angle = getAngleToLine(situation);
+  if (angle === null || Math.abs(angle) <= BEHIND_DEGREES) return null;
+  if (!isSettingOff) {
+    // They can walk wherever they like after that.
+    if (line.kind === 'route' && line.hasFinished) return null;
+    const isWalkingBack = leg.progress.metersAgainst >= TURNED_ROUND_METERS;
+    if (facing?.source === 'walking' && !isWalkingBack) return null;
+  }
+  return {
+    icon: 'back',
+    pointer: null,
+    words: 'Turn round and follow',
+    name: getTrailName(situation),
+    distance: null,
+  };
+}
+
+/** Points along the trail to take, for someone who stands at a junction and looks round. */
+function pointAtJunction(situation: Situation): Instruction | null {
+  const { leg, facing, isSettingOff } = situation;
+  const { turns, progress } = leg;
+  const isLeaving = isSettingOff || progress.metersAgainst >= TURNED_ROUND_METERS;
+  if (facing?.source !== 'compass' || (isLeaving && sayTurnRound(situation))) return null;
+  const junction = findJunction(turns, progress.distance);
+  if (!junction || junction.bearing === null) return null;
+  const metersLeft = junction.distance - progress.distance;
+  return {
+    icon: junction.icon,
+    pointer: getAngleTo(junction.bearing, situation),
+    words: junction.isSameTrail ? 'Stay on' : 'Take',
+    name: junction.name,
+    distance: metersLeft > AT_TURN_METERS ? formatWalkingDistance(metersLeft) : null,
+  };
+}
+
+/** "Straight on" and "left" only make sense to someone who faces the way that the line goes. */
+function pointAlongLine(situation: Situation): Instruction | null {
+  const angle = getAngleToLine(situation);
+  if (situation.facing?.source !== 'compass' || situation.isSettingOff) return null;
+  if (angle === null || Math.abs(angle) <= ASIDE_DEGREES) return null;
+  return {
+    icon: 'straight',
+    pointer: angle,
+    words: 'Follow',
+    name: getTrailName(situation),
+    distance: null,
+  };
+}
+
+function sayNextTurn(situation: Situation): Instruction {
+  const { leg, isSettingOff } = situation;
+  const { walk, turns, progress, destination } = leg;
   const next = turns.find((turn) => turn.distance > progress.distance + AT_TURN_METERS);
   if (isSettingOff && (!next || next.distance > FIRST_TURN_METERS)) {
-    return { icon: 'set-off', pointer: angle, words: 'Set off on', name: trail, distance: null };
+    return {
+      icon: 'set-off',
+      pointer: getAngleTo(getBearingAt(walk, progress.distance), situation),
+      words: 'Set off on',
+      name: getTrailName(situation),
+      distance: null,
+    };
   }
   if (next) {
     return {
@@ -153,4 +235,38 @@ export function getInstruction(
     name: destination,
     distance: formatWalkingDistance(getMetersLeft(leg)),
   };
+}
+
+function getFacing(leg: Leg, heading: Heading | null): Facing | null {
+  if (heading) {
+    return { bearing: heading.bearing, source: heading.isRough ? 'rough-compass' : 'compass' };
+  }
+  const { bearing } = leg.progress.movement;
+  return bearing === null ? null : { bearing, source: 'walking' };
+}
+
+/**
+ * What to tell someone who is following a line. The first that applies is what they need to know
+ * most: a turn further on is no use to someone who isn't on the line, or faces the wrong way.
+ */
+export function getInstruction(
+  line: Line,
+  { position, heading }: Pick<GuideState, 'position' | 'heading'>
+): Instruction {
+  const leg = getCurrentLeg(line);
+  const situation: Situation = {
+    line,
+    leg,
+    position,
+    facing: getFacing(leg, heading),
+    isSettingOff: leg.progress.distance < SET_OFF_METERS,
+  };
+  return (
+    sayArrived(situation) ??
+    pointToLine(situation) ??
+    pointAtJunction(situation) ??
+    sayTurnRound(situation) ??
+    pointAlongLine(situation) ??
+    sayNextTurn(situation)
+  );
 }
