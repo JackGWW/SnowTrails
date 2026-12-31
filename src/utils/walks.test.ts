@@ -296,7 +296,8 @@ describe('progress', () => {
         let progress = START;
         for (let at = 0; at < walk.length; at += 10) {
           progress = advance(walk, progress, getPointAt(walk, at));
-          expect(Math.abs(progress.distance - at)).toBeLessThan(45);
+          // Right after turning round, the way out and the way back are the same place.
+          expect(Math.abs(progress.distance - at)).toBeLessThan(50);
         }
       }
     }
@@ -324,7 +325,7 @@ describe('progress', () => {
   });
 
   test('goes back along a loop with someone who forgot something', () => {
-    const walk = walkOf('blue-up-orange-down');
+    const walk = walkOf('loree-from-georgian-peaks');
     const progress = walkAlong(walk, 1500, 1300, walkAlong(walk, 0, 1500));
     expect(Math.abs(1300 - progress.distance)).toBeLessThan(25);
   });
